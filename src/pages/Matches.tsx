@@ -2,9 +2,9 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
 import { Empty, MatchCard } from '../components'
-import { GAMES, MAX_ENTRY, MIN_ENTRY, PLATFORM_FEE, PLATFORMS, REGIONS, gameById, mapCode, modesForSize, sizeLabel } from '../config'
+import { BANNERS, GAMES, MAX_ENTRY, MIN_ENTRY, PLATFORM_FEE, PLATFORMS, REGIONS, gameById, mapCode, modesForSize, sizeLabel } from '../config'
 import { money, prizeFor, useAction, useAuth, useLive } from '../lib'
-import type { MatchStatus, Team } from '../types'
+import type { Match, MatchStatus, Team } from '../types'
 import { Select, opts } from '../ui/Select'
 import { EpicGate, syncEpicQuietly } from '../epic'
 import { LoginButton } from '../loginModal'
@@ -19,16 +19,30 @@ export function Lobby() {
     () => api.listMatches({ game: 'fortnite', team_size: size || undefined, region: region || undefined, status }),
     [size, region, status], [],
   )
+  const { data: openList } = useLive(() => api.listMatches({ game: 'fortnite', status: 'open' }), [], [] as Match[])
+  const { data: liveList } = useLive(() => api.listMatches({ game: 'fortnite', status: 'in_progress' }), [], [] as Match[])
+  const openCount = openList.length, liveCount = liveList.length
   const setParam = (k: string, v: string) => { const n = new URLSearchParams(sp); if (v) n.set(k, v); else n.delete(k); setSp(n, { replace: true }) }
   return (
     <>
-      <div className="page-head">
-        <div>
-          <h1>Matches</h1>
-          <p className="muted">Fortnite · pick a challenge or create your own.</p>
+      <section className="arena-hero">
+        <div className="arena-bg" aria-hidden="true" style={{ backgroundImage: `url("${import.meta.env.BASE_URL}banners/${BANNERS.matches || 'arena.svg'}")` }} />
+        <span className="arena-icon" aria-hidden="true">
+          <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M14.5 17.5 3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2M9.5 6.5 21 18v3h-3L6.5 9.5M5 14l-2 2 4 4 2-2" />
+          </svg>
+        </span>
+        <div className="arena-text">
+          <h1>Live matches</h1>
+          <p>Enter the arena: create a challenge or accept one — 1v1 to 4v4 Fortnite wagers, paid out the moment the match ends.</p>
+          <p className="arena-fee"><span className="fee-badge">{Math.round(PLATFORM_FEE * 100)}% FEE</span> only — winners take <b>{100 - Math.round(PLATFORM_FEE * 100)}%</b> of the pot</p>
+          {me ? <Link to="/create" className="btn btn-primary arena-cta">+ Create match</Link> : <LoginButton next="/create" className="btn btn-primary arena-cta">+ Create match</LoginButton>}
         </div>
-        {me ? <Link to="/create" className="btn btn-primary">+ Create match</Link> : <LoginButton next="/create">+ Create match</LoginButton>}
-      </div>
+        <div className="arena-stats">
+          <span className="arena-stat"><i className="dot-open" />{openCount} open</span>
+          <span className="arena-stat"><i className="dot-live" />{liveCount} live</span>
+        </div>
+      </section>
       <div className="filters" role="group" aria-label="Filters">
         <div className="seg" role="radiogroup" aria-label="Team size">
           {[0, 1, 2, 3, 4].map((n) => (

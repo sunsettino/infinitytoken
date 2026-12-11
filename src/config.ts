@@ -14,6 +14,13 @@ export const EPIC_CLIENT_ID = 'xyza7891YF8YrV0MMcQgjkvG8qrwlSu3'
 /** Must match the Redirect URL saved on the Epic client. */
 export const epicRedirectUri = () => new URL('epic-callback.html', window.location.origin + window.location.pathname).href
 
+/**
+ * Page banners. Leave '' to use the original ClutchVS artwork (public/banners/arena.svg).
+ * To use your own picture put it in public/banners/ and write the file name here, e.g. 'matches.jpg'.
+ * Only use images you own or have a licence for (official Fortnite art belongs to Epic Games).
+ */
+export const BANNERS = { matches: '' }
+
 export const CURRENCY = '€'
 /** Platform fee taken from every cash match pot (0.10 = 10%). Must match supabase/schema.sql */
 export const PLATFORM_FEE = 0.1

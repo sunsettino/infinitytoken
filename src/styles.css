@@ -611,3 +611,29 @@ input:disabled, select:disabled { opacity: .6; }
 .step-n { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 800; background: var(--surface-2); color: var(--muted); flex: none; }
 .epic-step-logo { display: inline-grid; place-items: center; width: 56px; height: 56px; border-radius: 14px; background: #2a2a2a; border: 1px solid #4a4a4a; color: #fff; }
 .auth-card .later { display: block; margin: 14px auto 0; }
+
+/* ---------- matches hero banner ---------- */
+.arena-hero { position: relative; display: flex; align-items: center; gap: 22px; min-height: 210px; padding: 28px 30px; margin-bottom: 22px;
+  border-radius: 18px; overflow: hidden; border: 1px solid #7c5cff44; box-shadow: 0 20px 50px -25px #7c5cff; isolation: isolate; }
+.arena-bg { position: absolute; inset: 0; z-index: -1; background-size: cover; background-position: center right; }
+.arena-bg::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #0a0b10f2 0%, #0a0b10c7 38%, #0a0b1033 75%, #0a0b1010 100%); }
+.arena-icon { flex: none; width: 74px; height: 74px; border-radius: 50%; display: grid; place-items: center; color: #ffd86b;
+  background: radial-gradient(circle at 35% 30%, #2b3a6b, #0f1733); border: 2px solid #3d5299; box-shadow: 0 0 24px -4px #35d0ff88; }
+.arena-text { flex: 1; min-width: 0; max-width: 560px; }
+.arena-text h1 { font-size: clamp(28px, 4vw, 38px); text-transform: uppercase; letter-spacing: .02em; margin: 0 0 6px; text-shadow: 0 2px 12px #000; }
+.arena-text p { margin: 0 0 10px; color: #c9cdd9; }
+.arena-fee { font-size: 14px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.fee-badge { font-family: var(--head); font-weight: 800; font-size: 12px; letter-spacing: .06em; color: #0a1400; background: var(--cash); padding: 3px 9px; border-radius: 6px; box-shadow: 0 0 14px -2px var(--cash); }
+.arena-cta { margin-top: 6px; min-height: 46px; padding: 0 22px; background: linear-gradient(180deg, #8f74ff, #6a4ce8); box-shadow: 0 8px 22px -8px #7c5cff; }
+.arena-stats { position: absolute; top: 18px; right: 18px; display: flex; gap: 8px; }
+.arena-stat { display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; border-radius: 10px; font-weight: 700; font-size: 13px;
+  background: #0a0b10b3; border: 1px solid #ffffff22; backdrop-filter: blur(6px); }
+.arena-stat i { width: 8px; height: 8px; border-radius: 50%; }
+.dot-open { background: var(--cash); box-shadow: 0 0 8px var(--cash); }
+.dot-live { background: var(--live); box-shadow: 0 0 8px var(--live); animation: neon-pulse 1.6s ease-in-out infinite; }
+@keyframes neon-pulse { 0%, 100% { opacity: .45; } 50% { opacity: 1; } }
+@media (max-width: 700px) {
+  .arena-hero { flex-direction: column; align-items: flex-start; padding: 22px 18px; }
+  .arena-stats { position: static; order: -1; }
+  .arena-icon { width: 56px; height: 56px; }
+}
