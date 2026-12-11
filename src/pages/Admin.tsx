@@ -21,7 +21,7 @@ export default function Admin() {
     <>
       <div className="page-head">
         <h1>Admin panel</h1>
-        <p className="muted">{owner ? 'Owner: you can promote users to admin or remove staff in the Users table.' : 'Admin: resolve disputes and manage balances.'}</p>
+        <p className="muted">{owner ? 'Owner: promote or remove admins and adjust balances in the Users table.' : 'Admin: resolve disputes and live matches.'}</p>
       </div>
       <h2 className="section-title">Disputes & live matches</h2>
       {sorted.length === 0 ? <p className="muted">Nothing to review.</p> : (
@@ -51,7 +51,7 @@ export default function Admin() {
       <input className="search" placeholder="Search username…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search users" />
       <div className="table-wrap">
         <table className="table">
-          <thead><tr><th>User</th><th>Role</th><th className="right">Balance</th><th className="right">W/L</th><th>Adjust balance</th></tr></thead>
+          <thead><tr><th>User</th><th>Role</th><th className="right">Balance</th><th className="right">W/L</th>{owner && <th>Adjust balance</th>}</tr></thead>
           <tbody>
             {users.map((u) => (
               <tr key={u.id}>
@@ -67,12 +67,14 @@ export default function Admin() {
                 </td>
                 <td className="right">{money(u.balance)}</td>
                 <td className="right">{u.wins}/{u.losses}</td>
-                <td>
-                  <span className="row gap">
-                    <input className="tiny" type="number" step="0.01" placeholder="±0.00" value={adj[u.id] ?? ''} onChange={(e) => setAdj({ ...adj, [u.id]: e.target.value })} aria-label={`Adjust ${u.username}`} />
-                    <button className="chip-btn" disabled={busy || !adj[u.id]} onClick={() => run(() => api.adminAdjustBalance(u.id, Math.round(Number(adj[u.id]) * 100), 'Manual adjustment'), 'Balance updated').then((ok) => ok && setAdj({ ...adj, [u.id]: '' }))}>Apply</button>
-                  </span>
-                </td>
+                {owner && (
+                  <td>
+                    <span className="row gap">
+                      <input className="tiny" type="number" step="0.01" placeholder="±0.00" value={adj[u.id] ?? ''} onChange={(e) => setAdj({ ...adj, [u.id]: e.target.value })} aria-label={`Adjust ${u.username}`} />
+                      <button className="chip-btn" disabled={busy || !adj[u.id]} onClick={() => run(() => api.adminAdjustBalance(u.id, Math.round(Number(adj[u.id]) * 100), 'Manual adjustment'), 'Balance updated').then((ok) => ok && setAdj({ ...adj, [u.id]: '' }))}>Apply</button>
+                    </span>
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>

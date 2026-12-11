@@ -575,7 +575,8 @@ export class LocalBackend implements Backend {
     return this.db.users.filter((u) => !s || u.username.toLowerCase().includes(s)).slice(0, 50).map((u) => ({ ...this.publicProfile(u), balance: u.balance }))
   }
   async adminAdjustBalance(userId: string, amount: number, note: string) {
-    const admin = this.requireAdmin()
+    const admin = this.requireUser()
+    if (admin.role !== 'owner') fail('Only the owner can adjust balances.')
     if (!Number.isInteger(amount) || amount === 0) fail('Invalid amount.')
     this.tx(userId, amount, 'admin', null, `${note || 'Manual adjustment'} (by ${admin.username})`)
     this.save()
