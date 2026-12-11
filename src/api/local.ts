@@ -16,7 +16,7 @@ interface TeamRow { id: string; name: string; tag: string; game: string; max_siz
 interface MemberRow { team_id: string; user_id: string; role: 'captain' | 'member' }
 interface InviteRow { id: string; team_id: string; from_user: string; to_user: string; status: TeamInvite['status']; created_at: string }
 type MatchRow = Omit<Match, 'players'>
-interface MPRow { match_id: string; user_id: string; side: 1 | 2 }
+interface MPRow { match_id: string; user_id: string; side: 1 | 2; paid_by?: string | null; take_win?: boolean }
 
 interface DB {
   version: number
@@ -154,7 +154,7 @@ export class LocalBackend implements Backend {
   private hydrate(m: MatchRow): Match {
     const players: MatchPlayer[] = this.db.match_players.filter((p) => p.match_id === m.id).map((p) => {
       const u = this.user(p.user_id)
-      return { user_id: u.id, username: u.username, epic_name: u.epic_name, side: p.side }
+      return { user_id: u.id, username: u.username, epic_name: u.epic_name, side: p.side, paid_by: p.paid_by ?? null, take_win: !!p.take_win }
     })
     return { ...m, players }
   }
@@ -177,7 +177,7 @@ export class LocalBackend implements Backend {
   }
 
   /** Validates roster for creating/joining and returns the display name for that side. */
-  private checkRoster(me: UserRow, size: number, teamId: string | null, roster: string[], fee: number): string {
+  private checkRoster(me: UserRow, size: number, teamId: string | null, roster: string[], fee: number, covers: string[] = []): string {
     let name = me.username
     let ids = [me.id]
     if (size > 1) {
@@ -190,11 +190,15 @@ export class LocalBackend implements Backend {
       if (ids.length !== size) fail(`Select exactly ${size} players.`)
       if (ids.some((i) => !memberIds.includes(i))) fail('Roster players must be members of the team.')
       name = team.name
-    }
+    } else if (covers.length) fail('Cover is only for team matches.')
+    const cov = [...new Set(covers)]
+    if (cov.includes(me.id)) fail("You can't cover yourself.")
+    if (cov.some((c) => !ids.includes(c))) fail('You can only cover players in your roster.')
     for (const id of ids) {
       const u = this.user(id)
       if (this.busy(id)) fail(`${u.username} is already in an active match.`)
-      if (u.balance < fee) fail(`${u.username} doesn't have enough balance (${(fee / 100).toFixed(2)} needed).`)
+      const need = id === me.id ? fee * (1 + cov.length) : cov.includes(id) ? 0 : fee
+      if (u.balance < need) fail(`${u.username} doesn't have enough balance (${(need / 100).toFixed(2)} needed).`)
       if (!u.epic_name) fail(`${u.username} must set an Epic username first.`)
     }
     return name
@@ -287,6 +291,19 @@ export class LocalBackend implements Backend {
     const m = this.db.matches.find((x) => x.id === id)
     return m ? this.hydrate(m) : null
   }
+  /** Adds one side's players; the payer pays for covered teammates (mirrors public._add_players). */
+  private addPlayers(m: MatchRow, ids: string[], side: 1 | 2, me: UserRow, covers: string[] = [], takeWin: string[] = []) {
+    for (const pid of ids) {
+      const cov = covers.includes(pid)
+      const take = cov && takeWin.includes(pid)
+      const payer = cov ? me.id : pid
+      this.db.match_players.push({ match_id: m.id, user_id: pid, side, paid_by: payer, take_win: take })
+      const name = this.user(pid).username
+      this.tx(payer, -m.entry_fee, 'entry', m.id, `Entry ${m.team_size}v${m.team_size} ${m.mode}${cov ? ` (covering ${name})` : ''}`)
+      if (cov) this.notify(pid, `${me.username} covered your entry${take ? ' and takes your share of the win.' : '. If you win you keep your profit.'}`, `/match/${m.id}`)
+      else if (pid !== me.id && side === 1) this.notify(pid, `${me.username} entered you in a ${m.team_size}v${m.team_size} ${m.mode} match.`, `/match/${m.id}`)
+    }
+  }
   async createMatch(i: CreateMatchInput) {
     await delay()
     const me = this.requireUser()
@@ -294,8 +311,8 @@ export class LocalBackend implements Backend {
     if (!game.available) fail('This game is not available yet.')
     if (!game.modes.includes(i.mode) || !mapCode(i.mode, i.team_size)) fail('This mode is not available for this team size.')
     if (!game.teamSizes.includes(i.team_size)) fail('Invalid team size.')
-    if (!Number.isInteger(i.entry_fee) || i.entry_fee < MIN_ENTRY || i.entry_fee > MAX_ENTRY) fail('Entry fee must be between 1.00 and 500.00.')
-    const name = this.checkRoster(me, i.team_size, i.team_id, i.roster, i.entry_fee)
+    if (!Number.isInteger(i.entry_fee) || i.entry_fee < MIN_ENTRY || i.entry_fee > MAX_ENTRY) fail('Entry fee must be between 0.50 and 500.00.')
+    const name = this.checkRoster(me, i.team_size, i.team_id, i.roster, i.entry_fee, i.covers ?? [])
     const ids = i.team_size > 1 ? [...new Set(i.roster)] : [me.id]
     const id = uid()
     this.db.matches.push({
@@ -304,36 +321,29 @@ export class LocalBackend implements Backend {
       creator_id: me.id, team1_id: i.team_size > 1 ? i.team_id : null, team2_id: null, team1_name: name, team2_name: '',
       report1: null, report2: null, cancel1: false, cancel2: false, winner_side: null, created_at: now(), accepted_at: null, completed_at: null,
     })
-    for (const pid of ids) {
-      this.db.match_players.push({ match_id: id, user_id: pid, side: 1 })
-      if (i.entry_fee > 0) this.tx(pid, -i.entry_fee, 'entry', id, `Entry ${i.team_size}v${i.team_size} ${i.mode}`)
-      if (pid !== me.id) this.notify(pid, `${me.username} entered you in a ${i.team_size}v${i.team_size} ${i.mode} match.`, `/match/${id}`)
-    }
+    this.addPlayers(this.matchRow(id), ids, 1, me, i.covers ?? [], i.take_win ?? [])
     this.sysMsg(id, `Match created by ${name}. Waiting for an opponent…`)
     this.save()
     return id
   }
-  async joinMatch(id: string, teamId: string | null, roster: string[]) {
+  async joinMatch(id: string, teamId: string | null, roster: string[], covers: string[] = [], takeWin: string[] = []) {
     await delay()
     const me = this.requireUser()
     const m = this.matchRow(id)
     if (m.status !== 'open') fail('This match is no longer open.')
     if (this.db.match_players.some((p) => p.match_id === id && p.user_id === me.id)) fail('You are already in this match.')
-    this.joinAs(m, me, teamId, roster)
+    this.joinAs(m, me, teamId, roster, covers, takeWin)
     this.save()
   }
-  private joinAs(m: MatchRow, me: UserRow, teamId: string | null, roster: string[]) {
-    const name = this.checkRoster(me, m.team_size, teamId, roster, m.entry_fee)
+  private joinAs(m: MatchRow, me: UserRow, teamId: string | null, roster: string[], covers: string[] = [], takeWin: string[] = []) {
+    const name = this.checkRoster(me, m.team_size, teamId, roster, m.entry_fee, covers)
     const ids = m.team_size > 1 ? [...new Set(roster)] : [me.id]
     if (m.team_size > 1 && teamId === m.team1_id) fail("You can't play against your own team.")
     const side1 = new Set(this.db.match_players.filter((p) => p.match_id === m.id).map((p) => p.user_id))
     if (ids.some((x) => side1.has(x))) fail('A player is already on the other side.')
-    for (const pid of ids) {
-      this.db.match_players.push({ match_id: m.id, user_id: pid, side: 2 })
-      if (m.entry_fee > 0) this.tx(pid, -m.entry_fee, 'entry', m.id, `Entry ${m.team_size}v${m.team_size} ${m.mode}`)
-    }
+    this.addPlayers(m, ids, 2, me, covers, takeWin)
     m.status = 'in_progress'; m.team2_id = m.team_size > 1 ? teamId : null; m.team2_name = name; m.accepted_at = now()
-    this.sysMsg(m.id, `${name} accepted the match. ${m.team1_name} hosts the lobby: share the private match / map code here. First to ${m.first_to}. Good luck!`)
+    this.sysMsg(m.id, `${name} accepted the match. ${m.team1_name} hosts the lobby: open map ${m.map_code} and share the private match here. First to ${m.first_to}. Good luck!`)
     for (const p of this.db.match_players.filter((x) => x.match_id === m.id)) {
       this.notify(p.user_id, `Match found: ${m.team1_name} vs ${name} (${m.mode}). Go to the match room.`, `/match/${m.id}`)
     }
@@ -348,7 +358,7 @@ export class LocalBackend implements Backend {
   }
   private refundAll(m: MatchRow, reason: string) {
     for (const p of this.db.match_players.filter((x) => x.match_id === m.id)) {
-      if (m.entry_fee > 0) this.tx(p.user_id, m.entry_fee, 'refund', m.id, 'Refund: ' + reason)
+      if (m.entry_fee > 0) this.tx(p.paid_by ?? p.user_id, m.entry_fee, 'refund', m.id, 'Refund: ' + reason)
       this.notify(p.user_id, `Match ${m.team1_name}${m.team2_name ? ' vs ' + m.team2_name : ''} cancelled. Entry refunded.`, `/match/${m.id}`)
     }
     m.status = 'cancelled'; m.completed_at = now()
@@ -397,14 +407,25 @@ export class LocalBackend implements Backend {
     const pot = m.entry_fee * m.team_size * 2
     const fee = Math.round(pot * PLATFORM_FEE)
     const prize = Math.floor((pot - fee) / m.team_size)
+    const label = `Won ${m.team_size}v${m.team_size} ${m.mode}`
     for (const p of players) {
       const u = this.user(p.user_id)
+      const payer = this.user(p.paid_by ?? p.user_id)
       if (p.side === winner) {
-        if (prize > 0) this.tx(u.id, prize, 'payout', m.id, `Won ${m.team_size}v${m.team_size} ${m.mode}`)
-        u.wins += 1; u.xp += XP_WIN + XP_PLAY; u.earnings += prize - m.entry_fee
-        this.notify(u.id, `Victory! ${prize > 0 ? `+${(prize / 100).toFixed(2)} credited.` : '+XP'}`, `/match/${m.id}`)
+        u.wins += 1; u.xp += XP_WIN + XP_PLAY
+        if (payer.id === u.id) {
+          this.tx(u.id, prize, 'payout', m.id, label); u.earnings += prize - m.entry_fee
+          this.notify(u.id, `Victory! +${(prize / 100).toFixed(2)} credited.`, `/match/${m.id}`)
+        } else if (p.take_win) {
+          this.tx(payer.id, prize, 'payout', m.id, `${label} (covered ${u.username}, took win)`); payer.earnings += prize - m.entry_fee
+          this.notify(u.id, 'Victory! Your teammate covered you and took the winnings.', `/match/${m.id}`)
+        } else {
+          this.tx(payer.id, m.entry_fee, 'refund', m.id, `Cover returned for ${u.username}`)
+          this.tx(u.id, prize - m.entry_fee, 'payout', m.id, `${label} (entry was covered)`); u.earnings += prize - m.entry_fee
+          this.notify(u.id, `Victory! +${((prize - m.entry_fee) / 100).toFixed(2)} credited (your entry was covered).`, `/match/${m.id}`)
+        }
       } else {
-        u.losses += 1; u.xp += XP_PLAY; u.earnings -= m.entry_fee
+        u.losses += 1; u.xp += XP_PLAY; payer.earnings -= m.entry_fee
         this.notify(u.id, 'Match lost. Shake it off and queue again.', `/match/${m.id}`)
       }
     }
@@ -413,7 +434,7 @@ export class LocalBackend implements Backend {
       if (t) { if (side === winner) t.wins += 1; else t.losses += 1 }
     }
     m.status = 'completed'; m.winner_side = winner; m.completed_at = now()
-    this.sysMsg(m.id, `Match completed. Winner: ${winner === 1 ? m.team1_name : m.team2_name}.${prize > 0 ? ` Each winner received ${(prize / 100).toFixed(2)}.` : ''}`)
+    this.sysMsg(m.id, `Match completed. Winner: ${winner === 1 ? m.team1_name : m.team2_name}. Each winner share: ${(prize / 100).toFixed(2)}.`)
   }
   async listMessages(matchId: string) {
     return this.db.messages.filter((x) => x.match_id === matchId).slice(-200)
@@ -421,10 +442,13 @@ export class LocalBackend implements Backend {
   async sendMessage(matchId: string, body: string) {
     const me = this.requireUser()
     const m = this.matchRow(matchId)
-    if (!isStaff(me.role)) this.sideOf(m, me.id)
+    const player = this.db.match_players.some((p) => p.match_id === m.id && p.user_id === me.id)
+    if (!player && !isStaff(me.role)) fail('You are not in this match.')
     const text = body.trim().slice(0, 500)
     if (!text) return
-    this.db.messages.push({ id: uid(), match_id: matchId, user_id: me.id, username: me.username, body: text, created_at: now() })
+    // OWNER tag always for owners; MOD tag for admins writing in a match they don't play in
+    const tag = me.role === 'owner' ? 'owner' : me.role === 'admin' && !player ? 'mod' : null
+    this.db.messages.push({ id: uid(), match_id: matchId, user_id: me.id, username: me.username, body: text, created_at: now(), tag })
     this.save()
   }
 
@@ -564,6 +588,9 @@ export class LocalBackend implements Backend {
   async adminResolve(matchId: string, winner: 1 | 2 | 'refund') {
     const admin = this.requireAdmin()
     const m = this.matchRow(matchId)
+    if (admin.role !== 'owner' && this.db.match_players.some((p) => p.match_id === m.id && p.user_id === admin.id)) {
+      fail("You can't resolve your own match. Ask another staff member.")
+    }
     if (m.status !== 'disputed' && m.status !== 'in_progress') fail('Match is not resolvable.')
     if (winner === 'refund') this.refundAll(m, `Resolved by staff (${admin.username}).`)
     else { this.sysMsg(m.id, `Staff (${admin.username}) resolved the match.`); this.settle(m, winner) }

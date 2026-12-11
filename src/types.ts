@@ -60,6 +60,10 @@ export interface MatchPlayer {
   username: string
   epic_name: string
   side: 1 | 2
+  /** who paid this player's entry (a teammate when covered) */
+  paid_by: string | null
+  /** covered player: the payer also takes this player's winnings */
+  take_win: boolean
 }
 
 export interface Match {
@@ -97,6 +101,8 @@ export interface MatchMessage {
   username: string
   body: string
   created_at: string
+  /** staff badge shown in chat */
+  tag?: 'owner' | 'mod' | null
 }
 
 export type TxType = 'deposit' | 'withdraw' | 'entry' | 'refund' | 'payout' | 'admin'
@@ -132,6 +138,10 @@ export interface CreateMatchInput {
   notes: string
   team_id: string | null
   roster: string[]
+  /** teammates whose entry you pay */
+  covers: string[]
+  /** covered teammates whose winnings you take */
+  take_win: string[]
 }
 
 export interface MatchFilter {

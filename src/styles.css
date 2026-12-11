@@ -321,3 +321,13 @@ input:disabled, select:disabled { opacity: .6; }
 .auth-card .discord-btn { margin-top: 4px; }
 .map-code { display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: space-between; align-items: center; background: var(--bg-2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; }
 .map-code b { white-space: nowrap; font-family: var(--head); font-size: 18px; letter-spacing: .05em; color: var(--cash); }
+.roster-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.roster-row:last-child { border-bottom: 0; }
+.cover-opts { display: inline-flex; gap: 14px; font-size: 13px; }
+.cover-opts .check { font-size: 13px; }
+.chip-tag { font-size: 10px; font-weight: 800; letter-spacing: .06em; padding: 1px 6px; border-radius: 4px; margin-right: 6px; vertical-align: 1px; }
+.tag-mod { background: var(--danger); color: #fff; }
+.tag-owner { background: var(--cash); color: #111; }
+.covered { font-size: 11px; color: var(--warn); }
+.roster-row > .check.grow { flex: 1 1 160px; min-width: 0; }
+.roster-row .cover-opts { margin-left: auto; }

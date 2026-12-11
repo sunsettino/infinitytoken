@@ -57,10 +57,19 @@ export function Lobby() {
   )
 }
 
+/** Teammates you pay for: userId -> whether you also take their winnings. */
+export type CoverMap = Record<string, { take: boolean }>
+/** Turns the cover map into the API arrays, keeping only players still in the roster. */
+export const coverArgs = (cover: CoverMap, roster: string[]) => {
+  const covers = Object.keys(cover).filter((id) => roster.includes(id))
+  return { covers, take_win: covers.filter((id) => cover[id].take) }
+}
+
 /** Team + roster selection used when creating or joining a team match. */
-export function RosterPicker({ size, teamId, setTeamId, roster, setRoster, excludeTeam }: {
+export function RosterPicker({ size, teamId, setTeamId, roster, setRoster, excludeTeam, cover, setCover }: {
   size: number; teamId: string | null; setTeamId: (v: string | null) => void
   roster: string[]; setRoster: (v: string[]) => void; excludeTeam?: string | null
+  cover: CoverMap; setCover: (v: CoverMap) => void
 }) {
   const { me } = useAuth()
   const { data: teams, loading } = useLive(() => api.myTeams(), [me?.id], [] as Team[])
@@ -88,12 +97,21 @@ export function RosterPicker({ size, teamId, setTeamId, roster, setRoster, exclu
   const pick = (tid: string) => {
     const t = eligible.find((x) => x.id === tid)!
     setTeamId(tid)
+    setCover({})
     setRoster([me.id, ...t.members.filter((m) => m.user_id !== me.id).slice(0, size - 1).map((m) => m.user_id)])
   }
   const toggle = (uid: string) => {
     if (uid === me.id) return
-    setRoster(roster.includes(uid) ? roster.filter((x) => x !== uid) : [...roster, uid])
+    if (roster.includes(uid)) {
+      setRoster(roster.filter((x) => x !== uid))
+      const { [uid]: _drop, ...rest } = cover
+      setCover(rest)
+    } else setRoster([...roster, uid])
   }
+  const toggleCover = (uid: string) => {
+    if (cover[uid]) { const { [uid]: _drop, ...rest } = cover; setCover(rest) } else setCover({ ...cover, [uid]: { take: false } })
+  }
+  const toggleTake = (uid: string) => setCover({ ...cover, [uid]: { take: !cover[uid]?.take } })
   return (
     <fieldset className="roster">
       <legend>Team & roster ({roster.length}/{size})</legend>
@@ -101,14 +119,35 @@ export function RosterPicker({ size, teamId, setTeamId, roster, setRoster, exclu
         {eligible.map((t) => <option key={t.id} value={t.id}>[{t.tag}] {t.name}</option>)}
       </select>
       <div className="roster-list">
-        {team?.members.map((m) => (
-          <label key={m.user_id} className="check">
-            <input type="checkbox" checked={roster.includes(m.user_id)} disabled={m.user_id === me.id} onChange={() => toggle(m.user_id)} />
-            {m.username} <small className="muted">{m.epic_name}</small>
-          </label>
-        ))}
+        {team?.members.map((m) => {
+          const inRoster = roster.includes(m.user_id)
+          const self = m.user_id === me.id
+          return (
+            <div key={m.user_id} className="roster-row">
+              <label className="check grow">
+                <input type="checkbox" checked={inRoster} disabled={self} onChange={() => toggle(m.user_id)} />
+                {m.username} <small className="muted">{m.epic_name}</small>
+              </label>
+              {!self && inRoster && (
+                <span className="cover-opts">
+                  <label className="check" title="You pay this teammate's entry fee">
+                    <input type="checkbox" checked={!!cover[m.user_id]} onChange={() => toggleCover(m.user_id)} /> Cover
+                  </label>
+                  {cover[m.user_id] && (
+                    <label className="check" title="You also take this teammate's share of the winnings">
+                      <input type="checkbox" checked={cover[m.user_id].take} onChange={() => toggleTake(m.user_id)} /> Take win
+                    </label>
+                  )}
+                </span>
+              )}
+            </div>
+          )
+        })}
       </div>
-      <small className="muted">Each selected player pays the entry fee from their own balance.</small>
+      <small className="muted">
+        Each player pays their own entry. <b>Cover</b> = you pay a teammate's entry. If you win: with <b>Take win</b> you get their whole share,
+        otherwise you get back what you covered and they keep the profit.
+      </small>
     </fieldset>
   )
 }
@@ -120,8 +159,10 @@ export function CreateMatch() {
   const [f, setF] = useState({ mode: game.modes[0], team_size: 1, region: me?.region || 'EU', platform: 'Any', first_to: 5, entry: '5', notes: '' })
   const [teamId, setTeamId] = useState<string | null>(null)
   const [roster, setRoster] = useState<string[]>([])
+  const [cover, setCover] = useState<CoverMap>({})
   const { busy, run } = useAction()
   const entry = Math.round(Number(f.entry || 0) * 100)
+  const cov = coverArgs(cover, f.team_size > 1 ? roster : [])
   const modes = modesForSize(game, f.team_size)
   const code = mapCode(f.mode, f.team_size)
   // switching to a size where the mode has no map (e.g. Zero Build 4v4) falls back to the first valid mode
@@ -133,7 +174,7 @@ export function CreateMatch() {
     const ok = await run(async () => {
       id = await api.createMatch({
         game: 'fortnite', mode: f.mode, team_size: f.team_size, region: f.region, platform: f.platform, first_to: f.first_to,
-        entry_fee: entry, map_code: code, notes: f.notes, team_id: teamId, roster,
+        entry_fee: entry, map_code: code, notes: f.notes, team_id: teamId, roster, ...cov,
       })
     }, 'Match created. Waiting for an opponent.')
     if (ok) nav(`/match/${id}`)
@@ -169,9 +210,9 @@ export function CreateMatch() {
           <small className="muted">Min {money(MIN_ENTRY)}. Your balance: {money(me?.balance ?? 0)}</small>
         </label>
         <div className="quick">
-          {[1, 2, 5, 10, 25, 50].map((v) => <button type="button" key={v} className={'chip-btn' + (f.entry === String(v) ? ' on' : '')} onClick={() => setF((p) => ({ ...p, entry: String(v) }))}>{money(v * 100)}</button>)}
+          {[0.5, 1, 2, 5, 10, 25].map((v) => <button type="button" key={v} className={'chip-btn' + (f.entry === String(v) ? ' on' : '')} onClick={() => setF((p) => ({ ...p, entry: String(v) }))}>{money(v * 100)}</button>)}
         </div>
-        <RosterPicker size={f.team_size} teamId={teamId} setTeamId={setTeamId} roster={roster} setRoster={setRoster} />
+        <RosterPicker size={f.team_size} teamId={teamId} setTeamId={setTeamId} roster={roster} setRoster={setRoster} cover={cover} setCover={setCover} />
         <div className="map-code"><small className="muted">Map code (set automatically)</small><b>{code}</b></div>
         <label>Extra rules (optional)<textarea value={f.notes} onChange={(e) => { const v = e.target.value; setF((p) => ({ ...p, notes: v })) }} maxLength={300} rows={2} placeholder="e.g. no snipers, full builds" /></label>
         <div className="summary">
@@ -179,7 +220,10 @@ export function CreateMatch() {
           <div><small className="muted">Fee ({Math.round(PLATFORM_FEE * 100)}%)</small><b>{money(Math.round(entry * f.team_size * 2 * PLATFORM_FEE))}</b></div>
           <div><small className="muted">Each winner gets</small><b className="cash">{money(prize)}</b></div>
         </div>
-        <button className="btn btn-primary btn-block btn-lg" disabled={busy}>{busy ? 'Creating…' : `Create ${sizeLabel(f.team_size)} · ${money(entry)}`}</button>
+        {cov.covers.length > 0 && (
+          <p className="notice">You pay {money(entry * (1 + cov.covers.length))} (your entry + {cov.covers.length} covered teammate{cov.covers.length > 1 ? 's' : ''}).</p>
+        )}
+        <button className="btn btn-primary btn-block btn-lg" disabled={busy}>{busy ? 'Creating…' : `Create ${sizeLabel(f.team_size)} · ${money(entry * (1 + cov.covers.length))}`}</button>
       </form>
     </div>
   )

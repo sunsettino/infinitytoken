@@ -5,7 +5,7 @@ import { Avatar, Empty, statusLabel } from '../components'
 import { PLATFORM_FEE, gameById, sizeLabel } from '../config'
 import { ago, money, prizeFor, useAction, useAuth, useLive } from '../lib'
 import { isStaff, type Match, type MatchPlayer } from '../types'
-import { RosterPicker } from './Matches'
+import { RosterPicker, coverArgs, type CoverMap } from './Matches'
 
 function Side({ name, players, side, m, teamId }: { name: string; players: MatchPlayer[]; side: 1 | 2; m: Match; teamId: string | null }) {
   const report = side === 1 ? m.report1 : m.report2
@@ -24,6 +24,9 @@ function Side({ name, players, side, m, teamId }: { name: string; players: Match
             <Avatar name={p.username} size={28} />
             <Link to={`/u/${p.username}`}>{p.username}</Link>
             <button className="epic" title="Copy Epic name" onClick={() => navigator.clipboard?.writeText(p.epic_name)}>Epic: {p.epic_name}</button>
+            {p.paid_by && p.paid_by !== p.user_id && (
+              <span className="covered">covered by {players.find((x) => x.user_id === p.paid_by)?.username ?? 'teammate'}{p.take_win ? ' · takes win' : ''}</span>
+            )}
           </li>
         ))}
         {Array.from({ length: Math.max(0, m.team_size - players.length) }).map((_, i) => <li key={i} className="muted slot">Open slot</li>)}
@@ -50,6 +53,8 @@ function Chat({ matchId }: { matchId: string }) {
       <div className="chat-log" aria-live="polite">
         {data.map((msg) => (
           <div key={msg.id} className={`msg ${msg.user_id ? '' : 'sys'}`}>
+            {msg.tag === 'owner' && <span className="chip-tag tag-owner">OWNER</span>}
+            {msg.tag === 'mod' && <span className="chip-tag tag-mod">MOD</span>}
             {msg.user_id ? <b>{msg.username}</b> : <b className="accent">SYSTEM</b>} <span>{msg.body}</span> <small className="muted">{ago(msg.created_at)}</small>
           </div>
         ))}
@@ -70,6 +75,7 @@ export default function MatchRoom() {
   const { busy, run } = useAction()
   const [teamId, setTeamId] = useState<string | null>(null)
   const [roster, setRoster] = useState<string[]>([])
+  const [cover, setCover] = useState<CoverMap>({})
   const [confirm, setConfirm] = useState<null | 'win' | 'loss' | 'join'>(null)
 
   if (loading && !m) return <div className="loading">Loading match…</div>
@@ -84,6 +90,9 @@ export default function MatchRoom() {
   const myReport = mySide === 1 ? m.report1 : mySide === 2 ? m.report2 : null
   const myCancel = mySide === 1 ? m.cancel1 : mySide === 2 ? m.cancel2 : false
   const isAdmin = isStaff(me?.role)
+  // admins can't act as staff on matches they play in; owners can
+  const canResolve = isAdmin && (me?.role === 'owner' || !mine)
+  const joinCov = coverArgs(cover, m.team_size > 1 ? roster : [])
 
   return (
     <div className="match-room">
@@ -123,12 +132,12 @@ export default function MatchRoom() {
         {m.status === 'open' && !mine && (
           me ? (
             <>
-              <RosterPicker size={m.team_size} teamId={teamId} setTeamId={setTeamId} roster={roster} setRoster={setRoster} excludeTeam={m.team1_id} />
+              <RosterPicker size={m.team_size} teamId={teamId} setTeamId={setTeamId} roster={roster} setRoster={setRoster} excludeTeam={m.team1_id} cover={cover} setCover={setCover} />
               {confirm === 'join' ? (
                 <div className="confirm">
-                  <p>Accept this match? <b>{m.entry_fee ? money(m.entry_fee) : 'No fee'}</b>{m.team_size > 1 && m.entry_fee ? ' will be taken from each selected player' : m.entry_fee ? ' will be taken from your balance' : ''}.</p>
+                  <p>Accept this match? You pay <b>{money(m.entry_fee * (1 + joinCov.covers.length))}</b>{joinCov.covers.length ? ` (your entry + ${joinCov.covers.length} covered)` : ''}{m.team_size > 1 && roster.length - 1 - joinCov.covers.length > 0 ? '; teammates you do not cover pay their own entry' : ''}.</p>
                   <div className="row gap">
-                    <button className="btn btn-primary" disabled={busy} onClick={async () => { await run(() => api.joinMatch(m.id, teamId, m.team_size > 1 ? roster : [me.id]), 'Match accepted! Head to the chat.'); setConfirm(null) }}>Confirm & join</button>
+                    <button className="btn btn-primary" disabled={busy} onClick={async () => { await run(() => api.joinMatch(m.id, teamId, m.team_size > 1 ? roster : [me.id], joinCov.covers, joinCov.take_win), 'Match accepted! Head to the chat.'); setConfirm(null) }}>Confirm & join</button>
                     <button className="btn btn-ghost" onClick={() => setConfirm(null)}>Back</button>
                   </div>
                 </div>
@@ -179,7 +188,7 @@ export default function MatchRoom() {
         {m.status === 'completed' && <p className="win-text">🏆 {m.winner_side === 1 ? m.team1_name : m.team2_name} won{m.entry_fee ? ` · ${money(prize)} per player` : ''}.</p>}
         {m.status === 'cancelled' && <p className="muted">This match was cancelled. All entries were refunded.</p>}
 
-        {isAdmin && (m.status === 'disputed' || m.status === 'in_progress') && (
+        {canResolve && (m.status === 'disputed' || m.status === 'in_progress') && (
           <div className="admin-tools">
             <b>Staff:</b>
             <button className="chip-btn" disabled={busy} onClick={() => run(() => api.adminResolve(m.id, 1), 'Resolved')}>{m.team1_name} wins</button>

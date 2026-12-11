@@ -34,7 +34,7 @@ export interface Backend {
   listMatches(filter: MatchFilter): Promise<Match[]>
   getMatch(id: string): Promise<Match | null>
   createMatch(input: CreateMatchInput): Promise<string>
-  joinMatch(id: string, teamId: string | null, roster: string[]): Promise<void>
+  joinMatch(id: string, teamId: string | null, roster: string[], covers?: string[], takeWin?: string[]): Promise<void>
   cancelMatch(id: string): Promise<void>
   requestCancel(id: string): Promise<void>
   reportResult(id: string, report: Report): Promise<void>

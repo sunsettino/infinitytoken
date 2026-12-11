@@ -44,6 +44,11 @@ export default function Rules() {
       <h2>FAQ</h2>
       <h3>Can I play with friends?</h3>
       <p>Yes — create a team in <b>Teams</b>, invite friends by username, then create or accept 2v2, 3v3 or 4v4 matches choosing your roster.</p>
+      <h3>What is Cover / Take win?</h3>
+      <p>In 2v2, 3v3 and 4v4 you can <b>Cover</b> a teammate: you pay their entry fee. If you win and you ticked <b>Take win</b>, you receive their whole share
+        of the prize. Without Take win, you get back the entry you covered and your teammate keeps the profit. If you lose, the covered entry is lost.</p>
+      <h3>Who are MOD and OWNER in the chat?</h3>
+      <p><b>OWNER</b> marks the site owners. <b>MOD</b> marks a staff member who joined your match to help (for example in a dispute). Staff never judge matches they play in.</p>
       <h3>Which maps do we play?</h3>
       <p>Every match uses the official map for its mode and team size — the code is shown in the match room.</p>
       <div className="table-wrap">

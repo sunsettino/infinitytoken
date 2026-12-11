@@ -9,7 +9,7 @@ import type { Backend } from './backend'
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Row = Record<string, any>
 
-const MATCH_SELECT = '*, match_players(side, user_id, profiles(username, epic_name))'
+const MATCH_SELECT = '*, match_players(side, user_id, paid_by, take_win, profiles!match_players_user_id_fkey(username, epic_name))'
 const TEAM_SELECT = '*, team_members(role, user_id, profiles(username, epic_name))'
 
 function toMatch(r: Row): Match {
@@ -17,7 +17,8 @@ function toMatch(r: Row): Match {
   return {
     ...(rest as Match),
     players: (match_players ?? []).map((p: Row) => ({
-      user_id: p.user_id, side: p.side, username: p.profiles?.username ?? '?', epic_name: p.profiles?.epic_name ?? '',
+      user_id: p.user_id, side: p.side, paid_by: p.paid_by ?? null, take_win: !!p.take_win,
+      username: p.profiles?.username ?? '?', epic_name: p.profiles?.epic_name ?? '',
     })),
   }
 }
@@ -151,10 +152,12 @@ export class SupabaseBackend implements Backend {
     return this.rpc<string>('create_match', {
       p_game: i.game, p_mode: i.mode, p_team_size: i.team_size, p_region: i.region, p_platform: i.platform,
       p_first_to: i.first_to, p_entry_fee: i.entry_fee, p_map_code: i.map_code, p_notes: i.notes,
-      p_team: i.team_id, p_roster: i.roster,
+      p_team: i.team_id, p_roster: i.roster, p_covers: i.covers, p_take_win: i.take_win,
     })
   }
-  async joinMatch(id: string, teamId: string | null, roster: string[]) { await this.rpc('join_match', { p_match: id, p_team: teamId, p_roster: roster }) }
+  async joinMatch(id: string, teamId: string | null, roster: string[], covers: string[] = [], takeWin: string[] = []) {
+    await this.rpc('join_match', { p_match: id, p_team: teamId, p_roster: roster, p_covers: covers, p_take_win: takeWin })
+  }
   async cancelMatch(id: string) { await this.rpc('cancel_match', { p_match: id }) }
   async requestCancel(id: string) { await this.rpc('request_cancel', { p_match: id }) }
   async reportResult(id: string, report: Report) { await this.rpc('report_result', { p_match: id, p_report: report }) }
