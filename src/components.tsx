@@ -156,7 +156,6 @@ export function Layout({ children }: { children: ReactNode }) {
   const socials = Object.entries(SOCIALS).filter(([, url]) => url)
   return (
     <div className="app-shell">
-      <div className="bg-fx" aria-hidden="true"><i className="blob b1" /><i className="blob b2" /><i className="blob b3" /><i className="bg-grid" /></div>
       <Sidebar open={menu} onClose={() => setMenu(false)} />
       <div className="app-main">
         {DEMO_MODE && <div className="demo-banner">DEMO MODE · fake credits, data saved only in this browser · no real money</div>}

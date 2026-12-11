@@ -271,6 +271,36 @@ export class LocalBackend implements Backend {
     if (!s) return []
     return this.db.users.filter((u) => u.username.toLowerCase().includes(s)).slice(0, 8).map((u) => this.publicProfile(u))
   }
+  /** mirrors public.leaderboard_v2 (supabase/leaderboard.sql) */
+  async leaderboardV2(board: 'earned' | 'profit' | 'wins' | 'teams', period: 'all' | 'week' | 'month') {
+    const now = new Date()
+    const since = period === 'all' ? 0 : period === 'month'
+      ? Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)
+      : Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - ((now.getUTCDay() + 6) % 7))
+    const inP = (iso: string | null) => !!iso && new Date(iso).getTime() >= since
+    const sums = new Map<string, number>()
+    const add = (k: string, v: number) => sums.set(k, (sums.get(k) ?? 0) + v)
+    if (board === 'earned' || board === 'profit') {
+      for (const t of this.db.transactions) {
+        if (!inP(t.created_at)) continue
+        if (board === 'earned' ? t.type === 'payout' : t.type === 'entry' || t.type === 'payout' || (t.type === 'refund' && t.match_id)) add(t.user_id, t.amount)
+      }
+    } else if (board === 'wins') {
+      for (const m of this.db.matches) if (m.status === 'completed' && inP(m.completed_at))
+        for (const p of this.db.match_players) if (p.match_id === m.id && p.side === m.winner_side) add(p.user_id, 1)
+    } else {
+      for (const m of this.db.matches) {
+        const tid = m.winner_side === 1 ? m.team1_id : m.team2_id
+        if (m.status === 'completed' && m.team_size > 1 && tid && inP(m.completed_at)) add(tid, m.entry_fee * m.team_size * 2 - Math.round(m.entry_fee * m.team_size * 2 * PLATFORM_FEE))
+      }
+    }
+    const rows = [...sums.entries()].filter(([, v]) => (board === 'profit' ? true : v > 0)).map(([id, value]) => {
+      if (board === 'teams') { const t = this.db.teams.find((x) => x.id === id); return t ? { id, name: t.name, tag: t.tag, avatar: null, decoration: null, value } : null }
+      const u = this.db.users.find((x) => x.id === id); return u ? { id, name: u.username, tag: null, avatar: u.avatar ?? null, decoration: u.decoration ?? null, value } : null
+    }).filter((r): r is NonNullable<typeof r> => !!r)
+    rows.sort((a, b) => b.value - a.value || a.name.localeCompare(b.name))
+    return rows.slice(0, 50).map((r, i) => ({ rank: i + 1, ...r }))
+  }
   async leaderboard(sort: 'earnings' | 'wins' | 'xp') {
     return [...this.db.users].sort((a, b) => b[sort] - a[sort]).slice(0, 50).map((u) => this.publicProfile(u))
   }

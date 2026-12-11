@@ -159,6 +159,10 @@ export interface MatchFilter {
   user_id?: string
 }
 
+export type LeaderBoard = 'earned' | 'profit' | 'wins' | 'teams'
+export type LeaderPeriod = 'all' | 'week' | 'month'
+export interface LeaderRow { rank: number; id: string; name: string; tag: string | null; avatar: string | null; decoration: string | null; value: number }
+
 export interface WheelSlotRow { item: string; weight: number }
 export interface WheelsToday { day: string; slots: Record<string, WheelSlotRow[]> }
 export interface SpinResult { item: string; result: 'won' | 'lost' | 'refund'; refund: number }

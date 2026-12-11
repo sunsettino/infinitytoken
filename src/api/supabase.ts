@@ -1,7 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from '../config'
 import type {
-  GiftTarget, SpinResult, WheelsToday, CreateMatchInput, Match, MatchFilter, MatchMessage, Me, Notification, Profile,
+  GiftTarget, LeaderBoard, LeaderPeriod, LeaderRow, SpinResult, WheelsToday, CreateMatchInput, Match, MatchFilter, MatchMessage, Me, Notification, Profile,
   RegisterInput, Report, Team, TeamInvite, Transaction,
 } from '../types'
 import type { Backend } from './backend'
@@ -127,6 +127,11 @@ export class SupabaseBackend implements Backend {
   async searchUsers(q: string) {
     if (!q.trim()) return []
     return this.check(await this.sb.from('profiles').select('*').ilike('username', `%${q.trim()}%`).limit(8)) as Profile[]
+  }
+  async leaderboardV2(board: LeaderBoard, period: LeaderPeriod) {
+    const { data, error } = await this.sb.rpc('leaderboard_v2', { p_board: board, p_period: period })
+    if (error) throw new Error(error.message)
+    return ((data ?? []) as Row[]).map((r) => ({ ...r, value: Number(r.value) })) as LeaderRow[]
   }
   async leaderboard(sort: 'earnings' | 'wins' | 'xp') {
     return this.check(await this.sb.from('profiles').select('*').order(sort, { ascending: false }).limit(50)) as Profile[]

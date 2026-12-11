@@ -82,6 +82,10 @@ export const FEATURED_AVATARS: AvatarItem[] = [
   ...AVATARS.filter((a) => a.price === 0).filter((_, i) => i % 6 === 0),
 ]
 
+/** Shown before "Show all": the legendaries, the newest mythics and one epic. */
+export const FEATURED_DECORATIONS: DecoItem[] = ['dec_sakura_tree', 'dec_clown_fiesta', 'dec_ink_blossom', 'dec_royal_throne', 'dec_frostbite', 'dec_kitsune']
+  .map((id) => DECORATIONS.find((d) => d.id === id)!)
+
 export const ITEMS: ShopItem[] = [...AVATARS, ...DECORATIONS]
 export const itemById = (id: string | null | undefined): ShopItem | undefined => (id ? ITEMS.find((i) => i.id === id) : undefined)
 

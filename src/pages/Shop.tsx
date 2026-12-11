@@ -5,7 +5,7 @@ import { Avatar } from '../components'
 import { errMsg, money, useAction, useAuth, useLive } from '../lib'
 import { Select } from '../ui/Select'
 import {
-  AVATARS, DECORATIONS, FEATURED_AVATARS, RARITY_COLOR, WHEELS, itemById,
+  AVATARS, DECORATIONS, FEATURED_AVATARS, FEATURED_DECORATIONS, RARITY_COLOR, WHEELS, itemById,
   type AvatarItem, type AvatarStyle, type DecoItem, type Rarity, type ShopItem, type WheelDef,
 } from '../shop/catalog'
 import { AvatarImg, AvatarSvgImage, decorationUrl } from '../shop/art'
@@ -314,6 +314,10 @@ export default function Shop() {
   const [style, setStyle] = useState<AvatarStyle | 'all'>('all')
   const [rarity, setRarity] = useState<Rarity | 'all'>('all')
   const [showAll, setShowAll] = useState(false)
+  const [decoRarity, setDecoRarity] = useState<Rarity | 'all'>('all')
+  const [showAllDeco, setShowAllDeco] = useState(false)
+  const decoFeatured = decoRarity === 'all' && !showAllDeco
+  const decorations = decoFeatured ? FEATURED_DECORATIONS : DECORATIONS.filter((d) => decoRarity === 'all' || d.rarity === decoRarity)
   const [openWheel, setOpenWheel] = useState<WheelDef | null>(null)
   const { data: today, reload: reloadWheels } = useLive(() => api.wheelsToday(), [], { day: '', slots: {} } as WheelsToday)
   const [gift, setGift] = useState<{ items: ShopItem[]; initial: ShopItem | null } | null>(null)
@@ -399,9 +403,19 @@ export default function Shop() {
             </div>
             <small className="muted">Animated frames around your avatar</small>
           </div>
-          <div className="item-grid">
-            {DECORATIONS.map((d) => <ItemCard key={d.id} item={d} owned={isOwned(d)} equipped={isEquipped(d)} baseAvatar={me?.avatar} onGift={giftDeco} />)}
+          <div className="filters">
+            <Select ariaLabel="Decoration rarity" value={decoRarity} onChange={setDecoRarity}
+              options={[{ value: 'all' as const, label: 'All rarities' }, ...RARITIES.map((r) => ({ value: r, label: r[0].toUpperCase() + r.slice(1), color: RARITY_COLOR[r] }))]} />
           </div>
+          {decoFeatured && <p className="muted small featured-note">★ Featured decorations</p>}
+          <div className="item-grid">
+            {decorations.map((d) => <ItemCard key={d.id} item={d} owned={isOwned(d)} equipped={isEquipped(d)} baseAvatar={me?.avatar} onGift={giftDeco} />)}
+          </div>
+          {decoRarity === 'all' && (
+            <div className="show-more">
+              <button className="btn btn-ghost" onClick={() => setShowAllDeco(!showAllDeco)}>{showAllDeco ? 'Show less' : `Show all ${DECORATIONS.length} decorations`}</button>
+            </div>
+          )}
         </>
       ) : (
         <Locker owned={owned} />

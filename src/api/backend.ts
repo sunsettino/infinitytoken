@@ -1,5 +1,5 @@
 import type {
-  GiftTarget, SpinResult, WheelsToday, CreateMatchInput, Match, MatchFilter, MatchMessage, Me, Notification, Profile,
+  GiftTarget, LeaderBoard, LeaderPeriod, LeaderRow, SpinResult, WheelsToday, CreateMatchInput, Match, MatchFilter, MatchMessage, Me, Notification, Profile,
   RegisterInput, Report, Team, TeamInvite, Transaction,
 } from '../types'
 
@@ -29,6 +29,8 @@ export interface Backend {
   getProfile(username: string): Promise<Profile | null>
   searchUsers(q: string): Promise<Profile[]>
   leaderboard(sort: 'earnings' | 'wins' | 'xp'): Promise<Profile[]>
+  /** top 50 for a board and period (teams board returns teams) */
+  leaderboardV2(board: LeaderBoard, period: LeaderPeriod): Promise<LeaderRow[]>
 
   // matches
   listMatches(filter: MatchFilter): Promise<Match[]>

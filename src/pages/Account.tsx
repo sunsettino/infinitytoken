@@ -98,38 +98,6 @@ export function Profile() {
   )
 }
 
-export function Leaderboard() {
-  const [sort, setSort] = useState<'earnings' | 'wins' | 'xp'>('earnings')
-  const { data } = useLive(() => api.leaderboard(sort), [sort], [])
-  return (
-    <>
-      <div className="page-head">
-        <h1>Leaderboard</h1>
-        <div className="seg" role="radiogroup" aria-label="Sort by">
-          {(['earnings', 'wins', 'xp'] as const).map((s) => <button key={s} role="radio" aria-checked={sort === s} className={sort === s ? 'on' : ''} onClick={() => setSort(s)}>{s === 'xp' ? 'XP' : s[0].toUpperCase() + s.slice(1)}</button>)}
-        </div>
-      </div>
-      <div className="table-wrap">
-        <table className="table">
-          <thead><tr><th>#</th><th>Player</th><th className="right">Wins</th><th className="right hide-sm">Losses</th><th className="right">Level</th><th className="right">Earnings</th></tr></thead>
-          <tbody>
-            {data.map((p, i) => (
-              <tr key={p.id} className={i < 3 ? `top${i + 1}` : ''}>
-                <td className="rank">{i + 1}</td>
-                <td><Link to={`/u/${p.username}`} className="row gap"><Avatar name={p.username} size={28} avatar={p.avatar} decoration={p.decoration} />{p.username}</Link></td>
-                <td className="right">{p.wins}</td>
-                <td className="right hide-sm">{p.losses}</td>
-                <td className="right">{level(p.xp)}</td>
-                <td className="right cash">{money(p.earnings)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </>
-  )
-}
-
 export function Settings() {
   const { me } = useAuth()
   const [f, setF] = useState({ epic_name: me?.epic_name ?? '', region: me?.region ?? 'EU' })
