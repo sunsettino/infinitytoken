@@ -19,7 +19,7 @@ export const epicRedirectUri = () => new URL('epic-callback.html', window.locati
  * To use your own picture put it in public/banners/ and write the file name here, e.g. 'matches.jpg'.
  * Only use images you own or have a licence for (official Fortnite art belongs to Epic Games).
  */
-export const BANNERS = { matches: '' }
+export const BANNERS = { matches: 'images.jfif' }
 
 export const CURRENCY = '€'
 /** Platform fee taken from every cash match pot (0.10 = 10%). Must match supabase/schema.sql */
