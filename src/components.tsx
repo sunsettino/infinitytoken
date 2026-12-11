@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Link, NavLink, Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { api } from './api'
 import { BRAND, DEMO_MODE, GAMES, PLATFORM_FEE, SOCIALS, gameById, sizeLabel } from './config'
 import { ago, money, prizeFor, useAuth, useLive } from './lib'
@@ -7,7 +7,7 @@ import { itemById } from './shop/catalog'
 import { AvatarImg, DecorationLayer } from './shop/art'
 import { isStaff, type Match } from './types'
 import { Select } from './ui/Select'
-import { LoginButton } from './loginModal'
+import { LoginButton, useLogin } from './loginModal'
 
 export function Logo() {
   return (
@@ -216,11 +216,22 @@ export function Layout({ children }: { children: ReactNode }) {
   )
 }
 
+/** Protected pages: if logged out, open the login popup (and keep a login button on the page). */
 export function RequireAuth({ children }: { children: ReactNode }) {
   const { me, ready } = useAuth()
   const loc = useLocation()
+  const { openLogin } = useLogin()
+  const next = loc.pathname + loc.search
+  useEffect(() => { if (ready && !me) openLogin(next) }, [ready, me, next]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!ready) return <div className="loading">Loading…</div>
-  if (!me) return <Navigate to={`/login?next=${encodeURIComponent(loc.pathname)}`} replace />
+  if (!me) {
+    return (
+      <Empty title="Log in to continue">
+        <p className="muted">You need an account for this page. It takes a few seconds with Discord.</p>
+        <LoginButton next={next}>Log in with Discord</LoginButton>
+      </Empty>
+    )
+  }
   return <>{children}</>
 }
 

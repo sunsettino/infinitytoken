@@ -29,17 +29,18 @@ export function LoginButton({ children, next, className = 'btn btn-primary' }: {
 
 export function LoginModalProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false)
+  const [openPath, setOpenPath] = useState('')
   const loc = useLocation()
   const toast = useToast()
   const [busy, setBusy] = useState(false)
-  const openLogin = useCallback((next?: string) => { saveNext(next ?? loc.pathname + loc.search); setOpen(true) }, [loc.pathname, loc.search])
+  const openLogin = useCallback((next?: string) => { saveNext(next ?? loc.pathname + loc.search); setOpenPath(loc.pathname); setOpen(true) }, [loc.pathname, loc.search])
   useEffect(() => {
     if (!open) return
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
     window.addEventListener('keydown', esc)
     return () => window.removeEventListener('keydown', esc)
   }, [open])
-  useEffect(() => { setOpen(false) }, [loc.pathname])
+  useEffect(() => { if (open && openPath && openPath !== loc.pathname) setOpen(false) }, [loc.pathname]) // eslint-disable-line react-hooks/exhaustive-deps
   const discord = async () => {
     setBusy(true)
     try { await api.loginWithDiscord() } catch (e) { toast(errMsg(e), 'err'); setBusy(false) }
