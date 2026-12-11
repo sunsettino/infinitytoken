@@ -32,6 +32,9 @@ create table if not exists public.profiles (
   created_at timestamptz not null default now()
 );
 create unique index if not exists profiles_username_lower on public.profiles (lower(username));
+-- keep the role constraint up to date when re-running on an existing database
+alter table public.profiles drop constraint if exists profiles_role_check;
+alter table public.profiles add constraint profiles_role_check check (role in ('user','admin','owner'));
 
 create table if not exists public.wallets (
   user_id uuid primary key references public.profiles(id) on delete cascade,
