@@ -1,5 +1,5 @@
--- Run once in Supabase SQL Editor (adds Google-login onboarding). Already included in schema.sql.
--- First-login onboarding (e.g. Google sign-in): pick a username once (only while it is
+-- Run once in Supabase SQL Editor (adds social-login onboarding). Already included in schema.sql.
+-- First-login onboarding (e.g. Discord sign-in): pick a username once (only while it is
 -- still the auto-generated player_xxxxxxxx) and set Epic name / region.
 create or replace function public.complete_profile(p_username text, p_epic text, p_region text) returns void
 language plpgsql security definer set search_path = public as $$

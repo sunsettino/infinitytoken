@@ -234,7 +234,7 @@ export class LocalBackend implements Backend {
     this.emit()
   }
   async logout() { localStorage.removeItem(SESSION); this.emit() }
-  async loginWithGoogle() { fail('Google login works only on the live site (not in demo mode).') }
+  async loginWithDiscord() { fail('Discord login works only on the live site (not in demo mode).') }
   async verifyEmailCode() { /* demo: accounts are confirmed instantly */ }
   async resendEmailCode() { /* demo */ }
   async completeProfile(username: string, epic_name: string, region: string) {

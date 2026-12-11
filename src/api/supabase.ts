@@ -97,9 +97,9 @@ export class SupabaseBackend implements Backend {
     if (error) throw new Error(error.code === 'email_not_confirmed' || /not confirmed/i.test(error.message) ? 'CHECK_EMAIL' : error.message)
   }
   private redirectUrl() { return window.location.origin + window.location.pathname }
-  async loginWithGoogle() {
-    const { error } = await this.sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: this.redirectUrl() } })
-    if (error) throw new Error(/not enabled|unsupported provider/i.test(error.message) ? 'Google login is not enabled yet.' : error.message)
+  async loginWithDiscord() {
+    const { error } = await this.sb.auth.signInWithOAuth({ provider: 'discord', options: { redirectTo: this.redirectUrl() } })
+    if (error) throw new Error(/not enabled|unsupported provider/i.test(error.message) ? 'Discord login is not enabled yet.' : error.message)
   }
   async verifyEmailCode(email: string, code: string) {
     const token = code.replace(/\s/g, '')

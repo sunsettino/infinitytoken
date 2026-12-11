@@ -13,7 +13,7 @@ import Rules from './pages/Rules'
 import { TeamDetail, Teams } from './pages/Teams'
 import './styles.css'
 
-/** Sends users who logged in with Google (no username / Epic name yet) to the profile step. */
+/** Sends users who logged in with Discord (no username / Epic name yet) to the profile step. */
 function OnboardingGate() {
   const { me } = useAuth()
   const { pathname } = useLocation()
