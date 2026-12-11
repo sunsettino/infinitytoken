@@ -199,7 +199,8 @@ export function Layout({ children }: { children: ReactNode }) {
             </div>
             <div className="footer-links">
               <Link to="/rules">Rules & FAQ</Link>
-              <Link to="/rules#terms">Terms</Link>
+              <Link to="/terms">Terms</Link>
+              <Link to="/privacy">Privacy</Link>
               <a href={`mailto:${BRAND.supportEmail}`}>Support</a>
             </div>
             <p className="muted small footer-note">
