@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { api } from '../api'
 import { Avatar } from '../components'
 import { errMsg, money, useAction, useAuth, useLive } from '../lib'
@@ -10,6 +10,7 @@ import {
 } from '../shop/catalog'
 import { AvatarImg, AvatarSvgImage, decorationUrl } from '../shop/art'
 import type { GiftTarget, SpinResult, WheelSlotRow, WheelsToday } from '../types'
+import { LoginButton } from '../loginModal'
 
 const STYLE_LABEL: Record<AvatarStyle, string> = { thumbs: 'Thumbs', pixelArt: 'Pixel', bottts: 'Bots', lorelei: 'Lorelei', notionists: 'Sketch', openPeeps: 'Peeps' }
 const RARITIES: Rarity[] = ['common', 'rare', 'epic', 'mythic', 'legendary']
@@ -34,7 +35,7 @@ function RarityTag({ r }: { r: Rarity }) {
 function ItemAction({ item, owned, equipped }: { item: ShopItem; owned: boolean; equipped: boolean }) {
   const { me } = useAuth()
   const { busy, run } = useAction()
-  if (!me) return <Link to="/login?next=/shop" className="btn btn-ghost btn-sm btn-block">Log in to buy</Link>
+  if (!me) return <LoginButton next="/shop" className="btn btn-primary btn-sm btn-block">{item.price === 0 ? 'Claim free' : `Buy · ${money(item.price)}`}</LoginButton>
   if (equipped) {
     return item.kind === 'decoration'
       ? <button className="btn btn-ghost btn-sm btn-block" disabled={busy} onClick={() => run(() => api.equipItem('decoration', null), 'Decoration removed')}>Unequip</button>
@@ -100,7 +101,7 @@ function GiftModal({ items, initial, onClose }: { items: ShopItem[]; initial: Sh
           <h2><GiftIcon /> Gift to Friend</h2>
           <button className="icon-btn" onClick={onClose} aria-label="Close">✕</button>
         </div>
-        {!me ? <Link to="/login?next=/shop" className="btn btn-primary btn-block">Log in to send gifts</Link> : (
+        {!me ? <LoginButton next="/shop" className="btn btn-primary btn-block">Log in to send gifts</LoginButton> : (
           <>
             <div className="gift-pick" role="listbox" aria-label="Item to gift">
               {giftable.map((i) => (
@@ -262,7 +263,7 @@ function WheelModal({ wheel, slots, owned, onClose }: { wheel: WheelDef; slots: 
             <div><small className="muted">Already owned</small><b>You lost — you already have {result.item.name}</b></div>
           </div>
         )}
-        {!me ? <Link to="/login?next=/shop" className="btn btn-primary btn-block">Log in to spin</Link> : (
+        {!me ? <LoginButton next="/shop" className="btn btn-primary btn-block btn-lg spin-btn">{`Spin · ${money(wheel.price)}`}</LoginButton> : (
           <button className="btn btn-primary btn-block btn-lg spin-btn" disabled={busy || spinning || me.balance < wheel.price} onClick={spin}>
             {spinning ? 'Spinning…' : me.balance < wheel.price ? `Need ${money(wheel.price)}` : result ? `Spin again · ${money(wheel.price)}` : `Spin · ${money(wheel.price)}`}
           </button>
@@ -430,7 +431,7 @@ export default function Shop() {
 function Locker({ owned }: { owned: string[] }) {
   const { me } = useAuth()
   const { busy, run } = useAction()
-  if (!me) return <p className="muted"><Link to="/login?next=/shop?tab=locker" className="link">Log in</Link> to see your items.</p>
+  if (!me) return <p className="muted"><LoginButton next="/shop?tab=locker" className="linklike">Log in</LoginButton> to see your items.</p>
   const avs = AVATARS.filter((a) => owned.includes(a.id))
   const decs = DECORATIONS.filter((d) => owned.includes(d.id))
   const Grid = ({ items }: { items: (AvatarItem | DecoItem)[] }) => (

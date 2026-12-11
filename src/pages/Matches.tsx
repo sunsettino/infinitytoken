@@ -7,6 +7,7 @@ import { money, prizeFor, useAction, useAuth, useLive } from '../lib'
 import type { MatchStatus, Team } from '../types'
 import { Select, opts } from '../ui/Select'
 import { EpicGate, syncEpicQuietly } from '../epic'
+import { LoginButton } from '../loginModal'
 
 export function Lobby() {
   const [sp, setSp] = useSearchParams()
@@ -26,7 +27,7 @@ export function Lobby() {
           <h1>Matches</h1>
           <p className="muted">Fortnite · pick a challenge or create your own.</p>
         </div>
-        <Link to={me ? '/create' : '/login?next=/create'} className="btn btn-primary">+ Create match</Link>
+        {me ? <Link to="/create" className="btn btn-primary">+ Create match</Link> : <LoginButton next="/create">+ Create match</LoginButton>}
       </div>
       <div className="filters" role="group" aria-label="Filters">
         <div className="seg" role="radiogroup" aria-label="Team size">

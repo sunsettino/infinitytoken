@@ -602,3 +602,12 @@ input:disabled, select:disabled { opacity: .6; }
   border: 1px solid #4a4a4a; box-shadow: inset 3px 0 0 #fff; }
 .epic-gate > div { flex: 1; min-width: 220px; }
 .epic-gate p { margin: 4px 0 0; }
+.login-modal { position: relative; width: min(420px, 100%); text-align: left; padding: 26px; gap: 16px; }
+.login-modal h2 { margin: 4px 0 0; }
+.login-close { position: absolute; top: 10px; right: 10px; }
+.login-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.login-steps li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); font-size: 14px; }
+.login-steps li svg { color: #5865f2; flex: none; width: 22px; }
+.step-n { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 800; background: var(--surface-2); color: var(--muted); flex: none; }
+.epic-step-logo { display: inline-grid; place-items: center; width: 56px; height: 56px; border-radius: 14px; background: #2a2a2a; border: 1px solid #4a4a4a; color: #fff; }
+.auth-card .later { display: block; margin: 14px auto 0; }

@@ -7,6 +7,7 @@ import { itemById } from './shop/catalog'
 import { AvatarImg, DecorationLayer } from './shop/art'
 import { isStaff, type Match } from './types'
 import { Select } from './ui/Select'
+import { LoginButton } from './loginModal'
 
 export function Logo() {
   return (
@@ -134,7 +135,8 @@ function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
         <NavLink to="/shop" className="sb-link sb-shop"><NavIcon d={Icon.shop} />Shop<span className="sb-shop-spark" aria-hidden="true" /></NavLink>
         <div className="sb-section">Info</div>
         <NavLink to="/rules" className="sb-link"><NavIcon d={Icon.rules} />Rules & FAQ</NavLink>
-        <Link to={me ? '/create' : '/login?next=/create'} className="btn btn-primary sb-cta"><NavIcon d={Icon.plus} />Create match</Link>
+        {me ? <Link to="/create" className="btn btn-primary sb-cta"><NavIcon d={Icon.plus} />Create match</Link>
+          : <LoginButton next="/create" className="btn btn-primary sb-cta"><NavIcon d={Icon.plus} />Create match</LoginButton>}
       </aside>
       {open && <button className="sb-backdrop" aria-label="Close menu" onClick={onClose} />}
     </>
@@ -183,8 +185,8 @@ export function Layout({ children }: { children: ReactNode }) {
                 </>
               ) : (
                 <>
-                  <Link to="/login" className="btn btn-ghost">Log in</Link>
-                  <Link to="/register" className="btn btn-primary">Sign up</Link>
+                  <LoginButton className="btn btn-ghost">Log in</LoginButton>
+                  <LoginButton className="btn btn-primary">Sign up</LoginButton>
                 </>
               )}
             </div>

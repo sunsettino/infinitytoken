@@ -6,6 +6,8 @@ import { DEMO_MODE, REGIONS } from '../config'
 import { errMsg, useAuth, useToast } from '../lib'
 import type { Me } from '../types'
 import { Select, opts } from '../ui/Select'
+import { saveNext, takeNext } from '../loginModal'
+import { EpicButton, EpicLogo } from '../epic'
 
 function useNext() {
   const [sp] = useSearchParams()
@@ -22,6 +24,8 @@ function DiscordButton({ label = 'Continue with Discord', divider = true }: { la
   if (DEMO_MODE) return null
   const go = async () => {
     setBusy(true)
+    const n = new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('next')
+    if (n && n.startsWith('/')) saveNext(n)
     try { await api.loginWithDiscord() } catch (e) { toast(errMsg(e), 'err'); setBusy(false) }
   }
   return (
@@ -182,15 +186,29 @@ export function Welcome() {
   const [age, setAge] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [epicStep, setEpicStep] = useState(false)
   if (!ready) return <div className="loading">Loading…</div>
   if (!me) return <Navigate to="/login" replace />
+  if (epicStep) {
+    // step 3: link Epic Games right away (can be done later from Settings)
+    if (me.epic_account_id) return <Navigate to={takeNext() || '/matches'} replace />
+    return (
+      <div className="auth-card">
+        <span className="epic-step-logo"><EpicLogo size={34} /></span>
+        <h1>Link Epic Games</h1>
+        <p className="muted">Last step: link your Epic Games account. Your Fortnite name is taken from Epic and kept in sync — you need it to create or join matches.</p>
+        <EpicButton />
+        <button className="linklike later" onClick={() => nav(takeNext() || '/matches')}>I'll do it later</button>
+      </div>
+    )
+  }
   if (!needsOnboarding(me)) return <Navigate to="/matches" replace />
   const autoName = /^player_[0-9a-f]{8}$/.test(me.username)
   const submit = async (e: FormEvent) => {
     e.preventDefault(); setError('')
     if (!age) { setError('You must confirm you are 18+ and accept the rules.'); return }
     setBusy(true)
-    try { await api.completeProfile(autoName ? f.username : '', '', f.region); refresh(); nav('/matches') } catch (err) { setError(errMsg(err)) } finally { setBusy(false) }
+    try { await api.completeProfile(autoName ? f.username : '', '', f.region); setEpicStep(true); refresh() } catch (err) { setError(errMsg(err)) } finally { setBusy(false) }
   }
   return (
     <div className="auth-card">

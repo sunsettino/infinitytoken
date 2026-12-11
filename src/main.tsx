@@ -13,6 +13,7 @@ import { CreateMatch, Lobby } from './pages/Matches'
 import Rules from './pages/Rules'
 import Shop from './pages/Shop'
 import { EpicCallback, useEpicAutoSync } from './epic'
+import { LoginModalProvider, peekNext, takeNext } from './loginModal'
 import { Privacy, Terms } from './pages/Legal'
 import { TeamDetail, Teams } from './pages/Teams'
 import './styles.css'
@@ -22,7 +23,9 @@ function OnboardingGate() {
   const { me } = useAuth()
   useEpicAutoSync()
   const { pathname } = useLocation()
-  if (needsOnboarding(me) && pathname !== '/welcome' && pathname !== '/rules') return <Navigate to="/welcome" replace />
+  if (needsOnboarding(me) && pathname !== '/welcome' && pathname !== '/rules' && pathname !== '/terms' && pathname !== '/privacy') return <Navigate to="/welcome" replace />
+  // back from the Discord login (lands on "/"): continue where the player clicked "log in"
+  if (me && pathname === '/' && peekNext()) return <Navigate to={takeNext()!} replace />
   return null
 }
 
@@ -31,6 +34,7 @@ createRoot(document.getElementById('root')!).render(
     <HashRouter>
       <ToastProvider>
         <AuthProvider>
+          <LoginModalProvider>
           <Layout>
             <OnboardingGate />
             <Routes>
@@ -56,6 +60,7 @@ createRoot(document.getElementById('root')!).render(
               <Route path="*" element={<Empty title="Page not found" />} />
             </Routes>
           </Layout>
+          </LoginModalProvider>
         </AuthProvider>
       </ToastProvider>
     </HashRouter>

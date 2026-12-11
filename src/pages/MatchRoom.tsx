@@ -7,6 +7,7 @@ import { ago, money, prizeFor, useAction, useAuth, useLive } from '../lib'
 import { isStaff, type Match, type MatchPlayer } from '../types'
 import { RosterPicker, coverArgs, type CoverMap } from './Matches'
 import { EpicGate, epicReady, syncEpicQuietly } from '../epic'
+import { LoginButton } from '../loginModal'
 
 function Side({ name, players, side, m, teamId }: { name: string; players: MatchPlayer[]; side: 1 | 2; m: Match; teamId: string | null }) {
   const report = side === 1 ? m.report1 : m.report2
@@ -155,7 +156,7 @@ export default function MatchRoom() {
                 <button className="btn btn-primary btn-lg" onClick={() => setConfirm('join')}>Accept match · {m.entry_fee ? money(m.entry_fee) : 'Free'}</button>
               )}
             </>
-          ) : <Link to={`/login?next=/match/${m.id}`} className="btn btn-primary">Log in to accept</Link>
+          ) : <LoginButton next={`/match/${m.id}`} className="btn btn-primary btn-lg">Accept match · {money(m.entry_fee)}</LoginButton>
         )}
         {m.status === 'in_progress' && mine && (
           <>

@@ -3,6 +3,7 @@ import { api } from '../api'
 import { MatchCard } from '../components'
 import { BRAND, GAMES, PLATFORM_FEE } from '../config'
 import { money, useAuth, useLive } from '../lib'
+import { LoginButton } from '../loginModal'
 
 export default function Home() {
   const { me } = useAuth()
@@ -20,7 +21,7 @@ export default function Home() {
           </p>
           <div className="row gap">
             <Link to="/matches" className="btn btn-primary btn-lg">Find a match</Link>
-            {!me && <Link to="/register" className="btn btn-ghost btn-lg">Create account</Link>}
+            {!me && <LoginButton next="/matches" className="btn btn-ghost btn-lg">Create account</LoginButton>}
             {me && <Link to="/create" className="btn btn-ghost btn-lg">Create match</Link>}
           </div>
         </div>
@@ -81,7 +82,7 @@ export default function Home() {
       <section className="section cta">
         <h2>Ready to prove it?</h2>
         <p className="muted">Join {BRAND.name}, link your Epic name, and queue your first match in under a minute.</p>
-        <Link to={me ? '/matches' : '/register'} className="btn btn-primary btn-lg">{me ? 'Go to matches' : 'Sign up free'}</Link>
+        {me ? <Link to="/matches" className="btn btn-primary btn-lg">Go to matches</Link> : <LoginButton next="/matches" className="btn btn-primary btn-lg">Sign up free</LoginButton>}
       </section>
     </>
   )
