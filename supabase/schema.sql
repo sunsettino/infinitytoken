@@ -28,7 +28,7 @@ create table if not exists public.profiles (
   wins int not null default 0,
   losses int not null default 0,
   earnings bigint not null default 0,
-  role text not null default 'user' check (role in ('user','admin')),
+  role text not null default 'user' check (role in ('user','admin','owner')),
   created_at timestamptz not null default now()
 );
 create unique index if not exists profiles_username_lower on public.profiles (lower(username));
@@ -150,7 +150,7 @@ alter table public.notifications enable row level security;
 
 create or replace function public.is_admin() returns boolean
 language sql stable security definer set search_path = public as $$
-  select exists(select 1 from profiles where id = auth.uid() and role = 'admin');
+  select exists(select 1 from profiles where id = auth.uid() and role in ('admin','owner'));
 $$;
 
 drop policy if exists "read settings" on public.settings;
@@ -580,6 +580,25 @@ begin
   perform _tx(p_user, p_amount, 'admin', null, coalesce(nullif(p_note,''), 'Manual adjustment') || ' (by ' || v_admin || ')');
 end $$;
 
+-- owner = admin + can promote/demote admins
+create or replace function public.is_owner() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists(select 1 from profiles where id = auth.uid() and role = 'owner');
+$$;
+
+create or replace function public.admin_set_role(p_user uuid, p_role text) returns void
+language plpgsql security definer set search_path = public as $$
+declare v_target text;
+begin
+  if not is_owner() then raise exception 'Only the owner can change roles.'; end if;
+  if p_role not in ('user','admin') then raise exception 'Invalid role.'; end if;
+  select role into v_target from profiles where id = p_user;
+  if v_target is null then raise exception 'User not found.'; end if;
+  if p_user = auth.uid() or v_target = 'owner' then raise exception 'You can''t change an owner''s role.'; end if;
+  update profiles set role = p_role where id = p_user;
+  perform _notify(p_user, case when p_role = 'admin' then 'You are now a staff member (admin).' else 'Your staff role was removed.' end, '/');
+end $$;
+
 -- ---------- permissions ----------
 revoke all on all functions in schema public from public, anon, authenticated;
 grant execute on function
@@ -590,7 +609,8 @@ grant execute on function
   public.create_team(text, text, int), public.invite_to_team(uuid, text), public.respond_invite(uuid, boolean),
   public.leave_team(uuid), public.kick_member(uuid, uuid), public.disband_team(uuid),
   public.demo_deposit(bigint), public.request_withdraw(bigint), public.mark_notifications_read(),
-  public.admin_resolve(uuid, int), public.admin_users(text), public.admin_adjust_balance(uuid, bigint, text)
+  public.admin_resolve(uuid, int), public.admin_users(text), public.admin_adjust_balance(uuid, bigint, text),
+  public.is_owner(), public.admin_set_role(uuid, text)
 to authenticated;
 grant execute on function public.username_available(text), public.is_admin() to anon;
 
@@ -607,5 +627,6 @@ do $$ begin
   end if;
 end $$;
 
--- To make yourself admin after signing up, run:
---   update public.profiles set role = 'admin' where username = 'YOUR_USERNAME';
+-- To make yourself owner after signing up, run:
+--   update public.profiles set role = 'owner' where username = 'YOUR_USERNAME';
+-- The owner then promotes admins from the Admin panel.

@@ -9,6 +9,7 @@ import type {
   RegisterInput, Report, Team, TeamInvite, Transaction, TxType,
 } from '../types'
 import type { Backend } from './backend'
+import { isStaff } from '../types'
 
 interface UserRow extends Me { pass_hash: string; bot?: boolean }
 interface TeamRow { id: string; name: string; tag: string; game: string; max_size: number; captain_id: string; created_at: string; wins: number; losses: number }
@@ -326,7 +327,7 @@ export class LocalBackend implements Backend {
   async cancelMatch(id: string) {
     const me = this.requireUser()
     const m = this.matchRow(id)
-    if (m.creator_id !== me.id && me.role !== 'admin') fail('Only the creator can cancel.')
+    if (m.creator_id !== me.id && !isStaff(me.role)) fail('Only the creator can cancel.')
     if (m.status !== 'open') fail('Only open matches can be cancelled. Use "Request cancel" instead.')
     this.refundAll(m, 'Match cancelled by creator.')
     this.save()
@@ -406,7 +407,7 @@ export class LocalBackend implements Backend {
   async sendMessage(matchId: string, body: string) {
     const me = this.requireUser()
     const m = this.matchRow(matchId)
-    if (me.role !== 'admin') this.sideOf(m, me.id)
+    if (!isStaff(me.role)) this.sideOf(m, me.id)
     const text = body.trim().slice(0, 500)
     if (!text) return
     this.db.messages.push({ id: uid(), match_id: matchId, user_id: me.id, username: me.username, body: text, created_at: now() })
@@ -541,7 +542,7 @@ export class LocalBackend implements Backend {
   }
 
   // ---------- admin ----------
-  private requireAdmin() { const u = this.requireUser(); if (u.role !== 'admin') fail('Admins only.'); return u }
+  private requireAdmin() { const u = this.requireUser(); if (!isStaff(u.role)) fail('Admins only.'); return u }
   async adminDisputes() {
     this.requireAdmin()
     return this.db.matches.filter((m) => m.status === 'disputed' || m.status === 'in_progress').map((m) => this.hydrate(m))
@@ -567,7 +568,17 @@ export class LocalBackend implements Backend {
   }
 
   // ---------- demo helpers ----------
-  async demoMakeAdmin() { const u = this.requireUser(); u.role = 'admin'; this.save() }
+  async demoMakeOwner() { const u = this.requireUser(); u.role = 'owner'; this.save() }
+  async adminSetRole(userId: string, role: 'user' | 'admin') {
+    const me = this.requireUser()
+    if (me.role !== 'owner') fail('Only the owner can change roles.')
+    if (role !== 'user' && role !== 'admin') fail('Invalid role.')
+    const u = this.user(userId)
+    if (u.id === me.id || u.role === 'owner') fail("You can't change an owner's role.")
+    u.role = role
+    this.notify(u.id, role === 'admin' ? 'You are now a staff member (admin).' : 'Your staff role was removed.', '/')
+    this.save()
+  }
   async demoReset() { localStorage.removeItem(KEY); localStorage.removeItem(SESSION); this.db = this.load(); this.emit() }
   private freeBot(exclude: Set<string>): UserRow {
     const bot = this.db.users.find((u) => u.bot && !exclude.has(u.id) && !this.busy(u.id))

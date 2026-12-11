@@ -1,6 +1,7 @@
 // Money values are always integer cents.
 
-export type Role = 'user' | 'admin'
+export type Role = 'user' | 'admin' | 'owner'
+export const isStaff = (r?: Role | null) => r === 'admin' || r === 'owner'
 
 export interface Profile {
   id: string

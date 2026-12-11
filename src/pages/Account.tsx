@@ -80,7 +80,7 @@ export function Profile() {
       <div className="profile-head card">
         <Avatar name={p.username} size={72} />
         <div className="grow">
-          <h1>{p.username} {p.role === 'admin' && <span className="chip">Staff</span>}</h1>
+          <h1>{p.username} {p.role === 'owner' ? <span className="chip chip-owner">Owner</span> : p.role === 'admin' && <span className="chip">Staff</span>}</h1>
           <p className="muted">Epic: {p.epic_name || '—'} · {p.region} · joined {ago(p.created_at)}</p>
         </div>
         <div className="lvl"><small className="muted">Level</small><b>{level(p.xp)}</b><small className="muted">{p.xp} XP</small></div>
@@ -149,7 +149,7 @@ export function Settings() {
           <h3>Demo tools</h3>
           <p className="muted small">Only in demo mode. On the real site admins are set in the database.</p>
           <div className="row gap wrap-row">
-            {me.role !== 'admin' && <button className="btn btn-ghost" disabled={busy} onClick={() => run(() => api.demoMakeAdmin!(), 'You are now admin (demo)')}>Make me admin</button>}
+            {me.role !== 'owner' && <button className="btn btn-ghost" disabled={busy} onClick={() => run(() => api.demoMakeOwner!(), 'You are now owner (demo)')}>Make me owner</button>}
             <button className="btn btn-danger" disabled={busy} onClick={() => { if (confirm('Delete all demo data in this browser?')) run(() => api.demoReset!(), 'Demo data reset') }}>Reset demo data</button>
           </div>
         </div>

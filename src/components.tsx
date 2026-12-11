@@ -3,7 +3,7 @@ import { Link, NavLink, Navigate, useLocation, useNavigate } from 'react-router-
 import { api } from './api'
 import { BRAND, DEMO_MODE, PLATFORM_FEE, gameById, sizeLabel } from './config'
 import { ago, money, prizeFor, useAuth, useLive } from './lib'
-import type { Match } from './types'
+import { isStaff, type Match } from './types'
 
 export function Logo() {
   return (
@@ -86,7 +86,7 @@ function UserMenu() {
           <Link to="/teams">Teams</Link>
           <Link to="/wallet">Wallet</Link>
           <Link to="/settings">Settings</Link>
-          {me.role === 'admin' && <Link to="/admin">Admin panel</Link>}
+          {isStaff(me.role) && <Link to="/admin">Admin panel</Link>}
           <button onClick={async () => { await api.logout(); nav('/') }}>Log out</button>
         </div>
       )}

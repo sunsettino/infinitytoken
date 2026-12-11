@@ -4,7 +4,7 @@ import { api } from '../api'
 import { Avatar, Empty, statusLabel } from '../components'
 import { PLATFORM_FEE, gameById, sizeLabel } from '../config'
 import { ago, money, prizeFor, useAction, useAuth, useLive } from '../lib'
-import type { Match, MatchPlayer } from '../types'
+import { isStaff, type Match, type MatchPlayer } from '../types'
 import { RosterPicker } from './Matches'
 
 function Side({ name, players, side, m, teamId }: { name: string; players: MatchPlayer[]; side: 1 | 2; m: Match; teamId: string | null }) {
@@ -83,7 +83,7 @@ export default function MatchRoom() {
   const prize = prizeFor(m.entry_fee, m.team_size, PLATFORM_FEE)
   const myReport = mySide === 1 ? m.report1 : mySide === 2 ? m.report2 : null
   const myCancel = mySide === 1 ? m.cancel1 : mySide === 2 ? m.cancel2 : false
-  const isAdmin = me?.role === 'admin'
+  const isAdmin = isStaff(me?.role)
 
   return (
     <div className="match-room">

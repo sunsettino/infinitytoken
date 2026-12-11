@@ -4,19 +4,25 @@ import { api } from '../api'
 import { Empty, statusLabel } from '../components'
 import { sizeLabel } from '../config'
 import { ago, money, useAction, useAuth, useLive } from '../lib'
+import { isStaff } from '../types'
 
 export default function Admin() {
   const { me } = useAuth()
   const [q, setQ] = useState('')
-  const { data: disputes } = useLive(() => (me?.role === 'admin' ? api.adminDisputes() : Promise.resolve([])), [me?.role], [])
-  const { data: users } = useLive(() => (me?.role === 'admin' ? api.adminUsers(q) : Promise.resolve([])), [me?.role, q], [])
+  const staff = isStaff(me?.role)
+  const owner = me?.role === 'owner'
+  const { data: disputes } = useLive(() => (staff ? api.adminDisputes() : Promise.resolve([])), [staff], [])
+  const { data: users } = useLive(() => (staff ? api.adminUsers(q) : Promise.resolve([])), [staff, q], [])
   const [adj, setAdj] = useState<Record<string, string>>({})
   const { busy, run } = useAction()
-  if (me?.role !== 'admin') return <Empty title="Admins only" />
+  if (!staff) return <Empty title="Admins only" />
   const sorted = [...disputes].sort((a, b) => (a.status === 'disputed' ? -1 : 1) - (b.status === 'disputed' ? -1 : 1))
   return (
     <>
-      <div className="page-head"><h1>Admin panel</h1></div>
+      <div className="page-head">
+        <h1>Admin panel</h1>
+        <p className="muted">{owner ? 'Owner: you can promote users to admin or remove staff in the Users table.' : 'Admin: resolve disputes and manage balances.'}</p>
+      </div>
       <h2 className="section-title">Disputes & live matches</h2>
       {sorted.length === 0 ? <p className="muted">Nothing to review.</p> : (
         <div className="table-wrap">
@@ -50,7 +56,15 @@ export default function Admin() {
             {users.map((u) => (
               <tr key={u.id}>
                 <td><Link to={`/u/${u.username}`} className="link">{u.username}</Link><br /><small className="muted">{u.epic_name}</small></td>
-                <td>{u.role}</td>
+                <td>
+                  {owner && u.role !== 'owner' && u.id !== me?.id ? (
+                    <select className="tiny" value={u.role} disabled={busy} aria-label={`Role of ${u.username}`}
+                      onChange={(e) => { const r = e.target.value as 'user' | 'admin'; run(() => api.adminSetRole(u.id, r), `${u.username} is now ${r}`) }}>
+                      <option value="user">user</option>
+                      <option value="admin">admin</option>
+                    </select>
+                  ) : <span className={u.role === 'owner' ? 'chip chip-owner' : ''}>{u.role}</span>}
+                </td>
                 <td className="right">{money(u.balance)}</td>
                 <td className="right">{u.wins}/{u.losses}</td>
                 <td>

@@ -60,9 +60,11 @@ export interface Backend {
   adminResolve(matchId: string, winner: 1 | 2 | 'refund'): Promise<void>
   adminUsers(q: string): Promise<(Profile & { balance: number })[]>
   adminAdjustBalance(userId: string, amount: number, note: string): Promise<void>
+  /** owner only */
+  adminSetRole(userId: string, role: 'user' | 'admin'): Promise<void>
 
   // demo-only helpers
-  demoMakeAdmin?(): Promise<void>
+  demoMakeOwner?(): Promise<void>
   demoSimulateJoin?(matchId: string): Promise<void>
   demoSimulateReport?(matchId: string, report: Report): Promise<void>
   demoReset?(): Promise<void>

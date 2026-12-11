@@ -37,7 +37,8 @@ export class SupabaseBackend implements Backend {
   private listeners = new Set<() => void>()
 
   constructor() {
-    this.sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+    // PKCE: email links come back as ?code=… (not #access_token) so they don't clash with the HashRouter
+    this.sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { flowType: 'pkce', detectSessionInUrl: true, persistSession: true } })
     this.sb.auth.onAuthStateChange(() => this.emit())
     this.sb
       .channel('db-changes')
@@ -200,4 +201,5 @@ export class SupabaseBackend implements Backend {
     return rows.map((r) => ({ ...(r as Profile), balance: Number(r.balance) }))
   }
   async adminAdjustBalance(userId: string, amount: number, note: string) { await this.rpc('admin_adjust_balance', { p_user: userId, p_amount: amount, p_note: note }) }
+  async adminSetRole(userId: string, role: 'user' | 'admin') { await this.rpc('admin_set_role', { p_user: userId, p_role: role }) }
 }
