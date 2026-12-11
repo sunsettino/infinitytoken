@@ -1,5 +1,5 @@
 import type {
-  CreateMatchInput, Match, MatchFilter, MatchMessage, Me, Notification, Profile,
+  GiftTarget, CreateMatchInput, Match, MatchFilter, MatchMessage, Me, Notification, Profile,
   RegisterInput, Report, Team, TeamInvite, Transaction,
 } from '../types'
 
@@ -64,6 +64,10 @@ export interface Backend {
   equipItem(kind: 'avatar' | 'decoration', itemId: string | null): Promise<void>
   /** spins a wheel and returns the id of the item won */
   spinWheel(wheelId: string): Promise<string>
+  /** players matching a search, with whether they already own the item */
+  giftSearch(itemId: string, query: string): Promise<GiftTarget[]>
+  /** you pay, the other player receives the item */
+  giftItem(itemId: string, username: string): Promise<void>
 
   // notifications
   notifications(): Promise<Notification[]>

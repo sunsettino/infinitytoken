@@ -1,7 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from '../config'
 import type {
-  CreateMatchInput, Match, MatchFilter, MatchMessage, Me, Notification, Profile,
+  GiftTarget, CreateMatchInput, Match, MatchFilter, MatchMessage, Me, Notification, Profile,
   RegisterInput, Report, Team, TeamInvite, Transaction,
 } from '../types'
 import type { Backend } from './backend'
@@ -214,6 +214,11 @@ export class SupabaseBackend implements Backend {
   async buyItem(itemId: string) { await this.rpc('buy_item', { p_item: itemId }) }
   async equipItem(kind: 'avatar' | 'decoration', itemId: string | null) { await this.rpc('equip_item', { p_kind: kind, p_item: itemId }) }
   async spinWheel(wheelId: string) { return this.rpc<string>('spin_wheel', { p_wheel: wheelId }) }
+  async giftSearch(itemId: string, query: string) {
+    if (query.trim().length < 2) return []
+    return (await this.rpc<Row[]>('gift_search', { p_item: itemId, p_query: query })) as GiftTarget[]
+  }
+  async giftItem(itemId: string, username: string) { await this.rpc('gift_item', { p_item: itemId, p_username: username }) }
 
   // notifications
   async notifications() {

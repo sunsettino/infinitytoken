@@ -68,6 +68,13 @@ export const DECORATIONS: DecoItem[] = [
   deco('dec_clown_fiesta', 'Clown Fiesta', 'legendary', 'clown-fiesta.gif'),
 ]
 
+/** Shown under "All" before "Show all": every legendary, a couple of epics and two free ones. */
+export const FEATURED_AVATARS: AvatarItem[] = [
+  ...AVATARS.filter((a) => a.rarity === 'legendary'),
+  ...AVATARS.filter((a) => a.rarity === 'epic').slice(0, 2),
+  ...AVATARS.filter((a) => a.price === 0).filter((_, i) => i % 6 === 0),
+]
+
 export const ITEMS: ShopItem[] = [...AVATARS, ...DECORATIONS]
 export const itemById = (id: string | null | undefined): ShopItem | undefined => (id ? ITEMS.find((i) => i.id === id) : undefined)
 

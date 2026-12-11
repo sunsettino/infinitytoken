@@ -159,6 +159,8 @@ export interface MatchFilter {
   user_id?: string
 }
 
+export interface GiftTarget { id: string; username: string; avatar: string | null; decoration: string | null; owned: boolean }
+
 export interface RegisterInput {
   username: string
   email: string

@@ -601,6 +601,27 @@ export class LocalBackend implements Backend {
     return won.item
   }
 
+  async giftSearch(itemId: string, query: string) {
+    const me = this.requireUser()
+    const q = query.trim().toLowerCase()
+    if (q.length < 2) return []
+    return this.db.users.filter((u) => u.id !== me.id && u.username.toLowerCase().includes(q)).slice(0, 10).map((u) => ({
+      id: u.id, username: u.username, avatar: u.avatar ?? null, decoration: u.decoration ?? null, owned: this.owned(u.id).includes(itemId),
+    }))
+  }
+  async giftItem(itemId: string, username: string) {
+    const me = this.requireUser()
+    const it = itemById(itemId) ?? fail('Item not available.')
+    if (it.price === 0) fail("Free items can't be gifted — your friend can claim it.")
+    const to = this.db.users.find((u) => u.username.toLowerCase() === username.trim().toLowerCase()) ?? fail('Player not found.')
+    if (to.id === me.id) fail("You can't gift yourself.")
+    if (this.owned(to.id).includes(itemId)) fail(`${to.username} already owns ${it.name}.`)
+    this.tx(me.id, -it.price, 'shop', null, `Gift: ${it.name} to ${to.username}`)
+    this.db.user_items!.push({ user_id: to.id, item_id: itemId, source: 'shop' })
+    this.notify(to.id, `🎁 ${me.username} gifted you ${it.name}!`, '/shop?tab=locker')
+    this.save()
+  }
+
   // ---------- notifications ----------
   async notifications() {
     const id = this.sessionId()
