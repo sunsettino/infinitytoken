@@ -1,0 +1,115 @@
+-- =====================================================================
+-- ClutchVS – Shop (cosmetics, inventory, wheels). Safe to re-run.
+-- Item data is seeded from src/shop/catalog.ts by `npm run gen:shop` (shop_seed.sql).
+-- =====================================================================
+
+alter table public.profiles add column if not exists avatar text;
+alter table public.profiles add column if not exists decoration text;
+
+-- allow shop purchases in the transaction log
+alter table public.transactions drop constraint if exists transactions_type_check;
+alter table public.transactions add constraint transactions_type_check
+  check (type in ('deposit','withdraw','entry','refund','payout','admin','shop'));
+
+create table if not exists public.shop_items (
+  id text primary key,
+  kind text not null check (kind in ('avatar','decoration')),
+  name text not null,
+  price bigint not null check (price >= 0),
+  rarity text not null check (rarity in ('common','rare','epic','legendary')),
+  active boolean not null default true
+);
+
+create table if not exists public.wheels (
+  id text primary key,
+  name text not null,
+  price bigint not null check (price > 0),
+  active boolean not null default true
+);
+
+create table if not exists public.wheel_slots (
+  wheel_id text not null references public.wheels(id) on delete cascade,
+  item_id text not null references public.shop_items(id) on delete cascade,
+  weight int not null check (weight > 0),
+  primary key (wheel_id, item_id)
+);
+
+create table if not exists public.user_items (
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  item_id text not null references public.shop_items(id) on delete cascade,
+  source text not null default 'shop' check (source in ('shop','wheel','gift','admin')),
+  created_at timestamptz not null default now(),
+  primary key (user_id, item_id)
+);
+
+alter table public.shop_items enable row level security;
+alter table public.wheels enable row level security;
+alter table public.wheel_slots enable row level security;
+alter table public.user_items enable row level security;
+drop policy if exists "read shop items" on public.shop_items;
+create policy "read shop items" on public.shop_items for select using (true);
+drop policy if exists "read wheels" on public.wheels;
+create policy "read wheels" on public.wheels for select using (true);
+drop policy if exists "read wheel slots" on public.wheel_slots;
+create policy "read wheel slots" on public.wheel_slots for select using (true);
+drop policy if exists "own items" on public.user_items;
+create policy "own items" on public.user_items for select using (user_id = auth.uid());
+grant select on public.shop_items, public.wheels, public.wheel_slots, public.user_items to anon, authenticated;
+grant all on public.shop_items, public.wheels, public.wheel_slots, public.user_items to service_role;
+
+-- buy (or claim, when free) an item
+create or replace function public.buy_item(p_item text) returns void
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _uid(); it shop_items;
+begin
+  select * into it from shop_items where id = p_item and active;
+  if it.id is null then raise exception 'Item not available.'; end if;
+  if exists(select 1 from user_items where user_id = me and item_id = p_item) then raise exception 'You already own this item.'; end if;
+  if it.price > 0 then perform _tx(me, -it.price, 'shop', null, 'Shop: ' || it.name); end if;
+  insert into user_items(user_id, item_id, source) values (me, p_item, 'shop');
+end $$;
+
+-- equip an owned item (null = back to default)
+create or replace function public.equip_item(p_kind text, p_item text) returns void
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _uid();
+begin
+  if p_kind not in ('avatar','decoration') then raise exception 'Invalid slot.'; end if;
+  if p_item is not null and not exists(
+    select 1 from user_items u join shop_items s on s.id = u.item_id where u.user_id = me and u.item_id = p_item and s.kind = p_kind
+  ) then raise exception 'You don''t own this item.'; end if;
+  if p_kind = 'avatar' then update profiles set avatar = p_item where id = me;
+  else update profiles set decoration = p_item where id = me; end if;
+end $$;
+
+-- spin a wheel: weighted random pick among the slots you don't own yet (cosmetics only, never credits)
+create or replace function public.spin_wheel(p_wheel text) returns text
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _uid(); w wheels; v_total int; v_roll numeric; v_item text; v_name text;
+begin
+  select * into w from wheels where id = p_wheel and active;
+  if w.id is null then raise exception 'Wheel not available.'; end if;
+  perform pg_advisory_xact_lock(hashtext('spin:' || me::text));
+  select coalesce(sum(s.weight), 0) into v_total from wheel_slots s
+    where s.wheel_id = p_wheel and not exists(select 1 from user_items u where u.user_id = me and u.item_id = s.item_id);
+  if v_total = 0 then raise exception 'You already own everything on this wheel.'; end if;
+  v_roll := random() * v_total;
+  select item_id into v_item from (
+    select s.item_id, sum(s.weight) over (order by s.item_id) as cum from wheel_slots s
+    where s.wheel_id = p_wheel and not exists(select 1 from user_items u where u.user_id = me and u.item_id = s.item_id)
+  ) t where cum > v_roll order by cum limit 1;
+  perform _tx(me, -w.price, 'shop', null, 'Spin: ' || w.name);
+  insert into user_items(user_id, item_id, source) values (me, v_item, 'wheel');
+  select name into v_name from shop_items where id = v_item;
+  perform _notify(me, 'You won ' || v_name || ' from the ' || w.name || '!', '/shop?tab=locker');
+  return v_item;
+end $$;
+
+revoke all on function public.buy_item(text), public.equip_item(text, text), public.spin_wheel(text) from public, anon;
+grant execute on function public.buy_item(text), public.equip_item(text, text), public.spin_wheel(text) to authenticated;
+
+do $$ begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+    begin alter publication supabase_realtime add table public.user_items; exception when duplicate_object then null; end;
+  end if;
+end $$;

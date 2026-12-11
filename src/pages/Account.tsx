@@ -78,7 +78,7 @@ export function Profile() {
   return (
     <>
       <div className="profile-head card">
-        <Avatar name={p.username} size={72} />
+        <Avatar name={p.username} size={84} avatar={p.avatar} decoration={p.decoration} />
         <div className="grow">
           <h1>{p.username} {p.role === 'owner' ? <span className="chip chip-owner">Owner</span> : p.role === 'admin' && <span className="chip">Staff</span>}</h1>
           <p className="muted">Epic: {p.epic_name || '—'} · {p.region} · joined {ago(p.created_at)}</p>
@@ -115,7 +115,7 @@ export function Leaderboard() {
             {data.map((p, i) => (
               <tr key={p.id} className={i < 3 ? `top${i + 1}` : ''}>
                 <td className="rank">{i + 1}</td>
-                <td><Link to={`/u/${p.username}`} className="row gap"><Avatar name={p.username} size={26} />{p.username}</Link></td>
+                <td><Link to={`/u/${p.username}`} className="row gap"><Avatar name={p.username} size={28} avatar={p.avatar} decoration={p.decoration} />{p.username}</Link></td>
                 <td className="right">{p.wins}</td>
                 <td className="right hide-sm">{p.losses}</td>
                 <td className="right">{level(p.xp)}</td>

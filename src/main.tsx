@@ -10,6 +10,7 @@ import Home from './pages/Home'
 import MatchRoom from './pages/MatchRoom'
 import { CreateMatch, Lobby } from './pages/Matches'
 import Rules from './pages/Rules'
+import Shop from './pages/Shop'
 import { TeamDetail, Teams } from './pages/Teams'
 import './styles.css'
 
@@ -41,6 +42,7 @@ createRoot(document.getElementById('root')!).render(
               <Route path="/leaderboard" element={<Leaderboard />} />
               <Route path="/u/:username" element={<Profile />} />
               <Route path="/rules" element={<Rules />} />
+              <Route path="/shop" element={<Shop />} />
               <Route path="/login" element={<Login />} />
               <Route path="/register" element={<Register />} />
               <Route path="/welcome" element={<Welcome />} />

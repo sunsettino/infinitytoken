@@ -57,6 +57,14 @@ export interface Backend {
   demoDeposit(amount: number): Promise<void>
   requestWithdraw(amount: number): Promise<void>
 
+  // shop (prices and wheel results are decided server-side)
+  myItems(): Promise<string[]>
+  buyItem(itemId: string): Promise<void>
+  /** equip an owned item, or null to go back to the default */
+  equipItem(kind: 'avatar' | 'decoration', itemId: string | null): Promise<void>
+  /** spins a wheel and returns the id of the item won */
+  spinWheel(wheelId: string): Promise<string>
+
   // notifications
   notifications(): Promise<Notification[]>
   markNotificationsRead(): Promise<void>

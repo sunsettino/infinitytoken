@@ -6,6 +6,9 @@ export const BRAND = {
   supportEmail: 'support@clutchvs.com',
 }
 
+/** Social links shown in the top bar (leave empty to hide). */
+export const SOCIALS: Record<'discord' | 'youtube' | 'x' | 'tiktok', string> = { discord: '', youtube: '', x: '', tiktok: '' }
+
 export const CURRENCY = '€'
 /** Platform fee taken from every cash match pot (0.10 = 10%). Must match supabase/schema.sql */
 export const PLATFORM_FEE = 0.1

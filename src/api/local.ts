@@ -10,6 +10,7 @@ import type {
 } from '../types'
 import type { Backend } from './backend'
 import { isStaff } from '../types'
+import { itemById, wheelById } from '../shop/catalog'
 
 interface UserRow extends Me { pass_hash: string; bot?: boolean }
 interface TeamRow { id: string; name: string; tag: string; game: string; max_size: number; captain_id: string; created_at: string; wins: number; losses: number }
@@ -29,6 +30,7 @@ interface DB {
   messages: MatchMessage[]
   transactions: Transaction[]
   notifications: Notification[]
+  user_items?: { user_id: string; item_id: string; source: 'shop' | 'wheel' }[]
 }
 
 const KEY = 'clutchvs_demo_db_v1'
@@ -46,7 +48,7 @@ async function hash(s: string) {
 const BOT_NAMES = ['NovaBuilds', 'ZoneKing', 'Edits4Days', 'BoxGod', 'PeakPiece', 'CrankMaster', 'TilledTony', 'ClixFan99', 'RetakeRiley', 'SnipeSZN', 'MongralEdits', 'PiecePro', 'HighGroundHan', 'TripleEdit', 'ZeroPingZed', 'StormSurfer']
 
 function seed(): DB {
-  const db: DB = { version: 1, users: [], teams: [], members: [], invites: [], matches: [], match_players: [], messages: [], transactions: [], notifications: [] }
+  const db: DB = { version: 1, users: [], teams: [], members: [], invites: [], matches: [], match_players: [], messages: [], transactions: [], notifications: [], user_items: [] }
   const regions = ['EU', 'EU', 'EU', 'NA-East', 'NA-West']
   BOT_NAMES.forEach((name, i) => {
     const wins = 5 + ((i * 7) % 40)
@@ -115,7 +117,7 @@ export class LocalBackend implements Backend {
   private load(): DB {
     try {
       const raw = localStorage.getItem(KEY)
-      if (raw) return JSON.parse(raw) as DB
+      if (raw) { const db = JSON.parse(raw) as DB; db.user_items ??= []; return db }
     } catch { /* ignore */ }
     const db = seed()
     try { localStorage.setItem(KEY, JSON.stringify(db)) } catch { /* ignore */ }
@@ -136,8 +138,8 @@ export class LocalBackend implements Backend {
   }
   private user(id: string) { return this.db.users.find((u) => u.id === id) ?? fail('User not found') }
   private publicProfile(u: UserRow): Profile {
-    const { id, username, epic_name, region, xp, wins, losses, earnings, role, created_at } = u
-    return { id, username, epic_name, region, xp, wins, losses, earnings, role, created_at }
+    const { id, username, epic_name, region, xp, wins, losses, earnings, role, created_at, avatar, decoration } = u
+    return { id, username, epic_name, region, xp, wins, losses, earnings, role, created_at, avatar: avatar ?? null, decoration: decoration ?? null }
   }
   private tx(userId: string, amount: number, type: TxType, matchId: string | null, note: string) {
     const u = this.user(userId)
@@ -154,7 +156,7 @@ export class LocalBackend implements Backend {
   private hydrate(m: MatchRow): Match {
     const players: MatchPlayer[] = this.db.match_players.filter((p) => p.match_id === m.id).map((p) => {
       const u = this.user(p.user_id)
-      return { user_id: u.id, username: u.username, epic_name: u.epic_name, side: p.side, paid_by: p.paid_by ?? null, take_win: !!p.take_win }
+      return { user_id: u.id, username: u.username, epic_name: u.epic_name, avatar: u.avatar ?? null, decoration: u.decoration ?? null, side: p.side, paid_by: p.paid_by ?? null, take_win: !!p.take_win }
     })
     return { ...m, players }
   }
@@ -171,7 +173,7 @@ export class LocalBackend implements Backend {
   private hydrateTeam(t: TeamRow): Team {
     const members = this.db.members.filter((m) => m.team_id === t.id).map((m) => {
       const u = this.user(m.user_id)
-      return { user_id: u.id, username: u.username, epic_name: u.epic_name, role: m.role }
+      return { user_id: u.id, username: u.username, epic_name: u.epic_name, role: m.role, avatar: u.avatar ?? null, decoration: u.decoration ?? null }
     })
     return { ...t, members }
   }
@@ -564,6 +566,39 @@ export class LocalBackend implements Backend {
     if (!Number.isInteger(amount) || amount < MIN_WITHDRAW) fail('Minimum withdrawal is 15.00.')
     this.tx(me.id, -amount, 'withdraw', null, 'Withdrawal request (demo – nothing is paid out)')
     this.save()
+  }
+
+  // ---------- shop (mirrors supabase/shop.sql) ----------
+  private owned(userId: string) { return (this.db.user_items ??= []).filter((x) => x.user_id === userId).map((x) => x.item_id) }
+  async myItems() { const id = this.sessionId(); return id ? this.owned(id) : [] }
+  async buyItem(itemId: string) {
+    const me = this.requireUser()
+    const it = itemById(itemId) ?? fail('Item not available.')
+    if (this.owned(me.id).includes(itemId)) fail('You already own this item.')
+    if (it.price > 0) this.tx(me.id, -it.price, 'shop', null, 'Shop: ' + it.name)
+    this.db.user_items!.push({ user_id: me.id, item_id: itemId, source: 'shop' })
+    this.save()
+  }
+  async equipItem(kind: 'avatar' | 'decoration', itemId: string | null) {
+    const me = this.requireUser()
+    if (itemId && (!this.owned(me.id).includes(itemId) || itemById(itemId)?.kind !== kind)) fail("You don't own this item.")
+    if (kind === 'avatar') me.avatar = itemId; else me.decoration = itemId
+    this.save()
+  }
+  async spinWheel(wheelId: string) {
+    const me = this.requireUser()
+    const w = wheelById(wheelId) ?? fail('Wheel not available.')
+    const mine = this.owned(me.id)
+    const pool = w.slots.filter((s) => !mine.includes(s.item))
+    if (!pool.length) fail('You already own everything on this wheel.')
+    const total = pool.reduce((a, s) => a + s.weight, 0)
+    let roll = Math.random() * total
+    const won = pool.find((s) => (roll -= s.weight) < 0) ?? pool[pool.length - 1]
+    this.tx(me.id, -w.price, 'shop', null, 'Spin: ' + w.name)
+    this.db.user_items!.push({ user_id: me.id, item_id: won.item, source: 'wheel' })
+    this.notify(me.id, `You won ${itemById(won.item)!.name} from the ${w.name}!`, '/shop?tab=locker')
+    this.save()
+    return won.item
   }
 
   // ---------- notifications ----------

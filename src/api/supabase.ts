@@ -9,8 +9,8 @@ import type { Backend } from './backend'
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Row = Record<string, any>
 
-const MATCH_SELECT = '*, match_players(side, user_id, paid_by, take_win, profiles!match_players_user_id_fkey(username, epic_name))'
-const TEAM_SELECT = '*, team_members(role, user_id, profiles(username, epic_name))'
+const MATCH_SELECT = '*, match_players(side, user_id, paid_by, take_win, profiles!match_players_user_id_fkey(username, epic_name, avatar, decoration))'
+const TEAM_SELECT = '*, team_members(role, user_id, profiles(username, epic_name, avatar, decoration))'
 
 function toMatch(r: Row): Match {
   const { match_players, ...rest } = r
@@ -19,6 +19,7 @@ function toMatch(r: Row): Match {
     players: (match_players ?? []).map((p: Row) => ({
       user_id: p.user_id, side: p.side, paid_by: p.paid_by ?? null, take_win: !!p.take_win,
       username: p.profiles?.username ?? '?', epic_name: p.profiles?.epic_name ?? '',
+      avatar: p.profiles?.avatar ?? null, decoration: p.profiles?.decoration ?? null,
     })),
   }
 }
@@ -28,6 +29,7 @@ function toTeam(r: Row): Team {
     ...(rest as Team),
     members: (team_members ?? []).map((m: Row) => ({
       user_id: m.user_id, role: m.role, username: m.profiles?.username ?? '?', epic_name: m.profiles?.epic_name ?? '',
+      avatar: m.profiles?.avatar ?? null, decoration: m.profiles?.decoration ?? null,
     })),
   }
 }
@@ -202,6 +204,16 @@ export class SupabaseBackend implements Backend {
   }
   async demoDeposit(amount: number) { await this.rpc('demo_deposit', { p_amount: amount }) }
   async requestWithdraw(amount: number) { await this.rpc('request_withdraw', { p_amount: amount }) }
+
+  // shop
+  async myItems() {
+    const me = await this.uid()
+    if (!me) return []
+    return (this.check(await this.sb.from('user_items').select('item_id').eq('user_id', me)) as Row[]).map((r) => r.item_id as string)
+  }
+  async buyItem(itemId: string) { await this.rpc('buy_item', { p_item: itemId }) }
+  async equipItem(kind: 'avatar' | 'decoration', itemId: string | null) { await this.rpc('equip_item', { p_kind: kind, p_item: itemId }) }
+  async spinWheel(wheelId: string) { return this.rpc<string>('spin_wheel', { p_wheel: wheelId }) }
 
   // notifications
   async notifications() {

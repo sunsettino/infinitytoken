@@ -14,6 +14,9 @@ export interface Profile {
   earnings: number
   role: Role
   created_at: string
+  /** equipped shop items (null = default) */
+  avatar?: string | null
+  decoration?: string | null
 }
 
 /** The logged-in user's own data (includes private fields). */
@@ -27,6 +30,8 @@ export interface TeamMember {
   username: string
   epic_name: string
   role: 'captain' | 'member'
+  avatar?: string | null
+  decoration?: string | null
 }
 
 export interface Team {
@@ -64,6 +69,8 @@ export interface MatchPlayer {
   paid_by: string | null
   /** covered player: the payer also takes this player's winnings */
   take_win: boolean
+  avatar?: string | null
+  decoration?: string | null
 }
 
 export interface Match {
@@ -105,7 +112,7 @@ export interface MatchMessage {
   tag?: 'owner' | 'mod' | null
 }
 
-export type TxType = 'deposit' | 'withdraw' | 'entry' | 'refund' | 'payout' | 'admin'
+export type TxType = 'deposit' | 'withdraw' | 'entry' | 'refund' | 'payout' | 'admin' | 'shop'
 
 export interface Transaction {
   id: string

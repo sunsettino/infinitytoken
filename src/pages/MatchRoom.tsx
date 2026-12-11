@@ -21,7 +21,7 @@ function Side({ name, players, side, m, teamId }: { name: string; players: Match
       <ul className="players">
         {players.map((p) => (
           <li key={p.user_id}>
-            <Avatar name={p.username} size={28} />
+            <Avatar name={p.username} size={32} avatar={p.avatar} decoration={p.decoration} />
             <Link to={`/u/${p.username}`}>{p.username}</Link>
             <button className="epic" title="Copy Epic name" onClick={() => navigator.clipboard?.writeText(p.epic_name)}>Epic: {p.epic_name}</button>
             {p.paid_by && p.paid_by !== p.user_id && (

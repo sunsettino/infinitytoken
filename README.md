@@ -43,6 +43,14 @@ npm install
 npm run dev
 ```
 
+## Shop (cosmetici)
+
+- **Avatar** permanenti (60, di cui 12 gratis) generati con stili DiceBear **CC0** + Bottts (uso commerciale libero).
+- **Decorazioni** animate originali (katane, fiamme, fulmini, sakura, corona…) disegnate in SVG/CSS.
+- **Ruote della fortuna**: danno solo cosmetici (mai crediti), l'estrazione avviene nel database e non si vince mai un oggetto già posseduto.
+- Il catalogo è in `src/shop/catalog.ts`. Dopo averlo modificato esegui `npm run gen:shop` e lancia nel SQL Editor `supabase/shop_seed.sql` (prezzi lato server).
+- Database da zero: esegui `schema.sql`, poi `shop.sql`, poi `shop_seed.sql`.
+
 ## Struttura
 
 ```

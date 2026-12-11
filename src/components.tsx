@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { api } from './api'
-import { BRAND, DEMO_MODE, PLATFORM_FEE, gameById, sizeLabel } from './config'
+import { BRAND, DEMO_MODE, GAMES, PLATFORM_FEE, SOCIALS, gameById, sizeLabel } from './config'
 import { ago, money, prizeFor, useAuth, useLive } from './lib'
+import { itemById } from './shop/catalog'
+import { AvatarImg, DecorationLayer } from './shop/art'
 import { isStaff, type Match } from './types'
 
 export function Logo() {
@@ -17,12 +19,17 @@ export function Logo() {
   )
 }
 
-export function Avatar({ name, size = 32 }: { name: string; size?: number }) {
+/** Player picture: the equipped shop avatar (or initials) plus the equipped animated decoration. */
+export function Avatar({ name, size = 32, avatar, decoration }: { name: string; size?: number; avatar?: string | null; decoration?: string | null }) {
+  const item = itemById(avatar)
   let h = 0
   for (const c of name) h = (h * 31 + c.charCodeAt(0)) % 360
   return (
-    <span className="avatar" style={{ width: size, height: size, background: `hsl(${h} 55% 32%)`, fontSize: size * 0.42 }} aria-hidden="true">
-      {name.slice(0, 2).toUpperCase()}
+    <span className="uav" style={{ width: size, height: size }} aria-hidden="true">
+      {item && item.kind === 'avatar'
+        ? <AvatarImg item={item} size={size} />
+        : <span className="avatar" style={{ background: `hsl(${h} 55% 32%)`, fontSize: size * 0.42 }}>{name.slice(0, 2).toUpperCase()}</span>}
+      <DecorationLayer id={decoration} />
     </span>
   )
 }
@@ -77,12 +84,13 @@ function UserMenu() {
   return (
     <div className="bell" ref={ref}>
       <button className="user-btn" onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Account menu">
-        <Avatar name={me.username} size={30} />
+        <Avatar name={me.username} size={30} avatar={me.avatar} decoration={me.decoration} />
         <span className="hide-sm">{me.username}</span>
       </button>
       {open && (
         <div className="dropdown menu" onClick={() => setOpen(false)}>
           <Link to={`/u/${me.username}`}>Profile</Link>
+          <Link to="/shop?tab=locker">Locker</Link>
           <Link to="/teams">Teams</Link>
           <Link to="/wallet">Wallet</Link>
           <Link to="/settings">Settings</Link>
@@ -94,64 +102,114 @@ function UserMenu() {
   )
 }
 
+const Icon = {
+  matches: <path d="M14.5 17.5 3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2M9.5 6.5 21 18v3h-3L6.5 9.5M5 14l-2 2 4 4 2-2" />,
+  teams: <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8" />,
+  leaderboard: <path d="M3 3v18h18M8 17V11M13 17V7M18 17v-4" />,
+  shop: <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4zM3 6h18M16 10a4 4 0 0 1-8 0" />,
+  rules: <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V2H6.5A2.5 2.5 0 0 0 4 4.5v15zM4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5" />,
+  plus: <path d="M12 5v14M5 12h14" />,
+}
+const NavIcon = ({ d }: { d: ReactNode }) => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>
+)
+
+function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { me } = useAuth()
+  return (
+    <>
+      <aside className={`sidebar ${open ? 'open' : ''}`} aria-label="Main navigation">
+        <div className="sb-logo"><Logo /></div>
+        <label className="game-select">
+          <span className="sr-only">Game</span>
+          <select defaultValue="fortnite" aria-label="Game">
+            {GAMES.map((g) => <option key={g.id} value={g.id} disabled={!g.available}>{g.short} · {g.name}{g.available ? '' : ' (soon)'}</option>)}
+          </select>
+        </label>
+        <div className="sb-section">Compete</div>
+        <NavLink to="/matches" className="sb-link"><NavIcon d={Icon.matches} />Matches</NavLink>
+        <NavLink to="/teams" className="sb-link"><NavIcon d={Icon.teams} />Teams</NavLink>
+        <NavLink to="/leaderboard" className="sb-link"><NavIcon d={Icon.leaderboard} />Leaderboard</NavLink>
+        <div className="sb-section">Shop</div>
+        <NavLink to="/shop" className="sb-link"><NavIcon d={Icon.shop} />Shop</NavLink>
+        <div className="sb-section">Info</div>
+        <NavLink to="/rules" className="sb-link"><NavIcon d={Icon.rules} />Rules & FAQ</NavLink>
+        <Link to={me ? '/create' : '/login?next=/create'} className="btn btn-primary sb-cta"><NavIcon d={Icon.plus} />Create match</Link>
+      </aside>
+      {open && <button className="sb-backdrop" aria-label="Close menu" onClick={onClose} />}
+    </>
+  )
+}
+
+const SOCIAL_ICONS: Record<string, ReactNode> = {
+  discord: <path d="M20.3 4.4A19.8 19.8 0 0 0 15.4 2.8l-.7 1.3a18.3 18.3 0 0 0-5.4 0l-.7-1.3a19.7 19.7 0 0 0-4.9 1.6C.5 9-.3 13.6.1 18.1a19.9 19.9 0 0 0 6 3l1.3-2a13 13 0 0 1-1.9-.9l.4-.3c3.9 1.8 8.2 1.8 12.1 0l.4.3c-.6.4-1.2.7-1.9.9l1.3 2a19.8 19.8 0 0 0 6-3c.5-5.2-.8-9.7-3.5-13.7zM8 15.3c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4zm8 0c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4z" />,
+  youtube: <path d="M23 7.5a3 3 0 0 0-2.1-2.1C19 5 12 5 12 5s-7 0-8.9.4A3 3 0 0 0 1 7.5 31 31 0 0 0 .6 12 31 31 0 0 0 1 16.5a3 3 0 0 0 2.1 2.1C5 19 12 19 12 19s7 0 8.9-.4a3 3 0 0 0 2.1-2.1 31 31 0 0 0 .4-4.5 31 31 0 0 0-.4-4.5zM9.7 15V9l5.8 3z" />,
+  x: <path d="M18.2 2.3h3.4l-7.4 8.4 8.7 11.5h-6.8l-5.3-7-6.1 7H1.3l7.9-9L.9 2.3h7l4.8 6.3zm-1.2 17.9h1.9L7 4.2H5z" />,
+  tiktok: <path d="M16.6 5.8A4.8 4.8 0 0 1 15.5 2.6h-3.4v13.6a2.8 2.8 0 1 1-2-2.7V10a6.3 6.3 0 1 0 5.4 6.2V9.4a8.2 8.2 0 0 0 4.8 1.5V7.5a4.8 4.8 0 0 1-3.7-1.7z" />,
+}
+
 export function Layout({ children }: { children: ReactNode }) {
   const { me } = useAuth()
   const [menu, setMenu] = useState(false)
   const loc = useLocation()
   useEffect(() => { setMenu(false); window.scrollTo(0, 0) }, [loc.pathname])
+  const socials = Object.entries(SOCIALS).filter(([, url]) => url)
   return (
-    <>
-      {DEMO_MODE && (
-        <div className="demo-banner">
-          DEMO MODE · fake credits, data saved only in this browser · no real money
-        </div>
-      )}
-      <header className="topbar">
-        <div className="wrap topbar-inner">
-          <button className="icon-btn burger" onClick={() => setMenu(!menu)} aria-label="Menu" aria-expanded={menu}>
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
-          </button>
-          <Logo />
-          <nav className={`mainnav ${menu ? 'open' : ''}`}>
-            <NavLink to="/matches">Matches</NavLink>
-            <NavLink to="/teams">Teams</NavLink>
-            <NavLink to="/leaderboard">Leaderboard</NavLink>
-            <NavLink to="/rules">Rules</NavLink>
-          </nav>
-          <div className="topbar-right">
-            {me ? (
-              <>
-                <Link to="/wallet" className="balance-pill" title="Wallet">{money(me.balance)}</Link>
-                <Bell />
-                <UserMenu />
-              </>
-            ) : (
-              <>
-                <Link to="/login" className="btn btn-ghost">Log in</Link>
-                <Link to="/register" className="btn btn-primary">Sign up</Link>
-              </>
-            )}
+    <div className="app-shell">
+      <Sidebar open={menu} onClose={() => setMenu(false)} />
+      <div className="app-main">
+        {DEMO_MODE && <div className="demo-banner">DEMO MODE · fake credits, data saved only in this browser · no real money</div>}
+        <header className="topbar">
+          <div className="topbar-inner">
+            <button className="icon-btn burger" onClick={() => setMenu(!menu)} aria-label="Menu" aria-expanded={menu}>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+            </button>
+            <span className="topbar-logo"><Logo /></span>
+            <div className="topbar-right">
+              {socials.length > 0 && (
+                <span className="socials hide-sm">
+                  {socials.map(([k, url]) => (
+                    <a key={k} href={url} target="_blank" rel="noreferrer" className="icon-btn" aria-label={k}>
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">{SOCIAL_ICONS[k]}</svg>
+                    </a>
+                  ))}
+                </span>
+              )}
+              {me ? (
+                <>
+                  <Link to="/wallet" className="balance-pill" title="Wallet">{money(me.balance)}</Link>
+                  <Bell />
+                  <UserMenu />
+                </>
+              ) : (
+                <>
+                  <Link to="/login" className="btn btn-ghost">Log in</Link>
+                  <Link to="/register" className="btn btn-primary">Sign up</Link>
+                </>
+              )}
+            </div>
           </div>
-        </div>
-      </header>
-      <main className="wrap main">{children}</main>
-      <footer className="footer">
-        <div className="wrap footer-inner">
-          <div>
-            <Logo />
-            <p className="muted small">{BRAND.tagline} Skill-based matches between players. 18+ only. Play responsibly.</p>
+        </header>
+        <main className="main">{children}</main>
+        <footer className="footer">
+          <div className="footer-inner">
+            <div>
+              <Logo />
+              <p className="muted small">{BRAND.tagline} Skill-based matches between players. 18+ only. Play responsibly.</p>
+            </div>
+            <div className="footer-links">
+              <Link to="/rules">Rules & FAQ</Link>
+              <Link to="/rules#terms">Terms</Link>
+              <a href={`mailto:${BRAND.supportEmail}`}>Support</a>
+            </div>
+            <p className="muted small footer-note">
+              {BRAND.name} is not affiliated with, endorsed or sponsored by Epic Games, Inc. or Discord Inc. Fortnite is a trademark of Epic Games, Inc.
+              Avatar art: DiceBear styles (CC0) and Bottts by Pablo Stanley.
+            </p>
           </div>
-          <div className="footer-links">
-            <Link to="/rules">Rules & FAQ</Link>
-            <Link to="/rules#terms">Terms</Link>
-            <a href={`mailto:${BRAND.supportEmail}`}>Support</a>
-          </div>
-          <p className="muted small footer-note">
-            {BRAND.name} is not affiliated with, endorsed or sponsored by Epic Games, Inc. Fortnite is a trademark of Epic Games, Inc.
-          </p>
-        </div>
-      </footer>
-    </>
+        </footer>
+      </div>
+    </div>
   )
 }
 

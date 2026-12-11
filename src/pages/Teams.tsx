@@ -102,7 +102,7 @@ export function TeamDetail() {
           <ul className="players">
             {t.members.map((m) => (
               <li key={m.user_id}>
-                <Avatar name={m.username} size={30} />
+                <Avatar name={m.username} size={32} avatar={m.avatar} decoration={m.decoration} />
                 <Link to={`/u/${m.username}`}>{m.username}</Link>
                 {m.role === 'captain' && <span className="chip">Captain</span>}
                 <small className="muted grow">Epic: {m.epic_name}</small>
