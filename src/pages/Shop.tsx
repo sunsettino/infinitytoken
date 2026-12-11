@@ -250,13 +250,16 @@ function WheelModal({ wheel, slots, owned, onClose }: { wheel: WheelDef; slots: 
             <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => run(() => api.equipItem(won.kind, won.id), 'Equipped')}>Equip</button>
           </div>
         )}
-        {result && result.kind !== 'won' && (
-          <div className={`won lost ${result.kind}`}>
+        {result?.kind === 'refund' && (
+          <div className="won refund">
+            <span className="refund-coin" aria-hidden="true">€</span>
+            <div><small className="muted">Legend bonus</small><b>{money(result.refund)} has been returned to your balance</b></div>
+          </div>
+        )}
+        {result?.kind === 'lost' && (
+          <div className="won lost">
             <ItemArt item={result.item} size={56} baseAvatar={me?.avatar} />
-            <div>
-              <small className="muted">{result.kind === 'refund' ? 'Already owned — consolation' : 'Already owned'}</small>
-              <b>{result.kind === 'refund' ? `+${money(result.refund)} back to your balance` : `You lost — you already have ${result.item.name}`}</b>
-            </div>
+            <div><small className="muted">Already owned</small><b>You lost — you already have {result.item.name}</b></div>
           </div>
         )}
         {!me ? <Link to="/login?next=/shop" className="btn btn-primary btn-block">Log in to spin</Link> : (
@@ -370,7 +373,6 @@ export default function Shop() {
               <h2 className="section-title">Avatars</h2>
               <button className="gift-btn" onClick={() => setGift({ items: AVATARS, initial: null })}><GiftIcon /> Gift to Friend</button>
             </div>
-            <small className="muted">{AVATARS.filter((a) => a.price === 0).length} free · permanent, never rotate</small>
           </div>
           <div className="filters">
             <div className="seg" role="radiogroup" aria-label="Avatar style">

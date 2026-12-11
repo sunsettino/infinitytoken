@@ -68,6 +68,8 @@ export const DECORATIONS: DecoItem[] = [
   deco('dec_fairy_lights', 'Fairy Lights', 'epic', 'fairy-lights.gif'),
   deco('dec_black_widow', 'Black Widow', 'epic', 'black-widow.gif'),
   deco('dec_wildfire', 'Wildfire', 'mythic', 'wildfire.gif'),
+  deco('dec_royal_throne', 'Royal Throne', 'mythic', 'royal-throne.gif'),
+  deco('dec_frostbite', 'Frostbite', 'mythic', 'frostbite.gif'),
   deco('dec_ink_blossom', 'Ink Blossom', 'legendary', 'ink-blossom.gif'),
   deco('dec_sakura_tree', 'Sakura Tree', 'legendary', 'sakura-tree.gif'),
   deco('dec_clown_fiesta', 'Clown Fiesta', 'legendary', 'clown-fiesta.gif'),

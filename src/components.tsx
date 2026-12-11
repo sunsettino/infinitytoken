@@ -131,7 +131,7 @@ function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
         <NavLink to="/teams" className="sb-link"><NavIcon d={Icon.teams} />Teams</NavLink>
         <NavLink to="/leaderboard" className="sb-link"><NavIcon d={Icon.leaderboard} />Leaderboard</NavLink>
         <div className="sb-section">Shop</div>
-        <NavLink to="/shop" className="sb-link"><NavIcon d={Icon.shop} />Shop</NavLink>
+        <NavLink to="/shop" className="sb-link sb-shop"><NavIcon d={Icon.shop} />Shop<span className="sb-shop-spark" aria-hidden="true" /></NavLink>
         <div className="sb-section">Info</div>
         <NavLink to="/rules" className="sb-link"><NavIcon d={Icon.rules} />Rules & FAQ</NavLink>
         <Link to={me ? '/create' : '/login?next=/create'} className="btn btn-primary sb-cta"><NavIcon d={Icon.plus} />Create match</Link>
@@ -156,6 +156,7 @@ export function Layout({ children }: { children: ReactNode }) {
   const socials = Object.entries(SOCIALS).filter(([, url]) => url)
   return (
     <div className="app-shell">
+      <div className="bg-fx" aria-hidden="true"><i className="blob b1" /><i className="blob b2" /><i className="blob b3" /><i className="bg-grid" /></div>
       <Sidebar open={menu} onClose={() => setMenu(false)} />
       <div className="app-main">
         {DEMO_MODE && <div className="demo-banner">DEMO MODE · fake credits, data saved only in this browser · no real money</div>}

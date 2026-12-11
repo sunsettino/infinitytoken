@@ -1,4 +1,4 @@
-// Generates supabase/shop_seed.sql and supabase/migrations/010_daily_wheels.sql from src/shop/catalog.ts.
+// Generates supabase/shop_seed.sql from src/shop/catalog.ts (and optionally a migration file, see below).
 // Usage: npm run gen:shop   (Node 22.6+ / 24 – imports the .ts catalog directly)
 // The seed is idempotent: it upserts the catalog and the wheels' daily recipes, removes items that are no
 // longer in the catalog (refunding what players paid for them in the shop) and redraws today's wheels.
@@ -45,8 +45,8 @@ const seed = [
 ].join('\n')
 
 fs.writeFileSync(path.join(root, 'supabase/shop_seed.sql'), seed)
-const shop = fs.readFileSync(path.join(root, 'supabase/shop.sql'), 'utf8')
-fs.writeFileSync(path.join(root, 'supabase/migrations/010_daily_wheels.sql'),
-  '-- Run once in Supabase SQL Editor: wheels rotate daily at 00:00 UTC (owned = lose on Starter/Elite, 1.00 back on Legend),\n' +
-  '-- gifts, mythic avatars. Safe to re-run.\n\n' + shop + '\n' + seed)
+// Optional: npm run gen:shop -- 011_name  -> also writes supabase/migrations/011_name.sql (the seed only),
+// to paste in the Supabase SQL Editor after a catalog change.
+const mig = process.argv[2]
+if (mig) fs.writeFileSync(path.join(root, `supabase/migrations/${mig}.sql`), '-- Run once in Supabase SQL Editor: shop catalog update. Safe to re-run.\n\n' + seed)
 console.log(`shop_seed.sql: ${ITEMS.length} items, ${WHEELS.length} wheels`)
