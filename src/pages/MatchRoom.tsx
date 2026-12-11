@@ -141,25 +141,25 @@ export default function MatchRoom() {
         {m.status === 'in_progress' && mine && (
           <>
             <ol className="howto">
-              <li><b>{m.team1_name}</b> (host) creates a private match{m.map_code ? ` on map ${m.map_code}` : ''} and shares the code in the chat.</li>
+              <li><b>{m.team1_name}</b> (host) opens map <b>{m.map_code}</b> in a private match and shares the lobby in the chat.</li>
               <li>Add opponents using their Epic names above. Play first to {m.first_to}.</li>
               <li>Record your games — clips are your proof if there's a dispute.</li>
               <li>When it's over, report honestly. If you lost, report the loss: it pays out instantly.</li>
             </ol>
             {myReport ? (
-              <p className="notice">Your team reported <b>{myReport === 'win' ? 'a win' : 'a loss'}</b>. Waiting for the other team…</p>
+              <p className="notice">You reported <b>{myReport === 'win' ? 'you won' : 'you lost'}</b>. Waiting for the other team…</p>
             ) : confirm === 'win' || confirm === 'loss' ? (
               <div className="confirm">
-                <p>Report that your team <b>{confirm === 'win' ? 'WON' : 'LOST'}</b>? This can't be changed. False reports lead to bans.</p>
+                <p>Report that you <b>{confirm === 'win' ? 'WON' : 'LOST'}</b>? This can't be changed. False reports lead to bans.</p>
                 <div className="row gap">
-                  <button className={`btn ${confirm === 'win' ? 'btn-primary' : 'btn-danger'}`} disabled={busy} onClick={async () => { await run(() => api.reportResult(m.id, confirm)); setConfirm(null) }}>Yes, we {confirm === 'win' ? 'won' : 'lost'}</button>
+                  <button className={`btn ${confirm === 'win' ? 'btn-primary' : 'btn-danger'}`} disabled={busy} onClick={async () => { await run(() => api.reportResult(m.id, confirm)); setConfirm(null) }}>Yes, you {confirm === 'win' ? 'won' : 'lost'}</button>
                   <button className="btn btn-ghost" onClick={() => setConfirm(null)}>Back</button>
                 </div>
               </div>
             ) : (
               <div className="row gap wrap-row">
-                <button className="btn btn-primary btn-lg" onClick={() => setConfirm('win')}>We won</button>
-                <button className="btn btn-danger btn-lg" onClick={() => setConfirm('loss')}>We lost</button>
+                <button className="btn btn-primary btn-lg" onClick={() => setConfirm('win')}>You won</button>
+                <button className="btn btn-danger btn-lg" onClick={() => setConfirm('loss')}>You lost</button>
                 <button className="btn btn-ghost" disabled={busy || myCancel} onClick={() => run(() => api.requestCancel(m.id), 'Cancel requested. The other team must agree.')}>
                   {myCancel ? 'Cancel requested' : 'Request cancel'}
                 </button>

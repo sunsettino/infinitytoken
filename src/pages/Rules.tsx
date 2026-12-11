@@ -1,4 +1,4 @@
-import { BRAND, PLATFORM_FEE } from '../config'
+import { BRAND, MAP_CODES, MIN_ENTRY, MIN_WITHDRAW, PLATFORM_FEE, sizeLabel } from '../config'
 import { money } from '../lib'
 
 export default function Rules() {
@@ -44,8 +44,20 @@ export default function Rules() {
       <h2>FAQ</h2>
       <h3>Can I play with friends?</h3>
       <p>Yes — create a team in <b>Teams</b>, invite friends by username, then create or accept 2v2, 3v3 or 4v4 matches choosing your roster.</p>
-      <h3>Are free matches available?</h3>
-      <p>Yes, set entry to 0 for XP-only matches. XP raises your level on your profile and leaderboard.</p>
+      <h3>Which maps do we play?</h3>
+      <p>Every match uses the official map for its mode and team size — the code is shown in the match room.</p>
+      <div className="table-wrap">
+        <table className="table">
+          <thead><tr><th>Mode</th>{[1, 2, 3, 4].map((n) => <th key={n}>{sizeLabel(n)}</th>)}</tr></thead>
+          <tbody>
+            {Object.entries(MAP_CODES).map(([mode, codes]) => (
+              <tr key={mode}><td>{mode}</td>{[1, 2, 3, 4].map((n) => <td key={n} className="small">{codes[n] ?? '—'}</td>)}</tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <h3>Is there a minimum entry or withdrawal?</h3>
+      <p>Every match has an entry fee of at least {money(MIN_ENTRY)}. Withdrawals start from {money(MIN_WITHDRAW)}.</p>
       <h3>Which games are supported?</h3>
       <p>Fortnite right now. More games are coming.</p>
     </div>

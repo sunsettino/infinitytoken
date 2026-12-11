@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api } from '../api'
 import { Avatar, Empty, MatchCard } from '../components'
-import { DEMO_MODE, REGIONS } from '../config'
+import { DEMO_MODE, MIN_WITHDRAW, REGIONS } from '../config'
 import { ago, level, money, useAction, useAuth, useLive } from '../lib'
 import type { Profile as P } from '../types'
 
@@ -41,8 +41,8 @@ export function Wallet() {
         </div>
         <form className="card form" onSubmit={(e: FormEvent) => { e.preventDefault(); run(() => api.requestWithdraw(Math.round(Number(wd) * 100)), 'Withdrawal requested').then((ok) => ok && setWd('')) }}>
           <h3>Withdraw</h3>
-          <label>Amount<input type="number" min={10} step="0.01" value={wd} onChange={(e) => setWd(e.target.value)} required /></label>
-          <small className="muted">Min {money(1000)}. Payouts are reviewed manually (KYC may be required).</small>
+          <label>Amount<input type="number" min={MIN_WITHDRAW / 100} step="0.01" value={wd} onChange={(e) => setWd(e.target.value)} required /></label>
+          <small className="muted">Min {money(MIN_WITHDRAW)}. Payouts are reviewed manually (KYC may be required).</small>
           <button className="btn btn-ghost btn-block" disabled={busy}>Request withdrawal</button>
         </form>
       </div>

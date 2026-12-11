@@ -3,7 +3,7 @@
  * It mirrors the rules implemented in supabase/schema.sql so the UI behaves the same.
  * NOT secure — for trying the product only.
  */
-import { MAX_ENTRY, MIN_ENTRY, PLATFORM_FEE, XP_PLAY, XP_WIN, gameById } from '../config'
+import { MAX_ENTRY, MIN_ENTRY, MIN_WITHDRAW, PLATFORM_FEE, XP_PLAY, XP_WIN, gameById, mapCode } from '../config'
 import type {
   CreateMatchInput, Match, MatchFilter, MatchMessage, MatchPlayer, Me, Notification, Profile,
   RegisterInput, Report, Team, TeamInvite, Transaction, TxType,
@@ -71,7 +71,7 @@ function seed(): DB {
   const open = (creator: UserRow[], team: TeamRow | null, mode: string, size: number, fee: number, region: string, ft: number) => {
     const id = uid()
     db.matches.push({
-      id, game: 'fortnite', mode, team_size: size, region, platform: 'Any', first_to: ft, entry_fee: fee, map_code: '', notes: '',
+      id, game: 'fortnite', mode, team_size: size, region, platform: 'Any', first_to: ft, entry_fee: fee, map_code: mapCode(mode, size), notes: '',
       status: 'open', creator_id: creator[0].id, team1_id: team?.id ?? null, team2_id: null,
       team1_name: team?.name ?? creator[0].username, team2_name: '', report1: null, report2: null, cancel1: false, cancel2: false,
       winner_side: null, created_at: new Date(Date.now() - Math.random() * 3_600_000).toISOString(), accepted_at: null, completed_at: null,
@@ -81,10 +81,10 @@ function seed(): DB {
   open([b[0]], null, 'Box Fight', 1, 500, 'EU', 5)
   open([b[1]], null, 'Zone Wars', 1, 200, 'EU', 3)
   open([b[2]], null, 'Realistic', 1, 1000, 'NA-East', 7)
-  open([b[3]], null, 'Build Fight', 1, 0, 'EU', 5)
+  open([b[3]], null, 'Build Fight', 1, 100, 'EU', 5)
   open([b[4], b[5]], duo, 'Box Fight', 2, 500, 'EU', 5)
   open([b[6], b[7], b[8]], trio, 'Zone Wars', 3, 300, 'EU', 3)
-  open([b[9], b[10], b[11], b[12]], squad, 'Realistic', 4, 0, 'EU', 5)
+  open([b[9], b[10], b[11], b[12]], squad, 'Realistic', 4, 200, 'EU', 5)
   return db
 }
 
@@ -292,15 +292,15 @@ export class LocalBackend implements Backend {
     const me = this.requireUser()
     const game = gameById(i.game)
     if (!game.available) fail('This game is not available yet.')
-    if (!game.modes.includes(i.mode)) fail('Invalid mode.')
+    if (!game.modes.includes(i.mode) || !mapCode(i.mode, i.team_size)) fail('This mode is not available for this team size.')
     if (!game.teamSizes.includes(i.team_size)) fail('Invalid team size.')
-    if (!Number.isInteger(i.entry_fee) || i.entry_fee < MIN_ENTRY || i.entry_fee > MAX_ENTRY) fail('Invalid entry fee.')
+    if (!Number.isInteger(i.entry_fee) || i.entry_fee < MIN_ENTRY || i.entry_fee > MAX_ENTRY) fail('Entry fee must be between 1.00 and 500.00.')
     const name = this.checkRoster(me, i.team_size, i.team_id, i.roster, i.entry_fee)
     const ids = i.team_size > 1 ? [...new Set(i.roster)] : [me.id]
     const id = uid()
     this.db.matches.push({
       id, game: i.game, mode: i.mode, team_size: i.team_size, region: i.region, platform: i.platform, first_to: i.first_to,
-      entry_fee: i.entry_fee, map_code: i.map_code.trim().slice(0, 40), notes: i.notes.trim().slice(0, 300), status: 'open',
+      entry_fee: i.entry_fee, map_code: mapCode(i.mode, i.team_size), notes: i.notes.trim().slice(0, 300), status: 'open',
       creator_id: me.id, team1_id: i.team_size > 1 ? i.team_id : null, team2_id: null, team1_name: name, team2_name: '',
       report1: null, report2: null, cancel1: false, cancel2: false, winner_side: null, created_at: now(), accepted_at: null, completed_at: null,
     })
@@ -537,7 +537,7 @@ export class LocalBackend implements Backend {
   }
   async requestWithdraw(amount: number) {
     const me = this.requireUser()
-    if (!Number.isInteger(amount) || amount < 1000) fail('Minimum withdrawal is 10.00.')
+    if (!Number.isInteger(amount) || amount < MIN_WITHDRAW) fail('Minimum withdrawal is 15.00.')
     this.tx(me.id, -amount, 'withdraw', null, 'Withdrawal request (demo – nothing is paid out)')
     this.save()
   }

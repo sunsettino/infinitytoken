@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
 import { Empty, MatchCard } from '../components'
-import { GAMES, MAX_ENTRY, PLATFORM_FEE, PLATFORMS, REGIONS, gameById, sizeLabel } from '../config'
+import { GAMES, MAX_ENTRY, MIN_ENTRY, PLATFORM_FEE, PLATFORMS, REGIONS, gameById, mapCode, modesForSize, sizeLabel } from '../config'
 import { money, prizeFor, useAction, useAuth, useLive } from '../lib'
 import type { MatchStatus, Team } from '../types'
 
@@ -117,11 +117,15 @@ export function CreateMatch() {
   const { me } = useAuth()
   const nav = useNavigate()
   const game = gameById('fortnite')
-  const [f, setF] = useState({ mode: game.modes[0], team_size: 1, region: me?.region || 'EU', platform: 'Any', first_to: 5, entry: '5', map_code: '', notes: '' })
+  const [f, setF] = useState({ mode: game.modes[0], team_size: 1, region: me?.region || 'EU', platform: 'Any', first_to: 5, entry: '5', notes: '' })
   const [teamId, setTeamId] = useState<string | null>(null)
   const [roster, setRoster] = useState<string[]>([])
   const { busy, run } = useAction()
   const entry = Math.round(Number(f.entry || 0) * 100)
+  const modes = modesForSize(game, f.team_size)
+  const code = mapCode(f.mode, f.team_size)
+  // switching to a size where the mode has no map (e.g. Zero Build 4v4) falls back to the first valid mode
+  const pickSize = (n: number) => setF((p) => ({ ...p, team_size: n, mode: mapCode(p.mode, n) ? p.mode : modesForSize(game, n)[0] }))
   const prize = prizeFor(entry, f.team_size, PLATFORM_FEE)
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -129,7 +133,7 @@ export function CreateMatch() {
     const ok = await run(async () => {
       id = await api.createMatch({
         game: 'fortnite', mode: f.mode, team_size: f.team_size, region: f.region, platform: f.platform, first_to: f.first_to,
-        entry_fee: entry, map_code: f.map_code, notes: f.notes, team_id: teamId, roster,
+        entry_fee: entry, map_code: code, notes: f.notes, team_id: teamId, roster,
       })
     }, 'Match created. Waiting for an opponent.')
     if (ok) nav(`/match/${id}`)
@@ -145,7 +149,7 @@ export function CreateMatch() {
           <label>Team size
             <div className="seg" role="radiogroup">
               {game.teamSizes.map((n) => (
-                <button type="button" key={n} role="radio" aria-checked={f.team_size === n} className={f.team_size === n ? 'on' : ''} onClick={() => setF((p) => ({ ...p, team_size: n }))}>{sizeLabel(n)}</button>
+                <button type="button" key={n} role="radio" aria-checked={f.team_size === n} className={f.team_size === n ? 'on' : ''} onClick={() => pickSize(n)}>{sizeLabel(n)}</button>
               ))}
             </div>
           </label>
@@ -154,28 +158,28 @@ export function CreateMatch() {
           </label>
         </div>
         <div className="form-row">
-          <label>Mode<select value={f.mode} onChange={(e) => { const v = e.target.value; setF((p) => ({ ...p, mode: v })) }}>{game.modes.map((m) => <option key={m}>{m}</option>)}</select></label>
+          <label>Mode<select value={f.mode} onChange={(e) => { const v = e.target.value; setF((p) => ({ ...p, mode: v })) }}>{modes.map((m) => <option key={m}>{m}</option>)}</select></label>
           <label>Region<select value={f.region} onChange={(e) => { const v = e.target.value; setF((p) => ({ ...p, region: v })) }}>{REGIONS.map((r) => <option key={r}>{r}</option>)}</select></label>
           <label>Platform<select value={f.platform} onChange={(e) => { const v = e.target.value; setF((p) => ({ ...p, platform: v })) }}>{PLATFORMS.map((r) => <option key={r}>{r}</option>)}</select></label>
         </div>
         <label>Entry fee per player
           <div className="input-prefix"><span>{money(0)[0]}</span>
-            <input type="number" min={0} max={MAX_ENTRY / 100} step="0.5" value={f.entry} onChange={(e) => { const v = e.target.value; setF((p) => ({ ...p, entry: v })) }} />
+            <input type="number" min={MIN_ENTRY / 100} max={MAX_ENTRY / 100} step="0.5" required value={f.entry} onChange={(e) => { const v = e.target.value; setF((p) => ({ ...p, entry: v })) }} />
           </div>
-          <small className="muted">0 = free XP match. Your balance: {money(me?.balance ?? 0)}</small>
+          <small className="muted">Min {money(MIN_ENTRY)}. Your balance: {money(me?.balance ?? 0)}</small>
         </label>
         <div className="quick">
-          {[0, 1, 2, 5, 10, 25].map((v) => <button type="button" key={v} className="chip-btn" onClick={() => setF((p) => ({ ...p, entry: String(v) }))}>{v ? money(v * 100) : 'Free'}</button>)}
+          {[1, 2, 5, 10, 25, 50].map((v) => <button type="button" key={v} className={'chip-btn' + (f.entry === String(v) ? ' on' : '')} onClick={() => setF((p) => ({ ...p, entry: String(v) }))}>{money(v * 100)}</button>)}
         </div>
         <RosterPicker size={f.team_size} teamId={teamId} setTeamId={setTeamId} roster={roster} setRoster={setRoster} />
-        <label>Map code (optional)<input value={f.map_code} onChange={(e) => { const v = e.target.value; setF((p) => ({ ...p, map_code: v })) }} placeholder="e.g. 1234-5678-9012" maxLength={40} /></label>
+        <div className="map-code"><small className="muted">Map code (set automatically)</small><b>{code}</b></div>
         <label>Extra rules (optional)<textarea value={f.notes} onChange={(e) => { const v = e.target.value; setF((p) => ({ ...p, notes: v })) }} maxLength={300} rows={2} placeholder="e.g. no snipers, full builds" /></label>
         <div className="summary">
           <div><small className="muted">Pot</small><b>{money(entry * f.team_size * 2)}</b></div>
           <div><small className="muted">Fee ({Math.round(PLATFORM_FEE * 100)}%)</small><b>{money(Math.round(entry * f.team_size * 2 * PLATFORM_FEE))}</b></div>
-          <div><small className="muted">Each winner gets</small><b className="cash">{entry ? money(prize) : 'XP only'}</b></div>
+          <div><small className="muted">Each winner gets</small><b className="cash">{money(prize)}</b></div>
         </div>
-        <button className="btn btn-primary btn-block btn-lg" disabled={busy}>{busy ? 'Creating…' : `Create ${sizeLabel(f.team_size)} · ${entry ? money(entry) : 'Free'}`}</button>
+        <button className="btn btn-primary btn-block btn-lg" disabled={busy}>{busy ? 'Creating…' : `Create ${sizeLabel(f.team_size)} · ${money(entry)}`}</button>
       </form>
     </div>
   )

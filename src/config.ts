@@ -13,7 +13,9 @@ export const PLATFORM_FEE = 0.1
 export const XP_PLAY = 10
 export const XP_WIN = 25
 /** Entry fee limits in cents */
-export const MIN_ENTRY = 0
+export const MIN_ENTRY = 100 // €1.00 – no free matches
+/** Minimum withdrawal in cents. Must match supabase/schema.sql */
+export const MIN_WITHDRAW = 1500
 export const MAX_ENTRY = 50000
 
 export const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL as string | undefined) ?? ''
@@ -38,7 +40,7 @@ export const GAMES: GameDef[] = [
     name: 'Fortnite',
     short: 'FN',
     available: true,
-    modes: ['Box Fight', 'Build Fight', 'Zone Wars', 'Realistic', 'Zero Build Box Fight', 'Kill Race'],
+    modes: ['Box Fight', 'Build Fight', 'Zone Wars', 'Realistic', 'Zero Build Box Fight'],
     teamSizes: [1, 2, 3, 4],
     firstTo: [3, 5, 7, 10],
     accent: '#7c5cff',
@@ -53,3 +55,18 @@ export const PLATFORMS = ['Any', 'PC', 'Console']
 
 export const gameById = (id: string) => GAMES.find((g) => g.id === id) ?? GAMES[0]
 export const sizeLabel = (n: number) => `${n}v${n}`
+
+/**
+ * Official map codes, chosen automatically from mode + team size.
+ * A mode is only playable for the sizes listed here (e.g. Zero Build Box Fight has no 4v4).
+ * Must match public._map_code() in supabase/schema.sql.
+ */
+export const MAP_CODES: Record<string, Record<number, string>> = {
+  'Build Fight': { 1: '7835-3901-1999', 2: '7835-3901-1999', 3: '7835-3901-1999', 4: '7835-3901-1999' },
+  'Realistic': { 1: '9854-1829-8735', 2: '9854-1829-8735', 3: '9854-1829-8735', 4: '9854-1829-8735' },
+  'Zone Wars': { 1: '3537-4087-0888', 2: '3537-4087-0888', 3: '3537-4087-0888', 4: '3537-4087-0888' },
+  'Box Fight': { 1: '0153-8328-7526', 2: '6562-8953-6567', 3: '7686-1102-4551', 4: '0667-8789-2959' },
+  'Zero Build Box Fight': { 1: '8298-6891-9930', 2: '0148-0322-5437', 3: '6366-6217-9042' },
+}
+export const mapCode = (mode: string, size: number) => MAP_CODES[mode]?.[size] ?? ''
+export const modesForSize = (game: GameDef, size: number) => game.modes.filter((m) => !!mapCode(m, size))

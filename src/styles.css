@@ -319,3 +319,5 @@ input:disabled, select:disabled { opacity: .6; }
 .linklike { background: none; border: 0; padding: 0; color: var(--accent-2); font: inherit; }
 .linklike:disabled { color: var(--muted); cursor: default; }
 .auth-card .discord-btn { margin-top: 4px; }
+.map-code { display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: space-between; align-items: center; background: var(--bg-2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; }
+.map-code b { white-space: nowrap; font-family: var(--head); font-size: 18px; letter-spacing: .05em; color: var(--cash); }
