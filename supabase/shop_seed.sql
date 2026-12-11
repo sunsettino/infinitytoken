@@ -60,20 +60,20 @@ insert into public.shop_items (id, kind, name, price, rarity, active) values
   ('av_openPeeps_8', 'avatar', 'Peep Frost', 200, 'epic', true),
   ('av_openPeeps_9', 'avatar', 'Peep Jinx', 350, 'legendary', true),
   ('av_openPeeps_10', 'avatar', 'Peep Onyx', 350, 'legendary', true),
-  ('dec_neon', 'decoration', 'Neon Pulse', 100, 'common', true),
-  ('dec_orbit', 'decoration', 'Orbit', 100, 'common', true),
-  ('dec_snow', 'decoration', 'Snowfall', 150, 'rare', true),
-  ('dec_hearts', 'decoration', 'Lovestruck', 150, 'rare', true),
-  ('dec_rainbow', 'decoration', 'Prism Spin', 200, 'rare', true),
-  ('dec_sakura', 'decoration', 'Sakura Drift', 250, 'epic', true),
-  ('dec_lightning', 'decoration', 'Overcharge', 250, 'epic', true),
-  ('dec_shuriken', 'decoration', 'Shuriken Storm', 300, 'epic', true),
-  ('dec_flames', 'decoration', 'Inferno', 350, 'legendary', true),
-  ('dec_galaxy', 'decoration', 'Galaxy Core', 350, 'legendary', true),
-  ('dec_crown', 'decoration', 'Champion Crown', 400, 'legendary', true),
-  ('dec_katana', 'decoration', 'Twin Katanas', 450, 'legendary', true)
+  ('dec_neon_arcs', 'decoration', 'Neon Arcs', 100, 'common', true),
+  ('dec_sticker_party', 'decoration', 'Sticker Party', 100, 'common', true),
+  ('dec_golden_crown', 'decoration', 'Golden Crown', 100, 'common', true),
+  ('dec_pastel_web', 'decoration', 'Pastel Web', 200, 'rare', true),
+  ('dec_void_beast', 'decoration', 'Void Beast', 200, 'rare', true),
+  ('dec_heartbeat', 'decoration', 'Heartbeat', 200, 'rare', true),
+  ('dec_kitsune', 'decoration', 'Kitsune', 300, 'epic', true),
+  ('dec_fairy_lights', 'decoration', 'Fairy Lights', 300, 'epic', true),
+  ('dec_black_widow', 'decoration', 'Black Widow', 300, 'epic', true),
+  ('dec_wildfire', 'decoration', 'Wildfire', 400, 'mythic', true),
+  ('dec_ink_blossom', 'decoration', 'Ink Blossom', 550, 'legendary', true),
+  ('dec_sakura_tree', 'decoration', 'Sakura Tree', 550, 'legendary', true),
+  ('dec_clown_fiesta', 'decoration', 'Clown Fiesta', 550, 'legendary', true)
 on conflict (id) do update set kind = excluded.kind, name = excluded.name, price = excluded.price, rarity = excluded.rarity, active = true;
-update public.shop_items set active = false where id not in ('av_thumbs_1', 'av_thumbs_2', 'av_thumbs_3', 'av_thumbs_4', 'av_thumbs_5', 'av_thumbs_6', 'av_thumbs_7', 'av_thumbs_8', 'av_thumbs_9', 'av_thumbs_10', 'av_pixelArt_1', 'av_pixelArt_2', 'av_pixelArt_3', 'av_pixelArt_4', 'av_pixelArt_5', 'av_pixelArt_6', 'av_pixelArt_7', 'av_pixelArt_8', 'av_pixelArt_9', 'av_pixelArt_10', 'av_bottts_1', 'av_bottts_2', 'av_bottts_3', 'av_bottts_4', 'av_bottts_5', 'av_bottts_6', 'av_bottts_7', 'av_bottts_8', 'av_bottts_9', 'av_bottts_10', 'av_lorelei_1', 'av_lorelei_2', 'av_lorelei_3', 'av_lorelei_4', 'av_lorelei_5', 'av_lorelei_6', 'av_lorelei_7', 'av_lorelei_8', 'av_lorelei_9', 'av_lorelei_10', 'av_notionists_1', 'av_notionists_2', 'av_notionists_3', 'av_notionists_4', 'av_notionists_5', 'av_notionists_6', 'av_notionists_7', 'av_notionists_8', 'av_notionists_9', 'av_notionists_10', 'av_openPeeps_1', 'av_openPeeps_2', 'av_openPeeps_3', 'av_openPeeps_4', 'av_openPeeps_5', 'av_openPeeps_6', 'av_openPeeps_7', 'av_openPeeps_8', 'av_openPeeps_9', 'av_openPeeps_10', 'dec_neon', 'dec_orbit', 'dec_snow', 'dec_hearts', 'dec_rainbow', 'dec_sakura', 'dec_lightning', 'dec_shuriken', 'dec_flames', 'dec_galaxy', 'dec_crown', 'dec_katana');
 
 insert into public.wheels (id, name, price, active) values
   ('wheel_starter', 'Starter Wheel', 100, true),
@@ -90,21 +90,32 @@ insert into public.wheel_slots (wheel_id, item_id, weight) values
   ('wheel_starter', 'av_lorelei_3', 40),
   ('wheel_starter', 'av_thumbs_7', 24),
   ('wheel_starter', 'av_pixelArt_5', 24),
-  ('wheel_starter', 'av_bottts_4', 24),
-  ('wheel_starter', 'dec_neon', 40),
+  ('wheel_starter', 'dec_neon_arcs', 40),
+  ('wheel_starter', 'dec_sticker_party', 40),
   ('wheel_elite', 'av_lorelei_4', 24),
   ('wheel_elite', 'av_notionists_4', 24),
-  ('wheel_elite', 'av_openPeeps_3', 24),
   ('wheel_elite', 'av_thumbs_10', 10),
   ('wheel_elite', 'av_pixelArt_8', 10),
-  ('wheel_elite', 'dec_snow', 24),
-  ('wheel_elite', 'dec_rainbow', 24),
-  ('wheel_elite', 'dec_sakura', 10),
+  ('wheel_elite', 'dec_pastel_web', 24),
+  ('wheel_elite', 'dec_heartbeat', 24),
+  ('wheel_elite', 'dec_kitsune', 10),
+  ('wheel_elite', 'dec_fairy_lights', 10),
   ('wheel_legend', 'av_bottts_7', 10),
-  ('wheel_legend', 'av_lorelei_7', 10),
   ('wheel_legend', 'av_pixelArt_10', 4),
   ('wheel_legend', 'av_bottts_9', 4),
-  ('wheel_legend', 'av_lorelei_10', 4),
-  ('wheel_legend', 'dec_flames', 4),
-  ('wheel_legend', 'dec_galaxy', 4),
-  ('wheel_legend', 'dec_katana', 4);
+  ('wheel_legend', 'dec_black_widow', 10),
+  ('wheel_legend', 'dec_wildfire', 6),
+  ('wheel_legend', 'dec_ink_blossom', 4),
+  ('wheel_legend', 'dec_sakura_tree', 4),
+  ('wheel_legend', 'dec_clown_fiesta', 4);
+
+-- items no longer in the catalog: refund shop purchases, unequip, then delete
+do $$ declare r record; begin
+  for r in select u.user_id, s.name, s.price from public.user_items u join public.shop_items s on s.id = u.item_id
+           where u.source = 'shop' and s.price > 0 and s.id not in ('av_thumbs_1', 'av_thumbs_2', 'av_thumbs_3', 'av_thumbs_4', 'av_thumbs_5', 'av_thumbs_6', 'av_thumbs_7', 'av_thumbs_8', 'av_thumbs_9', 'av_thumbs_10', 'av_pixelArt_1', 'av_pixelArt_2', 'av_pixelArt_3', 'av_pixelArt_4', 'av_pixelArt_5', 'av_pixelArt_6', 'av_pixelArt_7', 'av_pixelArt_8', 'av_pixelArt_9', 'av_pixelArt_10', 'av_bottts_1', 'av_bottts_2', 'av_bottts_3', 'av_bottts_4', 'av_bottts_5', 'av_bottts_6', 'av_bottts_7', 'av_bottts_8', 'av_bottts_9', 'av_bottts_10', 'av_lorelei_1', 'av_lorelei_2', 'av_lorelei_3', 'av_lorelei_4', 'av_lorelei_5', 'av_lorelei_6', 'av_lorelei_7', 'av_lorelei_8', 'av_lorelei_9', 'av_lorelei_10', 'av_notionists_1', 'av_notionists_2', 'av_notionists_3', 'av_notionists_4', 'av_notionists_5', 'av_notionists_6', 'av_notionists_7', 'av_notionists_8', 'av_notionists_9', 'av_notionists_10', 'av_openPeeps_1', 'av_openPeeps_2', 'av_openPeeps_3', 'av_openPeeps_4', 'av_openPeeps_5', 'av_openPeeps_6', 'av_openPeeps_7', 'av_openPeeps_8', 'av_openPeeps_9', 'av_openPeeps_10', 'dec_neon_arcs', 'dec_sticker_party', 'dec_golden_crown', 'dec_pastel_web', 'dec_void_beast', 'dec_heartbeat', 'dec_kitsune', 'dec_fairy_lights', 'dec_black_widow', 'dec_wildfire', 'dec_ink_blossom', 'dec_sakura_tree', 'dec_clown_fiesta') loop
+    perform public._tx(r.user_id, r.price, 'refund', null, 'Refund: ' || r.name || ' was removed from the shop');
+  end loop;
+end $$;
+update public.profiles set avatar = null where avatar is not null and avatar not in ('av_thumbs_1', 'av_thumbs_2', 'av_thumbs_3', 'av_thumbs_4', 'av_thumbs_5', 'av_thumbs_6', 'av_thumbs_7', 'av_thumbs_8', 'av_thumbs_9', 'av_thumbs_10', 'av_pixelArt_1', 'av_pixelArt_2', 'av_pixelArt_3', 'av_pixelArt_4', 'av_pixelArt_5', 'av_pixelArt_6', 'av_pixelArt_7', 'av_pixelArt_8', 'av_pixelArt_9', 'av_pixelArt_10', 'av_bottts_1', 'av_bottts_2', 'av_bottts_3', 'av_bottts_4', 'av_bottts_5', 'av_bottts_6', 'av_bottts_7', 'av_bottts_8', 'av_bottts_9', 'av_bottts_10', 'av_lorelei_1', 'av_lorelei_2', 'av_lorelei_3', 'av_lorelei_4', 'av_lorelei_5', 'av_lorelei_6', 'av_lorelei_7', 'av_lorelei_8', 'av_lorelei_9', 'av_lorelei_10', 'av_notionists_1', 'av_notionists_2', 'av_notionists_3', 'av_notionists_4', 'av_notionists_5', 'av_notionists_6', 'av_notionists_7', 'av_notionists_8', 'av_notionists_9', 'av_notionists_10', 'av_openPeeps_1', 'av_openPeeps_2', 'av_openPeeps_3', 'av_openPeeps_4', 'av_openPeeps_5', 'av_openPeeps_6', 'av_openPeeps_7', 'av_openPeeps_8', 'av_openPeeps_9', 'av_openPeeps_10', 'dec_neon_arcs', 'dec_sticker_party', 'dec_golden_crown', 'dec_pastel_web', 'dec_void_beast', 'dec_heartbeat', 'dec_kitsune', 'dec_fairy_lights', 'dec_black_widow', 'dec_wildfire', 'dec_ink_blossom', 'dec_sakura_tree', 'dec_clown_fiesta');
+update public.profiles set decoration = null where decoration is not null and decoration not in ('av_thumbs_1', 'av_thumbs_2', 'av_thumbs_3', 'av_thumbs_4', 'av_thumbs_5', 'av_thumbs_6', 'av_thumbs_7', 'av_thumbs_8', 'av_thumbs_9', 'av_thumbs_10', 'av_pixelArt_1', 'av_pixelArt_2', 'av_pixelArt_3', 'av_pixelArt_4', 'av_pixelArt_5', 'av_pixelArt_6', 'av_pixelArt_7', 'av_pixelArt_8', 'av_pixelArt_9', 'av_pixelArt_10', 'av_bottts_1', 'av_bottts_2', 'av_bottts_3', 'av_bottts_4', 'av_bottts_5', 'av_bottts_6', 'av_bottts_7', 'av_bottts_8', 'av_bottts_9', 'av_bottts_10', 'av_lorelei_1', 'av_lorelei_2', 'av_lorelei_3', 'av_lorelei_4', 'av_lorelei_5', 'av_lorelei_6', 'av_lorelei_7', 'av_lorelei_8', 'av_lorelei_9', 'av_lorelei_10', 'av_notionists_1', 'av_notionists_2', 'av_notionists_3', 'av_notionists_4', 'av_notionists_5', 'av_notionists_6', 'av_notionists_7', 'av_notionists_8', 'av_notionists_9', 'av_notionists_10', 'av_openPeeps_1', 'av_openPeeps_2', 'av_openPeeps_3', 'av_openPeeps_4', 'av_openPeeps_5', 'av_openPeeps_6', 'av_openPeeps_7', 'av_openPeeps_8', 'av_openPeeps_9', 'av_openPeeps_10', 'dec_neon_arcs', 'dec_sticker_party', 'dec_golden_crown', 'dec_pastel_web', 'dec_void_beast', 'dec_heartbeat', 'dec_kitsune', 'dec_fairy_lights', 'dec_black_widow', 'dec_wildfire', 'dec_ink_blossom', 'dec_sakura_tree', 'dec_clown_fiesta');
+delete from public.shop_items where id not in ('av_thumbs_1', 'av_thumbs_2', 'av_thumbs_3', 'av_thumbs_4', 'av_thumbs_5', 'av_thumbs_6', 'av_thumbs_7', 'av_thumbs_8', 'av_thumbs_9', 'av_thumbs_10', 'av_pixelArt_1', 'av_pixelArt_2', 'av_pixelArt_3', 'av_pixelArt_4', 'av_pixelArt_5', 'av_pixelArt_6', 'av_pixelArt_7', 'av_pixelArt_8', 'av_pixelArt_9', 'av_pixelArt_10', 'av_bottts_1', 'av_bottts_2', 'av_bottts_3', 'av_bottts_4', 'av_bottts_5', 'av_bottts_6', 'av_bottts_7', 'av_bottts_8', 'av_bottts_9', 'av_bottts_10', 'av_lorelei_1', 'av_lorelei_2', 'av_lorelei_3', 'av_lorelei_4', 'av_lorelei_5', 'av_lorelei_6', 'av_lorelei_7', 'av_lorelei_8', 'av_lorelei_9', 'av_lorelei_10', 'av_notionists_1', 'av_notionists_2', 'av_notionists_3', 'av_notionists_4', 'av_notionists_5', 'av_notionists_6', 'av_notionists_7', 'av_notionists_8', 'av_notionists_9', 'av_notionists_10', 'av_openPeeps_1', 'av_openPeeps_2', 'av_openPeeps_3', 'av_openPeeps_4', 'av_openPeeps_5', 'av_openPeeps_6', 'av_openPeeps_7', 'av_openPeeps_8', 'av_openPeeps_9', 'av_openPeeps_10', 'dec_neon_arcs', 'dec_sticker_party', 'dec_golden_crown', 'dec_pastel_web', 'dec_void_beast', 'dec_heartbeat', 'dec_kitsune', 'dec_fairy_lights', 'dec_black_widow', 'dec_wildfire', 'dec_ink_blossom', 'dec_sakura_tree', 'dec_clown_fiesta');

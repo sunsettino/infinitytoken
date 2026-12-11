@@ -16,9 +16,12 @@ create table if not exists public.shop_items (
   kind text not null check (kind in ('avatar','decoration')),
   name text not null,
   price bigint not null check (price >= 0),
-  rarity text not null check (rarity in ('common','rare','epic','legendary')),
+  rarity text not null,
   active boolean not null default true
 );
+
+alter table public.shop_items drop constraint if exists shop_items_rarity_check;
+alter table public.shop_items add constraint shop_items_rarity_check check (rarity in ('common','rare','epic','mythic','legendary'));
 
 create table if not exists public.wheels (
   id text primary key,

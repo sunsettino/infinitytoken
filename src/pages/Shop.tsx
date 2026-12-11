@@ -10,7 +10,7 @@ import {
 import { AvatarImg, AvatarSvgImage } from '../shop/art'
 
 const STYLE_LABEL: Record<AvatarStyle, string> = { thumbs: 'Thumbs', pixelArt: 'Pixel', bottts: 'Bots', lorelei: 'Lorelei', notionists: 'Sketch', openPeeps: 'Peeps' }
-const RARITIES: Rarity[] = ['common', 'rare', 'epic', 'legendary']
+const RARITIES: Rarity[] = ['common', 'rare', 'epic', 'mythic', 'legendary']
 
 /** Small artwork of any item: avatar image, or a sample avatar wearing the decoration. */
 function ItemArt({ item, size, baseAvatar }: { item: ShopItem; size: number; baseAvatar?: string | null }) {

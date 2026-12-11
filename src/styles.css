@@ -336,41 +336,9 @@ input:disabled, select:disabled { opacity: .6; }
 .uav { position: relative; display: inline-block; flex: none; }
 .uav > .avatar, .uav > img.av-img { width: 100%; height: 100%; border-radius: 50%; }
 .uav > img.av-img { display: block; object-fit: cover; background: var(--surface-2); }
-.uav .deco-wrap, .uav .deco-rainbow { position: absolute; inset: -20%; pointer-events: none; }
-.uav .deco-wrap > svg { width: 100%; height: 100%; overflow: visible; }
-.deco-rainbow { border-radius: 50%; background: conic-gradient(#ff4d6a, #ffb547, #fee440, #00c49a, #00bbf9, #7c5cff, #f15bb5, #ff4d6a);
-  -webkit-mask: radial-gradient(circle, transparent 66%, #000 67%, #000 73%, transparent 74%); mask: radial-gradient(circle, transparent 66%, #000 67%, #000 73%, transparent 74%);
-  animation: deco-spin 3s linear infinite; }
-.deco-katana .k-l, .deco-katana .k-r { transform-origin: 50px 50px; animation: k-sway 3.2s ease-in-out infinite; }
-.deco-katana .k-r { animation-delay: -1.6s; }
-.deco-katana { animation: k-glow 2.8s ease-in-out infinite; }
-@keyframes k-sway { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(2.5deg); } }
-@keyframes k-glow { 0%, 100% { filter: drop-shadow(0 0 1px #c9d6ff); } 50% { filter: drop-shadow(0 0 4px #e8f0ff) drop-shadow(0 0 1px #ef476f); } }
-.deco-flames .flame { transform-box: fill-box; transform-origin: 50% 100%; animation: flicker .55s ease-in-out infinite alternate; }
-.deco-flames .fl-ring { filter: drop-shadow(0 0 3px #ff7a1a); }
-@keyframes flicker { from { transform: scaleY(.75) scaleX(1.05); opacity: .85; } to { transform: scaleY(1.15) scaleX(.92); opacity: 1; } }
-.deco-lightning .zap-ring { filter: drop-shadow(0 0 2px #7df9ff); animation: zap-dash 1.2s linear infinite; }
-.deco-lightning .bolt { opacity: 0; filter: drop-shadow(0 0 2px #7df9ff); animation: bolt 2.4s steps(1) infinite; }
-.deco-lightning .b2 { animation-delay: .8s; } .deco-lightning .b3 { animation-delay: 1.6s; }
-@keyframes zap-dash { to { stroke-dashoffset: -26; } }
-@keyframes bolt { 0%, 12% { opacity: 1; } 6% { opacity: .3; } 13%, 100% { opacity: 0; } }
-.deco-orbit .spin, .deco-galaxy .spin-slow, .deco-shuriken .spin-slow { transform-origin: 50px 50px; }
-.deco-orbit .spin { animation: deco-spin 4s linear infinite; }
-.spin-slow { animation: deco-spin 9s linear infinite; }
-.spin-fast { animation: deco-spin .8s linear infinite; transform-box: fill-box; transform-origin: center; }
-@keyframes deco-spin { to { transform: rotate(360deg); } }
-.deco-neon .pulse { animation: neon-pulse 1.6s ease-in-out infinite; }
-@keyframes neon-pulse { 0%, 100% { opacity: .45; } 50% { opacity: 1; } }
-.deco-snow .flake { animation: fall 3s linear infinite; }
-@keyframes fall { from { transform: translateY(0); opacity: 0; } 10% { opacity: 1; } to { transform: translateY(108px); opacity: 0; } }
-.deco-sakura .petal { animation: drift 4.2s linear infinite; transform-box: fill-box; }
-@keyframes drift { from { transform: translate(0, 0) rotate(0); opacity: 0; } 10% { opacity: 1; } to { transform: translate(-18px, 110px) rotate(540deg); opacity: 0; } }
-.deco-hearts .heart { animation: float-up 3s ease-in infinite; opacity: 0; }
-@keyframes float-up { from { transform: translateY(0) scale(.6); opacity: 0; } 20% { opacity: 1; } to { transform: translateY(-95px) scale(1.1); opacity: 0; } }
-.deco-crown .bob { animation: bob 2.2s ease-in-out infinite; }
-@keyframes bob { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-2.5px) rotate(3deg); } }
-.deco-galaxy .star { animation: twinkle 1.8s ease-in-out infinite; }
-@keyframes twinkle { 0%, 100% { opacity: .2; } 50% { opacity: 1; } }
+/* decoration image: 120% of the avatar, centred, above it */
+.uav .deco-img { position: absolute; left: 50%; top: 50%; width: 120%; height: 120%; max-width: none; transform: translate(-50%, -50%);
+  pointer-events: none; z-index: 1; image-rendering: auto; }
 
 /* ---------- app shell with left sidebar ---------- */
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
