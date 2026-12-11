@@ -7,9 +7,11 @@ import { money, prizeFor, useAction, useAuth, useLive } from '../lib'
 import type { Match, MatchStatus, Team } from '../types'
 import { Select, opts } from '../ui/Select'
 import { EpicGate, syncEpicQuietly } from '../epic'
+import { LoginButton } from '../loginModal'
 
 export function Lobby() {
   const [sp, setSp] = useSearchParams()
+  const { me } = useAuth()
   const size = Number(sp.get('size') || 0)
   const region = sp.get('region') || ''
   const status = (sp.get('status') || 'open') as MatchStatus | 'active'
@@ -51,6 +53,8 @@ export function Lobby() {
         <Select ariaLabel="Region" value={region} onChange={(v) => setParam('region', v)} options={[{ value: '', label: 'All regions' }, ...opts(REGIONS)]} />
         <Select ariaLabel="Status" value={status} onChange={(v) => setParam('status', v === 'open' ? '' : v)}
           options={[{ value: 'open', label: 'Open', color: '#c6ff3d' }, { value: 'in_progress', label: 'Live', color: '#35d0ff' }, { value: 'completed', label: 'Completed', color: '#8c93a8' }]} />
+        <span className="filters-spacer" />
+        {me ? <Link to="/create" className="btn btn-primary">+ Create match</Link> : <LoginButton next="/create">+ Create match</LoginButton>}
       </div>
       {error && <p className="form-error">{error}</p>}
       {loading && data.length === 0 ? <div className="loading">Loading matches…</div> : data.length === 0 ? (

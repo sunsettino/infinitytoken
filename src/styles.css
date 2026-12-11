@@ -637,3 +637,4 @@ input:disabled, select:disabled { opacity: .6; }
   .arena-stats { position: static; order: -1; }
   .arena-icon { width: 56px; height: 56px; }
 }
+.filters-spacer { flex: 1; }

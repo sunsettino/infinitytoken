@@ -117,7 +117,6 @@ const NavIcon = ({ d }: { d: ReactNode }) => (
 )
 
 function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { me } = useAuth()
   const [game, setGame] = useState('fortnite')
   return (
     <>
@@ -135,8 +134,6 @@ function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
         <NavLink to="/shop" className="sb-link sb-shop"><NavIcon d={Icon.shop} />Shop<span className="sb-shop-spark" aria-hidden="true" /></NavLink>
         <div className="sb-section">Info</div>
         <NavLink to="/rules" className="sb-link"><NavIcon d={Icon.rules} />Rules & FAQ</NavLink>
-        {me ? <Link to="/create" className="btn btn-primary sb-cta"><NavIcon d={Icon.plus} />Create match</Link>
-          : <LoginButton next="/create" className="btn btn-primary sb-cta"><NavIcon d={Icon.plus} />Create match</LoginButton>}
       </aside>
       {open && <button className="sb-backdrop" aria-label="Close menu" onClick={onClose} />}
     </>
