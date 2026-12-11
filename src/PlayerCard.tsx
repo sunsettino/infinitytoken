@@ -1,0 +1,126 @@
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { api } from './api'
+import { Avatar } from './components'
+import { EpicLogo } from './epic'
+import { level, money, useLive } from './lib'
+import { DiscordIcon } from './loginModal'
+import type { LeaderPeriod, PlayerStats } from './types'
+import { Select } from './ui/Select'
+
+const PERIODS: { value: LeaderPeriod; label: string }[] = [
+  { value: 'all', label: 'All time' }, { value: 'week', label: 'This week' }, { value: 'month', label: 'This month' },
+]
+const signed = (v: number) => `${v > 0 ? '+' : ''}${money(v)}`
+const tone = (v: number) => (v > 0 ? 'pos' : v < 0 ? 'neg' : '')
+
+/** Minimal-but-detailed player popup (opened from the leaderboard). */
+export function PlayerCard({ userId, rank, rankLabel, rankValue, onClose }: {
+  userId: string; rank?: number; rankLabel?: string; rankValue?: string; onClose: () => void
+}) {
+  const [period, setPeriod] = useState<LeaderPeriod>('all')
+  const { data: s, loading, error } = useLive(() => api.playerStats(userId, period), [userId, period], null as PlayerStats | null)
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', esc)
+    return () => window.removeEventListener('keydown', esc)
+  }, [onClose])
+
+  const games = s ? s.wins + s.losses : 0
+  const winRate = games ? (s!.wins / games) * 100 : 0
+  const lvl = s ? level(s.xp) : 1
+  const lvlFrom = (lvl - 1) ** 2 * 50, lvlTo = lvl ** 2 * 50
+  const lvlPct = s ? Math.min(100, ((s.xp - lvlFrom) / Math.max(1, lvlTo - lvlFrom)) * 100) : 0
+
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal pcard" role="dialog" aria-modal="true" aria-label="Player statistics" onClick={(e) => e.stopPropagation()}>
+        <div className="pcard-head">
+          <h2>Player statistics</h2>
+          <div className="row gap-sm">
+            <Select size="sm" ariaLabel="Period" value={period} onChange={setPeriod} options={PERIODS} />
+            <button className="icon-btn" onClick={onClose} aria-label="Close">✕</button>
+          </div>
+        </div>
+
+        {!s ? <div className="loading">{error ?? (loading ? 'Loading…' : '')}</div> : (
+          <>
+            <section className="pcard-hero">
+              <Avatar name={s.username} size={68} avatar={s.avatar} decoration={s.decoration} />
+              <div className="pcard-id">
+                <div className="row gap-sm wrap-row">
+                  <b className="pcard-name">{s.username}</b>
+                  {s.role === 'owner' && <span className="chip chip-owner">Owner</span>}
+                  {s.role === 'admin' && <span className="chip">Staff</span>}
+                </div>
+                <div className="row gap-sm wrap-row">
+                  {rank && <span className="pill pill-gold">▲ Rank #{rank}{rankLabel ? ` · ${rankLabel}` : ''}</span>}
+                  {rankValue && <span className="pill pill-green">{rankValue}</span>}
+                </div>
+                <div className="row gap-sm wrap-row pcard-links">
+                  {s.discord && <span className="acc acc-discord" title="Discord linked"><DiscordIcon size={14} /></span>}
+                  {s.epic_name && <span className="acc acc-epic" title="Epic Games"><EpicLogo size={13} /> {s.epic_name}</span>}
+                </div>
+              </div>
+              <div className="pcard-side">
+                <span className="streak">🔥 Best <b>{s.best_streak}</b> <i>|</i> Current <b>{s.current_streak}</b></span>
+                <Link to={`/u/${s.username}`} className="btn btn-ghost btn-sm" onClick={onClose}>View profile</Link>
+              </div>
+            </section>
+
+            <div className="pcard-grid">
+              <section className="pbox">
+                <header><span>📊 Performance</span><small>Joined {new Date(s.joined).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</small></header>
+                <div className="pbox-2">
+                  <div><small>Win rate</small><b className="gold">{winRate.toFixed(1)}%</b></div>
+                  <div><small>Matches</small><b>{games}</b></div>
+                </div>
+                <div className="wl">
+                  <b className="pos">{s.wins}W</b><small>W / L</small><b className="neg">{s.losses}L</b>
+                </div>
+                <div className="wl-bar" aria-hidden="true"><i style={{ width: `${games ? winRate : 50}%` }} /></div>
+              </section>
+
+              <section className="pbox">
+                <header><span>💰 Money</span></header>
+                <div className="pbox-2">
+                  <div><small>Total profit</small><b className={tone(s.profit)}>{signed(s.profit)}</b></div>
+                  <div><small>Total earned</small><b>{money(s.earned)}</b></div>
+                </div>
+                <div className="pbox-3">
+                  <div><small>Wagered</small><span>{money(s.wagered)}</span></div>
+                  <div><small>Avg / match</small><span>{money(games ? Math.round(s.wagered / games) : 0)}</span></div>
+                  <div><small>Avg profit</small><span className={tone(s.profit)}>{signed(games ? Math.round(s.profit / games) : 0)}</span></div>
+                </div>
+              </section>
+
+              <section className="pbox">
+                <header><span>⭐ Level</span><small>{s.xp} XP</small></header>
+                <div className="lvl-row">
+                  <b className="lvl-num">{lvl}</b>
+                  <div className="lvl-bar-wrap">
+                    <div className="lvl-bar"><i style={{ width: `${lvlPct}%` }} /></div>
+                    <small>{Math.max(0, lvlTo - s.xp)} XP to level {lvl + 1}</small>
+                  </div>
+                </div>
+              </section>
+
+              <section className="pbox">
+                <header><span>⚔️ You vs {s.username}</span>{s.h2h && 'wins' in s.h2h && <small>{s.h2h.wins + s.h2h.losses} matches</small>}</header>
+                {s.h2h === null ? <p className="muted small">Log in to see your record against {s.username}.</p>
+                  : 'self' in s.h2h ? <p className="muted small">This is you.</p> : (
+                    <>
+                      <div className="kv"><span>Record</span><b><span className="pos">{s.h2h.wins}W</span> – <span className="neg">{s.h2h.losses}L</span></b></div>
+                      <div className="kv"><span>Profit</span><b className={tone(s.h2h.profit)}>{signed(s.h2h.profit)}</b></div>
+                    </>
+                  )}
+              </section>
+            </div>
+
+            <Link to={`/u/${s.username}`} className="pcard-foot" onClick={onClose}>🕘 View matches <span aria-hidden="true">›</span></Link>
+          </>
+        )}
+      </div>
+    </div>
+  )
+}

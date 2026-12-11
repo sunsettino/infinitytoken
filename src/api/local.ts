@@ -275,6 +275,40 @@ export class LocalBackend implements Backend {
     if (!s) return []
     return this.db.users.filter((u) => u.username.toLowerCase().includes(s)).slice(0, 8).map((u) => this.publicProfile(u))
   }
+  /** mirrors public.player_stats (supabase/leaderboard.sql) */
+  async playerStats(userId: string, period: 'all' | 'week' | 'month') {
+    const u = this.user(userId)
+    const now = new Date()
+    const since = period === 'all' ? 0 : period === 'month' ? Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)
+      : Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - ((now.getUTCDay() + 6) % 7))
+    const inP = (iso: string | null) => !!iso && new Date(iso).getTime() >= since
+    const done = this.db.matches.filter((m) => m.status === 'completed' && inP(m.completed_at)).sort((a, b) => (a.completed_at ?? '').localeCompare(b.completed_at ?? ''))
+    let wins = 0, losses = 0, run = 0, best = 0
+    for (const m of done) {
+      const p = this.db.match_players.find((x) => x.match_id === m.id && x.user_id === userId)
+      if (!p) continue
+      if (p.side === m.winner_side) { wins++; run++; best = Math.max(best, run) } else { losses++; run = 0 }
+    }
+    const tx = this.db.transactions.filter((t) => t.user_id === userId && inP(t.created_at))
+    const earned = tx.filter((t) => t.type === 'payout').reduce((a, t) => a + t.amount, 0)
+    const wagered = -tx.filter((t) => t.type === 'entry').reduce((a, t) => a + t.amount, 0)
+    const profit = tx.filter((t) => t.type === 'entry' || t.type === 'payout' || (t.type === 'refund' && t.match_id)).reduce((a, t) => a + t.amount, 0)
+    const meId = this.sessionId()
+    let h2h: { wins: number; losses: number; profit: number } | { self: true } | null = null
+    if (meId === userId) h2h = { self: true }
+    else if (meId) {
+      let w = 0, l = 0; const ms = new Set<string>()
+      for (const m of done) {
+        const a = this.db.match_players.find((x) => x.match_id === m.id && x.user_id === meId)
+        const b = this.db.match_players.find((x) => x.match_id === m.id && x.user_id === userId)
+        if (a && b && a.side !== b.side) { ms.add(m.id); if (a.side === m.winner_side) w++; else l++ }
+      }
+      const hp = this.db.transactions.filter((t) => t.user_id === meId && t.match_id && ms.has(t.match_id) && ['entry', 'payout', 'refund'].includes(t.type)).reduce((a, t) => a + t.amount, 0)
+      h2h = { wins: w, losses: l, profit: hp }
+    }
+    return { id: u.id, username: u.username, role: u.role, avatar: u.avatar ?? null, decoration: u.decoration ?? null, epic_name: u.epic_name || null,
+      discord: false, xp: u.xp, joined: u.created_at, wins, losses, best_streak: best, current_streak: run, earned, wagered, profit, h2h }
+  }
   /** mirrors public.leaderboard_v2 (supabase/leaderboard.sql) */
   async leaderboardV2(board: 'earned' | 'profit' | 'wins' | 'teams', period: 'all' | 'week' | 'month') {
     const now = new Date()

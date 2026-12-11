@@ -1,7 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from '../config'
 import type {
-  GiftTarget, LeaderBoard, LeaderPeriod, LeaderRow, SpinResult, WheelsToday, CreateMatchInput, Match, MatchFilter, MatchMessage, Me, Notification, Profile,
+  GiftTarget, LeaderBoard, LeaderPeriod, LeaderRow, PlayerStats, SpinResult, WheelsToday, CreateMatchInput, Match, MatchFilter, MatchMessage, Me, Notification, Profile,
   RegisterInput, Report, Team, TeamInvite, Transaction,
 } from '../types'
 import type { Backend } from './backend'
@@ -156,6 +156,14 @@ export class SupabaseBackend implements Backend {
   async searchUsers(q: string) {
     if (!q.trim()) return []
     return this.check(await this.sb.from('profiles').select('*').ilike('username', `%${q.trim()}%`).limit(8)) as Profile[]
+  }
+  async playerStats(userId: string, period: LeaderPeriod) {
+    const { data, error } = await this.sb.rpc('player_stats', { p_user: userId, p_period: period })
+    if (error) throw new Error(error.message)
+    const d = data as Row
+    for (const k of ['earned', 'wagered', 'profit']) d[k] = Number(d[k])
+    if (d.h2h && 'profit' in d.h2h) d.h2h.profit = Number(d.h2h.profit)
+    return d as PlayerStats
   }
   async leaderboardV2(board: LeaderBoard, period: LeaderPeriod) {
     const { data, error } = await this.sb.rpc('leaderboard_v2', { p_board: board, p_period: period })

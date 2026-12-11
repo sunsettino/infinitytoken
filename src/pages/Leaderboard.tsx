@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
+import { PlayerCard } from '../PlayerCard'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
 import { Avatar } from '../components'
@@ -30,13 +31,18 @@ function Pic({ row, board, size }: { row: LeaderRow; board: LeaderBoard; size: n
   return <Avatar name={row.name} size={size} avatar={row.avatar} decoration={row.decoration} />
 }
 const linkTo = (row: LeaderRow, board: LeaderBoard) => (board === 'teams' ? `/team/${row.id}` : `/u/${row.name}`)
+/** Players open the stats popup; teams open their page. */
+function Openable({ row, board, onOpen, className, children }: { row: LeaderRow; board: LeaderBoard; onOpen: (r: LeaderRow) => void; className: string; children: ReactNode }) {
+  if (board === 'teams') return <Link to={linkTo(row, board)} className={className}>{children}</Link>
+  return <button type="button" className={className + ' as-button'} onClick={() => onOpen(row)}>{children}</button>
+}
 
-function PodiumSpot({ row, place, board, unit }: { row: LeaderRow | undefined; place: 1 | 2 | 3; board: LeaderBoard; unit: string }) {
+function PodiumSpot({ row, place, board, unit, onOpen }: { row: LeaderRow | undefined; place: 1 | 2 | 3; board: LeaderBoard; unit: string; onOpen: (r: LeaderRow) => void }) {
   const color = PODIUM_COLOR[place - 1]
   return (
     <div className={`podium-spot place-${place}`} style={{ ['--pc' as string]: color }}>
       {row ? (
-        <Link to={linkTo(row, board)} className="podium-player">
+        <Openable row={row} board={board} onOpen={onOpen} className="podium-player">
           {place === 1 && (
             <svg className="podium-crown" width="34" height="26" viewBox="0 0 34 26" aria-hidden="true">
               <path d="M3 22 L1 6 L10 13 L17 2 L24 13 L33 6 L31 22 Z" fill="#ffcf5a" stroke="#a87400" strokeWidth="1.2" />
@@ -49,7 +55,7 @@ function PodiumSpot({ row, place, board, unit }: { row: LeaderRow | undefined; p
             <span className="podium-rank">{place}</span>
           </span>
           <span className="podium-name">{row.name}</span>
-        </Link>
+        </Openable>
       ) : <div className="podium-player empty"><span className="podium-pic"><span className="lb-empty-pic" /></span><span className="podium-name muted">—</span></div>}
       <div className="podium-value">
         <small>{unit}</small>
@@ -67,6 +73,7 @@ export default function Leaderboard() {
   const { data: rows, loading } = useLive(() => api.leaderboardV2(board, period), [board, period], [] as LeaderRow[])
   const set = (k: string, v: string, def: string) => { const n = new URLSearchParams(sp); if (v === def) n.delete(k); else n.set(k, v); setSp(n, { replace: true }) }
   const meta = BOARDS.find((b) => b.id === board)!
+  const [open, setOpen] = useState<LeaderRow | null>(null)
   const top = rows.slice(0, 3)
   const rest = rows.slice(3, 50)
 
@@ -100,9 +107,9 @@ export default function Leaderboard() {
       </div>
 
       <section className="podium" aria-label="Top 3">
-        <PodiumSpot row={top[1]} place={2} board={board} unit={meta.unit} />
-        <PodiumSpot row={top[0]} place={1} board={board} unit={meta.unit} />
-        <PodiumSpot row={top[2]} place={3} board={board} unit={meta.unit} />
+        <PodiumSpot row={top[1]} place={2} board={board} unit={meta.unit} onOpen={setOpen} />
+        <PodiumSpot row={top[0]} place={1} board={board} unit={meta.unit} onOpen={setOpen} />
+        <PodiumSpot row={top[2]} place={3} board={board} unit={meta.unit} onOpen={setOpen} />
       </section>
 
       {loading && rows.length === 0 && <div className="loading">Loading…</div>}
@@ -111,7 +118,7 @@ export default function Leaderboard() {
       <ol className="lb-list" start={4}>
         {rest.map((r) => (
           <li key={r.id}>
-            <Link to={linkTo(r, board)} className="lb-row">
+            <Openable row={r} board={board} onOpen={setOpen} className="lb-row">
               <span className="lb-rank">{r.rank}</span>
               <Pic row={r} board={board} size={40} />
               <span className="lb-name">{r.name}{board === 'teams' && <small className="muted"> [{r.tag}]</small>}</span>
@@ -119,11 +126,12 @@ export default function Leaderboard() {
                 <small>{meta.unit}</small>
                 <b className={board !== 'wins' && r.value < 0 ? 'neg' : board === 'wins' ? '' : 'cash'}>{fmt(board, r.value)}</b>
               </span>
-            </Link>
+            </Openable>
           </li>
         ))}
       </ol>
       {rows.length >= 50 && <p className="muted center small">Showing the top 50.</p>}
+      {open && <PlayerCard userId={open.id} rank={open.rank} rankLabel={meta.label} rankValue={fmt(board, open.value)} onClose={() => setOpen(null)} />}
     </>
   )
 }

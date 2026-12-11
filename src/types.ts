@@ -166,6 +166,15 @@ export type LeaderBoard = 'earned' | 'profit' | 'wins' | 'teams'
 export type LeaderPeriod = 'all' | 'week' | 'month'
 export interface LeaderRow { rank: number; id: string; name: string; tag: string | null; avatar: string | null; decoration: string | null; value: number }
 
+export interface PlayerStats {
+  id: string; username: string; role: Role; avatar: string | null; decoration: string | null
+  epic_name: string | null; discord: boolean; xp: number; joined: string
+  wins: number; losses: number; best_streak: number; current_streak: number
+  earned: number; wagered: number; profit: number
+  /** null = viewer logged out; {self:true} = viewing yourself */
+  h2h: { wins: number; losses: number; profit: number } | { self: true } | null
+}
+
 export interface WheelSlotRow { item: string; weight: number }
 export interface WheelsToday { day: string; slots: Record<string, WheelSlotRow[]> }
 export interface SpinResult { item: string; result: 'won' | 'lost' | 'refund'; refund: number }
