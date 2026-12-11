@@ -31,7 +31,7 @@ export function Lobby() {
         <div className="arena-text">
           <h1>Live matches</h1>
           <p>Enter the arena: create a challenge or accept one — 1v1 to 4v4 Fortnite wagers, paid out the moment the match ends.</p>
-          <p className="arena-fee"><span className="fee-badge">{Math.round(PLATFORM_FEE * 100)}% FEE</span> only — winners take <b>{100 - Math.round(PLATFORM_FEE * 100)}%</b> of the pot</p>
+          <p className="arena-fee"><span className="fee-badge">{Math.round(PLATFORM_FEE * 100)}% FEE</span><span>only — winners take <b>{100 - Math.round(PLATFORM_FEE * 100)}%</b> of the pot</span></p>
           {me ? <Link to="/create" className="btn btn-primary arena-cta">+ Create match</Link> : <LoginButton next="/create" className="btn btn-primary arena-cta">+ Create match</LoginButton>}
         </div>
         <div className="arena-stats">

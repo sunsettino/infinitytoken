@@ -639,3 +639,4 @@ input:disabled, select:disabled { opacity: .6; }
 }
 .filters-spacer { flex: 1; }
 .arena-icon { font-size: 38px; line-height: 1; }
+.arena-fee b { color: #fff; }
