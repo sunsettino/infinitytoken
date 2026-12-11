@@ -20,6 +20,9 @@ export const epicRedirectUri = () => new URL('epic-callback.html', window.locati
  * Only use images you own or have a licence for (official Fortnite art belongs to Epic Games).
  */
 export const BANNERS = { matches: 'matches.jpg' }
+declare const __BUILD_ID__: string
+/** URL of a file in public/banners, versioned per build so a replaced image shows up immediately (no stale cache). */
+export const bannerUrl = (file: string) => `${import.meta.env.BASE_URL}banners/${file}?v=${typeof __BUILD_ID__ === 'string' ? __BUILD_ID__ : 'dev'}`
 
 export const CURRENCY = '€'
 /** Platform fee taken from every cash match pot (0.10 = 10%). Must match supabase/schema.sql */

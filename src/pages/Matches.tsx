@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
 import { Empty, MatchCard } from '../components'
-import { BANNERS, GAMES, MAX_ENTRY, MIN_ENTRY, PLATFORM_FEE, PLATFORMS, REGIONS, gameById, mapCode, modesForSize, sizeLabel } from '../config'
+import { BANNERS, bannerUrl, GAMES, MAX_ENTRY, MIN_ENTRY, PLATFORM_FEE, PLATFORMS, REGIONS, gameById, mapCode, modesForSize, sizeLabel } from '../config'
 import { money, prizeFor, useAction, useAuth, useLive } from '../lib'
 import type { Match, MatchStatus, Team } from '../types'
 import { Select, opts } from '../ui/Select'
@@ -26,7 +26,7 @@ export function Lobby() {
   return (
     <>
       <section className="arena-hero">
-        <div className="arena-bg" aria-hidden="true" style={{ backgroundImage: `url("${import.meta.env.BASE_URL}banners/${BANNERS.matches || 'arena.svg'}")` }} />
+        <div className="arena-bg" aria-hidden="true" style={{ backgroundImage: `url("${bannerUrl(BANNERS.matches || 'arena.svg')}")` }} />
         <span className="arena-icon" aria-hidden="true">
           <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
             <path d="M14.5 17.5 3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2M9.5 6.5 21 18v3h-3L6.5 9.5M5 14l-2 2 4 4 2-2" />
