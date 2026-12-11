@@ -67,7 +67,7 @@ declare
     else '-infinity'::timestamptz end;
   p profiles; r record; v_run int := 0; v_best int := 0;
   v_wins int := 0; v_losses int := 0; v_earned bigint; v_wagered bigint; v_profit bigint;
-  v_me uuid := auth.uid(); h_w int := 0; h_l int := 0; h_profit bigint := 0; v_discord boolean := false;
+  v_me uuid := auth.uid(); h_w int := 0; h_l int := 0; h_profit bigint := 0; v_discord boolean := false; v_discord_id text;
 begin
   select * into p from profiles where id = p_user;
   if p.id is null then raise exception 'Player not found.'; end if;
@@ -95,13 +95,16 @@ begin
       and t.match_id in (select a.match_id from match_players a join match_players b on b.match_id = a.match_id and b.user_id = p_user and b.side <> a.side
                          join matches m on m.id = a.match_id where a.user_id = v_me and m.status = 'completed');
   end if;
+  -- Discord user id (public) so the popup can link to discord.com/users/<id>
   begin
-    select exists(select 1 from auth.identities i where i.user_id = p_user and i.provider = 'discord') into v_discord;
-  exception when others then v_discord := false;
+    select coalesce(i.provider_id, i.identity_data->>'sub', i.identity_data->>'provider_id') into v_discord_id
+    from auth.identities i where i.user_id = p_user and i.provider = 'discord' limit 1;
+    v_discord := v_discord_id is not null;
+  exception when others then v_discord := false; v_discord_id := null;
   end;
   return jsonb_build_object(
     'id', p.id, 'username', p.username, 'role', p.role, 'avatar', p.avatar, 'decoration', p.decoration,
-    'epic_name', case when p.epic_account_id is not null then p.epic_name end, 'discord', v_discord,
+    'epic_name', case when p.epic_account_id is not null then p.epic_name end, 'discord', v_discord, 'discord_id', v_discord_id,
     'xp', p.xp, 'joined', p.created_at,
     'wins', v_wins, 'losses', v_losses, 'best_streak', v_best, 'current_streak', v_run,
     'earned', v_earned, 'wagered', v_wagered, 'profit', v_profit,

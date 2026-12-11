@@ -687,3 +687,4 @@ input:disabled, select:disabled { opacity: .6; }
   border: 1px solid var(--line); font-weight: 700; color: var(--text); }
 .pcard-foot:hover { border-color: #ffb54777; color: #ffcf5a; }
 @media (max-width: 600px) { .pcard-grid, .pbox-2 { grid-template-columns: 1fr; } .pcard-side { align-items: flex-start; margin-left: 0; } }
+a.acc-discord:hover { filter: brightness(1.15); box-shadow: 0 0 0 2px #5865f255; }

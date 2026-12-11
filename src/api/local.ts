@@ -307,7 +307,7 @@ export class LocalBackend implements Backend {
       h2h = { wins: w, losses: l, profit: hp }
     }
     return { id: u.id, username: u.username, role: u.role, avatar: u.avatar ?? null, decoration: u.decoration ?? null, epic_name: u.epic_name || null,
-      discord: false, xp: u.xp, joined: u.created_at, wins, losses, best_streak: best, current_streak: run, earned, wagered, profit, h2h }
+      discord: false, discord_id: null, xp: u.xp, joined: u.created_at, wins, losses, best_streak: best, current_streak: run, earned, wagered, profit, h2h }
   }
   /** mirrors public.leaderboard_v2 (supabase/leaderboard.sql) */
   async leaderboardV2(board: 'earned' | 'profit' | 'wins' | 'teams', period: 'all' | 'week' | 'month') {

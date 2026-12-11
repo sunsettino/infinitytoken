@@ -58,7 +58,9 @@ export function PlayerCard({ userId, rank, rankLabel, rankValue, onClose }: {
                   {rankValue && <span className="pill pill-green">{rankValue}</span>}
                 </div>
                 <div className="row gap-sm wrap-row pcard-links">
-                  {s.discord && <span className="acc acc-discord" title="Discord linked"><DiscordIcon size={14} /></span>}
+                  {s.discord_id && /^d{5,25}$/.test(s.discord_id)
+                    ? <a className="acc acc-discord" href={`https://discord.com/users/${s.discord_id}`} target="_blank" rel="noopener noreferrer" title="Open Discord profile" aria-label={`Open ${s.username}'s Discord profile`}><DiscordIcon size={14} /></a>
+                    : s.discord && <span className="acc acc-discord" title="Discord linked"><DiscordIcon size={14} /></span>}
                   {s.epic_name && <span className="acc acc-epic" title="Epic Games"><EpicLogo size={13} /> {s.epic_name}</span>}
                 </div>
               </div>
