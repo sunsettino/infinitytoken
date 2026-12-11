@@ -7,14 +7,12 @@ import { money, prizeFor, useAction, useAuth, useLive } from '../lib'
 import type { Match, MatchStatus, Team } from '../types'
 import { Select, opts } from '../ui/Select'
 import { EpicGate, syncEpicQuietly } from '../epic'
-import { LoginButton } from '../loginModal'
 
 export function Lobby() {
   const [sp, setSp] = useSearchParams()
   const size = Number(sp.get('size') || 0)
   const region = sp.get('region') || ''
   const status = (sp.get('status') || 'open') as MatchStatus | 'active'
-  const { me } = useAuth()
   const { data, loading, error } = useLive(
     () => api.listMatches({ game: 'fortnite', team_size: size || undefined, region: region || undefined, status }),
     [size, region, status], [],
@@ -36,7 +34,6 @@ export function Lobby() {
           <h1>Live matches</h1>
           <p>Enter the arena: create a challenge or accept one — 1v1 to 4v4 Fortnite wagers, paid out the moment the match ends.</p>
           <p className="arena-fee"><span className="fee-badge">{Math.round(PLATFORM_FEE * 100)}% FEE</span> only — winners take <b>{100 - Math.round(PLATFORM_FEE * 100)}%</b> of the pot</p>
-          {me ? <Link to="/create" className="btn btn-primary arena-cta">+ Create match</Link> : <LoginButton next="/create" className="btn btn-primary arena-cta">+ Create match</LoginButton>}
         </div>
         <div className="arena-stats">
           <span className="arena-stat"><i className="dot-open" />{openCount} open</span>
