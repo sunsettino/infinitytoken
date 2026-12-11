@@ -600,6 +600,11 @@ begin
 end $$;
 
 -- ---------- permissions ----------
+-- Newer Supabase projects don't grant table access automatically. Clients get read-only
+-- access (rows still filtered by the RLS policies above); writes only via the functions below.
+grant usage on schema public to anon, authenticated, service_role;
+grant select on all tables in schema public to anon, authenticated;
+grant all on all tables in schema public to service_role;
 revoke all on all functions in schema public from public, anon, authenticated;
 grant execute on function
   public.is_admin(), public.username_available(text), public.update_profile(text, text),
