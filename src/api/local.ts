@@ -242,6 +242,8 @@ export class LocalBackend implements Backend {
   async logout() { localStorage.removeItem(SESSION); this.emit() }
   async loginWithDiscord() { fail('Discord login works only on the live site (not in demo mode).') }
   async verifyEmailCode() { /* demo: accounts are confirmed instantly */ }
+  async linkedProviders() { return ['email'] }
+  async linkDiscord() { fail('Discord linking works only on the live site (not in demo mode).') }
   async resendEmailCode() { /* demo */ }
   async completeProfile(username: string, epic_name: string, region: string) {
     const u = this.requireUser()

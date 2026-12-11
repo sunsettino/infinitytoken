@@ -18,6 +18,10 @@ export interface Backend {
   login(email: string, password: string): Promise<void>
   logout(): Promise<void>
   loginWithDiscord(): Promise<void>
+  /** login providers linked to the current account, e.g. ['email', 'discord'] */
+  linkedProviders(): Promise<string[]>
+  /** attach Discord to the current (e.g. email) account */
+  linkDiscord(): Promise<void>
   /** 6-digit code sent by email at signup */
   verifyEmailCode(email: string, code: string): Promise<void>
   resendEmailCode(email: string): Promise<void>

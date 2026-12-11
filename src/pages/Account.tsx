@@ -98,6 +98,31 @@ export function Profile() {
   )
 }
 
+function ConnectedAccounts() {
+  const { me } = useAuth()
+  const { data: providers, loading } = useLive(() => api.linkedProviders(), [me?.id], [] as string[])
+  const { busy, run } = useAction()
+  const discord = providers.includes('discord')
+  return (
+    <div className="card">
+      <h3>Connected accounts</h3>
+      <div className="conn-row">
+        <span className="conn-icon conn-discord" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M20.3 4.4A19.8 19.8 0 0 0 15.4 2.8l-.7 1.3a18.3 18.3 0 0 0-5.4 0l-.7-1.3a19.7 19.7 0 0 0-4.9 1.6C.5 9-.3 13.6.1 18.1a19.9 19.9 0 0 0 6 3l1.3-2a13 13 0 0 1-1.9-.9l.4-.3c3.9 1.8 8.2 1.8 12.1 0l.4.3c-.6.4-1.2.7-1.9.9l1.3 2a19.8 19.8 0 0 0 6-3c.5-5.2-.8-9.7-3.5-13.7zM8 15.3c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4zm8 0c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4z" /></svg>
+        </span>
+        <div className="grow"><b>Discord</b><small className="muted">{discord ? 'Connected — you log in with Discord.' : 'Required to log in. Link it now so you never lose access.'}</small></div>
+        {loading ? null : discord ? <span className="owned-chip">Linked</span>
+          : <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => run(() => api.linkDiscord())}>Link Discord</button>}
+      </div>
+      <div className="conn-row">
+        <span className="conn-icon conn-epic" aria-hidden="true">E</span>
+        <div className="grow"><b>Epic Games</b><small className="muted">Coming soon — your Fortnite name will sync automatically.</small></div>
+        <span className="chip">Soon</span>
+      </div>
+    </div>
+  )
+}
+
 export function Settings() {
   const { me } = useAuth()
   const [f, setF] = useState({ epic_name: me?.epic_name ?? '', region: me?.region ?? 'EU' })
@@ -113,6 +138,7 @@ export function Settings() {
         <label>Region<Select ariaLabel="Region" value={f.region} onChange={(v) => setF((p) => ({ ...p, region: v }))} options={opts(REGIONS)} /></label>
         <button className="btn btn-primary" disabled={busy}>Save</button>
       </form>
+      <ConnectedAccounts />
       {api.isDemo && (
         <div className="card">
           <h3>Demo tools</h3>

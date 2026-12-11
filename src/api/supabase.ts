@@ -104,6 +104,15 @@ export class SupabaseBackend implements Backend {
     const { error } = await this.sb.auth.signInWithOAuth({ provider: 'discord', options: { redirectTo: this.redirectUrl() } })
     if (error) throw new Error(/not enabled|unsupported provider/i.test(error.message) ? 'Discord login is not enabled yet.' : error.message)
   }
+  async linkedProviders() {
+    const { data, error } = await this.sb.auth.getUserIdentities()
+    if (error) return []
+    return (data?.identities ?? []).map((i) => i.provider)
+  }
+  async linkDiscord() {
+    const { error } = await this.sb.auth.linkIdentity({ provider: 'discord', options: { redirectTo: this.redirectUrl() + '#/settings' } })
+    if (error) throw new Error(/manual linking/i.test(error.message) ? 'Account linking is disabled in Supabase (enable "Manual linking").' : error.message)
+  }
   async verifyEmailCode(email: string, code: string) {
     const token = code.replace(/\s/g, '')
     let { error } = await this.sb.auth.verifyOtp({ email, token, type: 'email' })

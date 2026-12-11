@@ -16,7 +16,7 @@ function useNext() {
 /** Accounts created via Discord start with an auto username (player_xxxxxxxx) and no Epic name. */
 export const needsOnboarding = (me: Me | null) => !!me && (/^player_[0-9a-f]{8}$/.test(me.username) || !me.epic_name)
 
-function DiscordButton() {
+function DiscordButton({ label = 'Continue with Discord', divider = true }: { label?: string; divider?: boolean }) {
   const [busy, setBusy] = useState(false)
   const toast = useToast()
   if (DEMO_MODE) return null
@@ -30,9 +30,9 @@ function DiscordButton() {
         <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
           <path d="M20.32 4.37A19.8 19.8 0 0 0 15.4 2.84a.07.07 0 0 0-.08.04c-.21.38-.45.87-.61 1.25a18.3 18.3 0 0 0-5.49 0 12.6 12.6 0 0 0-.62-1.25.08.08 0 0 0-.08-.04 19.7 19.7 0 0 0-4.92 1.53.07.07 0 0 0-.03.03C.53 9.05-.32 13.58.1 18.06c0 .02.01.04.03.06a19.9 19.9 0 0 0 5.99 3.03.08.08 0 0 0 .08-.03c.46-.63.87-1.29 1.23-1.99a.08.08 0 0 0-.04-.1 13.1 13.1 0 0 1-1.87-.89.08.08 0 0 1-.01-.13l.37-.29a.07.07 0 0 1 .08-.01c3.93 1.79 8.18 1.79 12.06 0a.07.07 0 0 1 .08.01l.37.29a.08.08 0 0 1-.01.13c-.6.35-1.22.65-1.87.89a.08.08 0 0 0-.04.11c.36.7.77 1.36 1.23 1.99a.08.08 0 0 0 .08.03 19.8 19.8 0 0 0 6-3.03.08.08 0 0 0 .03-.06c.5-5.18-.84-9.67-3.55-13.66a.06.06 0 0 0-.03-.03zM8.02 15.33c-1.18 0-2.16-1.09-2.16-2.42s.96-2.42 2.16-2.42c1.21 0 2.18 1.1 2.16 2.42 0 1.33-.96 2.42-2.16 2.42zm7.97 0c-1.18 0-2.15-1.09-2.15-2.42s.95-2.42 2.15-2.42c1.21 0 2.18 1.1 2.16 2.42 0 1.33-.95 2.42-2.16 2.42z" />
         </svg>
-        {busy ? 'Opening Discord…' : 'Continue with Discord'}
+        {busy ? 'Opening Discord…' : label}
       </button>
-      <div className="divider"><span>or with email</span></div>
+      {divider && <div className="divider"><span>or with email</span></div>}
     </>
   )
 }
@@ -80,6 +80,19 @@ function CodeStep({ email, sendOnMount, onBack }: { email: string; sendOnMount?:
   )
 }
 
+/** Live site: accounts are Discord-only. (Email stays in demo mode and behind #/login?email=1 for staff.) */
+function DiscordOnly({ title, label }: { title: string; label: string }) {
+  return (
+    <div className="auth-card discord-only">
+      <Logo />
+      <h1>{title}</h1>
+      <p className="muted">ClutchVS uses your <b>Discord</b> account to log in. New here? Your account is created automatically — then you pick a username.</p>
+      <DiscordButton label={label} divider={false} />
+      <p className="muted small center">18+ only. By continuing you accept the <Link to="/rules" className="link">rules & terms</Link>.</p>
+    </div>
+  )
+}
+
 export function Login() {
   const { me } = useAuth()
   const next = useNext()
@@ -89,7 +102,9 @@ export function Login() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [verify, setVerify] = useState(false)
+  const [sp] = useSearchParams()
   if (me) return <Navigate to={needsOnboarding(me) ? '/welcome' : next} replace />
+  if (!DEMO_MODE && sp.get('email') !== '1') return <DiscordOnly title="Log in" label="Log in with Discord" />
   if (verify) return <CodeStep email={email} sendOnMount onBack={() => setVerify(false)} />
   const submit = async (e: FormEvent) => {
     e.preventDefault(); setBusy(true); setError('')
@@ -123,6 +138,7 @@ export function Register() {
   const [checkEmail, setCheckEmail] = useState(false)
   const [busy, setBusy] = useState(false)
   if (me) return <Navigate to={needsOnboarding(me) ? '/welcome' : '/matches'} replace />
+  if (!DEMO_MODE) return <DiscordOnly title="Create account" label="Sign up with Discord" />
   if (checkEmail) return <CodeStep email={f.email} onBack={() => setCheckEmail(false)} />
   // functional update so browser autofill (several fields at once) doesn't drop values
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => { const v = e.target.value; setF((prev) => ({ ...prev, [k]: v })) }
