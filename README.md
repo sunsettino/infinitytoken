@@ -1,0 +1,64 @@
+# ClutchVS — piattaforma wager per Fortnite (e altri giochi in futuro)
+
+Sito di match a soldi/XP tra giocatori: **1v1, 2v2, 3v3, 4v4**, team con amici, escrow delle quote,
+report del risultato, dispute gestite dallo staff, wallet, classifica, notifiche, pannello admin.
+
+## Come funziona (flusso di un match)
+
+1. **Crea** un match: modalità (Box Fight, Zone Wars, Realistic…), team size, regione, piattaforma, first-to, quota.
+2. La quota di **ogni giocatore del roster** viene bloccata subito (escrow).
+3. Un avversario **accetta** → anche le sue quote vanno in escrow → match **Live**.
+4. L'host crea la private match / map code in Fortnite e lo scrive nella **chat del match**.
+5. Entrambe le squadre **riportano** il risultato:
+   - una squadra dice "abbiamo perso" → l'altra vince subito e riceve il premio;
+   - entrambe dicono "abbiamo vinto" → **disputa** → lo staff decide (vincitore o rimborso).
+6. Pot = quota × giocatori × 2, la piattaforma trattiene il **10%** (`PLATFORM_FEE`), il resto va ai vincitori.
+7. Annullamento: prima che qualcuno accetti → il creatore annulla e tutti sono rimborsati; dopo → serve l'accordo di entrambe le squadre.
+
+## Due modalità
+
+| | Demo (default) | Reale (Supabase) |
+|---|---|---|
+| Dati | nel browser (localStorage) | database Postgres |
+| Utenti veri tra loro | no (bot simulati) | sì |
+| Sicurezza soldi | nessuna | tutta lato server (funzioni SQL + RLS) |
+| Setup | zero | 10 minuti (vedi sotto) |
+
+Il sito passa automaticamente alla modalità reale quando trova `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`.
+
+## Attivare il backend reale (gratis) — passi manuali
+
+1. Crea un account su <https://supabase.com> → **New project** (regione EU, es. Frankfurt).
+2. **SQL Editor → New query** → incolla tutto `supabase/schema.sql` → **Run**.
+3. **Project Settings → API**: copia *Project URL* e *anon public key*.
+4. Su GitHub: repo → **Settings → Secrets and variables → Actions → Variables** → crea
+   `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` con quei valori → rilancia il workflow (tab Actions).
+5. Supabase → **Authentication → URL Configuration**: Site URL = l'indirizzo del sito (GitHub Pages o dominio).
+6. Registrati sul sito, poi nel SQL Editor: `update profiles set role = 'admin' where username = 'TUO_USERNAME';`
+
+## Sviluppo locale
+
+```bash
+npm install
+npm run dev
+```
+
+## Struttura
+
+```
+src/config.ts        brand, fee, giochi/modalità/regioni (aggiungere un gioco = una voce in GAMES)
+src/api/backend.ts   interfaccia unica usata dalla UI
+src/api/local.ts     backend demo (browser)
+src/api/supabase.ts  backend reale
+supabase/schema.sql  tabelle, RLS, funzioni (escrow, payout, dispute, team, admin)
+src/pages/*          pagine (Home, Matches, MatchRoom, Teams, Wallet, Profile, Leaderboard, Admin, Rules)
+```
+
+## Prima di andare live con soldi veri (TODO)
+
+- **Licenza/legale**: in Italia i giochi di abilità a pagamento richiedono concessione ADM; verifica con un legale
+  il modello (skill gaming, solo crediti, paesi ammessi) e i ToS di Epic Games.
+- **Pagamenti**: integrare un provider che accetti skill gaming (Stripe/PayPal spesso lo vietano), KYC per i prelievi.
+- **Verifica account Epic** (Epic Online Services OAuth) invece del nome inserito a mano.
+- Upload prove per le dispute (Supabase Storage), timeout automatici, anti-multiaccount, email transazionali.
+- Hosting di produzione (Cloudflare Pages / Vercel) + dominio.

@@ -1,0 +1,150 @@
+// Money values are always integer cents.
+
+export type Role = 'user' | 'admin'
+
+export interface Profile {
+  id: string
+  username: string
+  epic_name: string
+  region: string
+  xp: number
+  wins: number
+  losses: number
+  earnings: number
+  role: Role
+  created_at: string
+}
+
+/** The logged-in user's own data (includes private fields). */
+export interface Me extends Profile {
+  email: string
+  balance: number
+}
+
+export interface TeamMember {
+  user_id: string
+  username: string
+  epic_name: string
+  role: 'captain' | 'member'
+}
+
+export interface Team {
+  id: string
+  name: string
+  tag: string
+  game: string
+  max_size: number
+  captain_id: string
+  created_at: string
+  wins: number
+  losses: number
+  members: TeamMember[]
+}
+
+export interface TeamInvite {
+  id: string
+  team_id: string
+  team_name: string
+  from_username: string
+  to_user: string
+  status: 'pending' | 'accepted' | 'declined'
+  created_at: string
+}
+
+export type MatchStatus = 'open' | 'in_progress' | 'disputed' | 'completed' | 'cancelled'
+export type Report = 'win' | 'loss'
+
+export interface MatchPlayer {
+  user_id: string
+  username: string
+  epic_name: string
+  side: 1 | 2
+}
+
+export interface Match {
+  id: string
+  game: string
+  mode: string
+  team_size: number
+  region: string
+  platform: string
+  first_to: number
+  entry_fee: number
+  map_code: string
+  notes: string
+  status: MatchStatus
+  creator_id: string
+  team1_id: string | null
+  team2_id: string | null
+  team1_name: string
+  team2_name: string
+  report1: Report | null
+  report2: Report | null
+  cancel1: boolean
+  cancel2: boolean
+  winner_side: 1 | 2 | null
+  created_at: string
+  accepted_at: string | null
+  completed_at: string | null
+  players: MatchPlayer[]
+}
+
+export interface MatchMessage {
+  id: string
+  match_id: string
+  user_id: string | null
+  username: string
+  body: string
+  created_at: string
+}
+
+export type TxType = 'deposit' | 'withdraw' | 'entry' | 'refund' | 'payout' | 'admin'
+
+export interface Transaction {
+  id: string
+  user_id: string
+  amount: number
+  type: TxType
+  match_id: string | null
+  note: string
+  created_at: string
+}
+
+export interface Notification {
+  id: string
+  user_id: string
+  text: string
+  link: string
+  read: boolean
+  created_at: string
+}
+
+export interface CreateMatchInput {
+  game: string
+  mode: string
+  team_size: number
+  region: string
+  platform: string
+  first_to: number
+  entry_fee: number
+  map_code: string
+  notes: string
+  team_id: string | null
+  roster: string[]
+}
+
+export interface MatchFilter {
+  game?: string
+  team_size?: number
+  region?: string
+  status?: MatchStatus | 'active'
+  user_id?: string
+}
+
+export interface RegisterInput {
+  username: string
+  email: string
+  password: string
+  epic_name: string
+  region: string
+}

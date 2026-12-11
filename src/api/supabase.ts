@@ -1,0 +1,203 @@
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import { SUPABASE_ANON_KEY, SUPABASE_URL } from '../config'
+import type {
+  CreateMatchInput, Match, MatchFilter, MatchMessage, Me, Notification, Profile,
+  RegisterInput, Report, Team, TeamInvite, Transaction,
+} from '../types'
+import type { Backend } from './backend'
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+type Row = Record<string, any>
+
+const MATCH_SELECT = '*, match_players(side, user_id, profiles(username, epic_name))'
+const TEAM_SELECT = '*, team_members(role, user_id, profiles(username, epic_name))'
+
+function toMatch(r: Row): Match {
+  const { match_players, ...rest } = r
+  return {
+    ...(rest as Match),
+    players: (match_players ?? []).map((p: Row) => ({
+      user_id: p.user_id, side: p.side, username: p.profiles?.username ?? '?', epic_name: p.profiles?.epic_name ?? '',
+    })),
+  }
+}
+function toTeam(r: Row): Team {
+  const { team_members, ...rest } = r
+  return {
+    ...(rest as Team),
+    members: (team_members ?? []).map((m: Row) => ({
+      user_id: m.user_id, role: m.role, username: m.profiles?.username ?? '?', epic_name: m.profiles?.epic_name ?? '',
+    })),
+  }
+}
+
+export class SupabaseBackend implements Backend {
+  readonly isDemo = false
+  private sb: SupabaseClient
+  private listeners = new Set<() => void>()
+
+  constructor() {
+    this.sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+    this.sb.auth.onAuthStateChange(() => this.emit())
+    this.sb
+      .channel('db-changes')
+      .on('postgres_changes', { event: '*', schema: 'public' }, () => this.emitSoon())
+      .subscribe()
+  }
+
+  private timer: number | undefined
+  private emitSoon() { clearTimeout(this.timer); this.timer = window.setTimeout(() => this.emit(), 150) }
+  private emit() { this.listeners.forEach((l) => l()) }
+  subscribe(cb: () => void) { this.listeners.add(cb); return () => { this.listeners.delete(cb) } }
+
+  private async rpc<T = unknown>(fn: string, args: Row = {}): Promise<T> {
+    const { data, error } = await this.sb.rpc(fn, args)
+    if (error) throw new Error(error.message)
+    this.emitSoon()
+    return data as T
+  }
+  private check<T>(res: { data: T | null; error: { message: string } | null }): T {
+    if (res.error) throw new Error(res.error.message)
+    return res.data as T
+  }
+  private async uid() {
+    const { data } = await this.sb.auth.getSession()
+    return data.session?.user.id ?? null
+  }
+
+  // auth
+  async me(): Promise<Me | null> {
+    const { data } = await this.sb.auth.getSession()
+    const user = data.session?.user
+    if (!user) return null
+    const [p, w] = await Promise.all([
+      this.sb.from('profiles').select('*').eq('id', user.id).maybeSingle(),
+      this.sb.from('wallets').select('balance').eq('user_id', user.id).maybeSingle(),
+    ])
+    if (!p.data) return null
+    return { ...(p.data as Profile), email: user.email ?? '', balance: Number(w.data?.balance ?? 0) }
+  }
+  async register(i: RegisterInput) {
+    if (!/^[A-Za-z0-9_]{3,16}$/.test(i.username)) throw new Error('Username: 3-16 letters, numbers or _.')
+    const free = await this.rpc<boolean>('username_available', { p_username: i.username })
+    if (!free) throw new Error('Username already taken.')
+    const { data, error } = await this.sb.auth.signUp({
+      email: i.email, password: i.password,
+      options: {
+        data: { username: i.username, epic_name: i.epic_name, region: i.region },
+        emailRedirectTo: window.location.origin + window.location.pathname,
+      },
+    })
+    if (error) throw new Error(error.message)
+    if (!data.session) throw new Error('CHECK_EMAIL')
+  }
+  async login(email: string, password: string) {
+    const { error } = await this.sb.auth.signInWithPassword({ email, password })
+    if (error) throw new Error(error.message)
+  }
+  async logout() { await this.sb.auth.signOut() }
+  async updateProfile(p: { epic_name: string; region: string }) { await this.rpc('update_profile', { p_epic: p.epic_name, p_region: p.region }) }
+
+  // profiles
+  async getProfile(username: string) {
+    return this.check(await this.sb.from('profiles').select('*').ilike('username', username).maybeSingle()) as Profile | null
+  }
+  async searchUsers(q: string) {
+    if (!q.trim()) return []
+    return this.check(await this.sb.from('profiles').select('*').ilike('username', `%${q.trim()}%`).limit(8)) as Profile[]
+  }
+  async leaderboard(sort: 'earnings' | 'wins' | 'xp') {
+    return this.check(await this.sb.from('profiles').select('*').order(sort, { ascending: false }).limit(50)) as Profile[]
+  }
+
+  // matches
+  async listMatches(f: MatchFilter) {
+    let q = this.sb.from('matches').select(MATCH_SELECT).order('created_at', { ascending: false }).limit(100)
+    if (f.game) q = q.eq('game', f.game)
+    if (f.team_size) q = q.eq('team_size', f.team_size)
+    if (f.region) q = q.eq('region', f.region)
+    if (f.status === 'active') q = q.in('status', ['open', 'in_progress', 'disputed'])
+    else if (f.status) q = q.eq('status', f.status)
+    if (f.user_id) {
+      const ids = this.check(await this.sb.from('match_players').select('match_id').eq('user_id', f.user_id)) as Row[]
+      q = q.in('id', ids.map((x) => x.match_id).slice(0, 300))
+    }
+    return (this.check(await q) as Row[]).map(toMatch)
+  }
+  async getMatch(id: string) {
+    const r = this.check(await this.sb.from('matches').select(MATCH_SELECT).eq('id', id).maybeSingle()) as Row | null
+    return r ? toMatch(r) : null
+  }
+  async createMatch(i: CreateMatchInput) {
+    return this.rpc<string>('create_match', {
+      p_game: i.game, p_mode: i.mode, p_team_size: i.team_size, p_region: i.region, p_platform: i.platform,
+      p_first_to: i.first_to, p_entry_fee: i.entry_fee, p_map_code: i.map_code, p_notes: i.notes,
+      p_team: i.team_id, p_roster: i.roster,
+    })
+  }
+  async joinMatch(id: string, teamId: string | null, roster: string[]) { await this.rpc('join_match', { p_match: id, p_team: teamId, p_roster: roster }) }
+  async cancelMatch(id: string) { await this.rpc('cancel_match', { p_match: id }) }
+  async requestCancel(id: string) { await this.rpc('request_cancel', { p_match: id }) }
+  async reportResult(id: string, report: Report) { await this.rpc('report_result', { p_match: id, p_report: report }) }
+  async listMessages(matchId: string) {
+    return this.check(await this.sb.from('match_messages').select('*').eq('match_id', matchId).order('created_at').limit(200)) as MatchMessage[]
+  }
+  async sendMessage(matchId: string, body: string) { await this.rpc('send_message', { p_match: matchId, p_body: body }) }
+
+  // teams
+  async myTeams() {
+    const me = await this.uid()
+    if (!me) return []
+    const ids = (this.check(await this.sb.from('team_members').select('team_id').eq('user_id', me)) as Row[]).map((x) => x.team_id)
+    if (!ids.length) return []
+    return (this.check(await this.sb.from('teams').select(TEAM_SELECT).in('id', ids)) as Row[]).map(toTeam)
+  }
+  async getTeam(id: string) {
+    const r = this.check(await this.sb.from('teams').select(TEAM_SELECT).eq('id', id).maybeSingle()) as Row | null
+    return r ? toTeam(r) : null
+  }
+  async createTeam(name: string, tag: string, maxSize: number) { return this.rpc<string>('create_team', { p_name: name, p_tag: tag, p_max_size: maxSize }) }
+  async invite(teamId: string, username: string) { await this.rpc('invite_to_team', { p_team: teamId, p_username: username }) }
+  async myInvites(): Promise<TeamInvite[]> {
+    const me = await this.uid()
+    if (!me) return []
+    const rows = this.check(await this.sb.from('team_invites')
+      .select('*, teams(name), from:profiles!team_invites_from_user_fkey(username)')
+      .eq('to_user', me).eq('status', 'pending')) as Row[]
+    return rows.map((r) => ({ id: r.id, team_id: r.team_id, team_name: r.teams?.name ?? '', from_username: r.from?.username ?? '', to_user: r.to_user, status: r.status, created_at: r.created_at }))
+  }
+  async respondInvite(id: string, accept: boolean) { await this.rpc('respond_invite', { p_invite: id, p_accept: accept }) }
+  async leaveTeam(teamId: string) { await this.rpc('leave_team', { p_team: teamId }) }
+  async kickMember(teamId: string, userId: string) { await this.rpc('kick_member', { p_team: teamId, p_user: userId }) }
+  async disbandTeam(teamId: string) { await this.rpc('disband_team', { p_team: teamId }) }
+
+  // wallet
+  async transactions() {
+    const me = await this.uid()
+    if (!me) return []
+    return (this.check(await this.sb.from('transactions').select('*').eq('user_id', me).order('created_at', { ascending: false }).limit(100)) as Row[])
+      .map((t) => ({ ...t, amount: Number(t.amount) })) as Transaction[]
+  }
+  async demoDeposit(amount: number) { await this.rpc('demo_deposit', { p_amount: amount }) }
+  async requestWithdraw(amount: number) { await this.rpc('request_withdraw', { p_amount: amount }) }
+
+  // notifications
+  async notifications() {
+    const me = await this.uid()
+    if (!me) return []
+    return this.check(await this.sb.from('notifications').select('*').eq('user_id', me).order('created_at', { ascending: false }).limit(30)) as Notification[]
+  }
+  async markNotificationsRead() { await this.rpc('mark_notifications_read') }
+
+  // admin
+  async adminDisputes() {
+    const rows = this.check(await this.sb.from('matches').select(MATCH_SELECT).in('status', ['disputed', 'in_progress']).order('created_at', { ascending: false })) as Row[]
+    return rows.map(toMatch)
+  }
+  async adminResolve(matchId: string, winner: 1 | 2 | 'refund') { await this.rpc('admin_resolve', { p_match: matchId, p_winner: winner === 'refund' ? 0 : winner }) }
+  async adminUsers(q: string) {
+    const rows = await this.rpc<Row[]>('admin_users', { p_q: q })
+    return rows.map((r) => ({ ...(r as Profile), balance: Number(r.balance) }))
+  }
+  async adminAdjustBalance(userId: string, amount: number, note: string) { await this.rpc('admin_adjust_balance', { p_user: userId, p_amount: amount, p_note: note }) }
+}

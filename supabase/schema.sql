@@ -1,0 +1,611 @@
+-- =====================================================================
+-- ClutchVS – Supabase schema
+-- Run this whole file once in Supabase → SQL Editor → New query → Run.
+-- Clients can only READ tables (RLS). Every write goes through the
+-- SECURITY DEFINER functions below, so balances can't be tampered with.
+-- Money is stored in integer cents.
+-- =====================================================================
+
+
+-- ---------- settings ----------
+create table if not exists public.settings (
+  key text primary key,
+  value jsonb not null
+);
+insert into public.settings(key, value) values
+  ('platform_fee', '0.10'),
+  ('demo_deposits', 'true'),      -- set to false when real payments go live
+  ('welcome_bonus', '2500')       -- cents given at signup while demo_deposits = true
+on conflict (key) do nothing;
+
+-- ---------- tables ----------
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  username text not null check (username ~ '^[A-Za-z0-9_]{3,16}$'),
+  epic_name text not null default '',
+  region text not null default 'EU',
+  xp int not null default 0,
+  wins int not null default 0,
+  losses int not null default 0,
+  earnings bigint not null default 0,
+  role text not null default 'user' check (role in ('user','admin')),
+  created_at timestamptz not null default now()
+);
+create unique index if not exists profiles_username_lower on public.profiles (lower(username));
+
+create table if not exists public.wallets (
+  user_id uuid primary key references public.profiles(id) on delete cascade,
+  balance bigint not null default 0 check (balance >= 0)
+);
+
+create table if not exists public.teams (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (char_length(name) between 3 and 24),
+  tag text not null check (tag ~ '^[A-Z0-9]{2,5}$'),
+  game text not null default 'fortnite',
+  max_size int not null check (max_size between 2 and 4),
+  captain_id uuid not null references public.profiles(id),
+  wins int not null default 0,
+  losses int not null default 0,
+  created_at timestamptz not null default now()
+);
+create unique index if not exists teams_name_lower on public.teams (lower(name));
+
+create table if not exists public.team_members (
+  team_id uuid not null references public.teams(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  role text not null default 'member' check (role in ('captain','member')),
+  joined_at timestamptz not null default now(),
+  primary key (team_id, user_id)
+);
+
+create table if not exists public.team_invites (
+  id uuid primary key default gen_random_uuid(),
+  team_id uuid not null references public.teams(id) on delete cascade,
+  from_user uuid not null references public.profiles(id) on delete cascade,
+  to_user uuid not null references public.profiles(id) on delete cascade,
+  status text not null default 'pending' check (status in ('pending','accepted','declined')),
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.matches (
+  id uuid primary key default gen_random_uuid(),
+  game text not null,
+  mode text not null,
+  team_size int not null check (team_size between 1 and 4),
+  region text not null,
+  platform text not null default 'Any',
+  first_to int not null default 5,
+  entry_fee bigint not null default 0 check (entry_fee between 0 and 50000),
+  map_code text not null default '',
+  notes text not null default '',
+  status text not null default 'open' check (status in ('open','in_progress','disputed','completed','cancelled')),
+  creator_id uuid not null references public.profiles(id),
+  team1_id uuid references public.teams(id) on delete set null,
+  team2_id uuid references public.teams(id) on delete set null,
+  team1_name text not null default '',
+  team2_name text not null default '',
+  report1 text check (report1 in ('win','loss')),
+  report2 text check (report2 in ('win','loss')),
+  cancel1 boolean not null default false,
+  cancel2 boolean not null default false,
+  winner_side int check (winner_side in (1,2)),
+  created_at timestamptz not null default now(),
+  accepted_at timestamptz,
+  completed_at timestamptz
+);
+create index if not exists matches_status_idx on public.matches(status, created_at desc);
+
+create table if not exists public.match_players (
+  match_id uuid not null references public.matches(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  side int not null check (side in (1,2)),
+  primary key (match_id, user_id)
+);
+create index if not exists match_players_user_idx on public.match_players(user_id);
+
+create table if not exists public.match_messages (
+  id uuid primary key default gen_random_uuid(),
+  match_id uuid not null references public.matches(id) on delete cascade,
+  user_id uuid references public.profiles(id) on delete set null,
+  username text not null,
+  body text not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists match_messages_idx on public.match_messages(match_id, created_at);
+
+create table if not exists public.transactions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  amount bigint not null,
+  type text not null check (type in ('deposit','withdraw','entry','refund','payout','admin')),
+  match_id uuid references public.matches(id) on delete set null,
+  note text not null default '',
+  created_at timestamptz not null default now()
+);
+create index if not exists transactions_user_idx on public.transactions(user_id, created_at desc);
+
+create table if not exists public.notifications (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  text text not null,
+  link text not null default '',
+  read boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create index if not exists notifications_user_idx on public.notifications(user_id, created_at desc);
+
+-- ---------- row level security (read-only for clients) ----------
+alter table public.settings enable row level security;
+alter table public.profiles enable row level security;
+alter table public.wallets enable row level security;
+alter table public.teams enable row level security;
+alter table public.team_members enable row level security;
+alter table public.team_invites enable row level security;
+alter table public.matches enable row level security;
+alter table public.match_players enable row level security;
+alter table public.match_messages enable row level security;
+alter table public.transactions enable row level security;
+alter table public.notifications enable row level security;
+
+create or replace function public.is_admin() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists(select 1 from profiles where id = auth.uid() and role = 'admin');
+$$;
+
+drop policy if exists "read settings" on public.settings;
+create policy "read settings" on public.settings for select using (true);
+drop policy if exists "read profiles" on public.profiles;
+create policy "read profiles" on public.profiles for select using (true);
+drop policy if exists "own wallet" on public.wallets;
+create policy "own wallet" on public.wallets for select using (user_id = auth.uid() or public.is_admin());
+drop policy if exists "read teams" on public.teams;
+create policy "read teams" on public.teams for select using (true);
+drop policy if exists "read team members" on public.team_members;
+create policy "read team members" on public.team_members for select using (true);
+drop policy if exists "own invites" on public.team_invites;
+create policy "own invites" on public.team_invites for select using (to_user = auth.uid() or from_user = auth.uid());
+drop policy if exists "read matches" on public.matches;
+create policy "read matches" on public.matches for select using (true);
+drop policy if exists "read match players" on public.match_players;
+create policy "read match players" on public.match_players for select using (true);
+drop policy if exists "match chat participants" on public.match_messages;
+create policy "match chat participants" on public.match_messages for select using (
+  public.is_admin() or exists(select 1 from public.match_players p where p.match_id = match_messages.match_id and p.user_id = auth.uid())
+);
+drop policy if exists "own transactions" on public.transactions;
+create policy "own transactions" on public.transactions for select using (user_id = auth.uid());
+drop policy if exists "own notifications" on public.notifications;
+create policy "own notifications" on public.notifications for select using (user_id = auth.uid());
+
+-- ---------- internal helpers (not callable by clients) ----------
+create or replace function public._uid() returns uuid
+language plpgsql stable as $$
+begin
+  if auth.uid() is null then raise exception 'You must be logged in.'; end if;
+  return auth.uid();
+end $$;
+
+create or replace function public._setting(k text) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select value from settings where key = k;
+$$;
+
+create or replace function public._tx(p_user uuid, p_amount bigint, p_type text, p_match uuid, p_note text) returns void
+language plpgsql security definer set search_path = public as $$
+declare bal bigint; uname text;
+begin
+  select balance into bal from wallets where user_id = p_user for update;
+  if bal is null then raise exception 'Wallet not found.'; end if;
+  if bal + p_amount < 0 then
+    select username into uname from profiles where id = p_user;
+    raise exception '% has insufficient balance.', uname;
+  end if;
+  update wallets set balance = balance + p_amount where user_id = p_user;
+  insert into transactions(user_id, amount, type, match_id, note) values (p_user, p_amount, p_type, p_match, p_note);
+end $$;
+
+create or replace function public._notify(p_user uuid, p_text text, p_link text) returns void
+language sql security definer set search_path = public as $$
+  insert into notifications(user_id, text, link) values (p_user, p_text, p_link);
+$$;
+
+create or replace function public._sysmsg(p_match uuid, p_body text) returns void
+language sql security definer set search_path = public as $$
+  insert into match_messages(match_id, user_id, username, body) values (p_match, null, 'SYSTEM', p_body);
+$$;
+
+create or replace function public._busy(p_user uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists(
+    select 1 from match_players p join matches m on m.id = p.match_id
+    where p.user_id = p_user and m.status in ('open','in_progress')
+  );
+$$;
+
+-- validates a roster and returns the side's display name
+create or replace function public._check_roster(p_me uuid, p_size int, p_team uuid, p_roster uuid[], p_fee bigint)
+returns text language plpgsql security definer set search_path = public as $$
+declare v_name text; v_ids uuid[]; v_id uuid; r record;
+begin
+  select username into v_name from profiles where id = p_me;
+  v_ids := array[p_me];
+  if p_size > 1 then
+    if p_team is null then raise exception 'A %v% match needs a team.', p_size, p_size; end if;
+    select name into v_name from teams where id = p_team;
+    if v_name is null then raise exception 'Team not found.'; end if;
+    if not exists(select 1 from team_members where team_id = p_team and user_id = p_me) then raise exception 'You are not in this team.'; end if;
+    select array_agg(distinct x) into v_ids from unnest(p_roster) x;
+    if not (p_me = any(v_ids)) then raise exception 'You must be part of the roster.'; end if;
+    if coalesce(array_length(v_ids,1),0) <> p_size then raise exception 'Select exactly % players.', p_size; end if;
+    foreach v_id in array v_ids loop
+      if not exists(select 1 from team_members where team_id = p_team and user_id = v_id) then
+        raise exception 'Roster players must be members of the team.';
+      end if;
+    end loop;
+  end if;
+  for r in select p.id, p.username, p.epic_name, w.balance from profiles p join wallets w on w.user_id = p.id where p.id = any(v_ids) loop
+    if _busy(r.id) then raise exception '% is already in an active match.', r.username; end if;
+    if r.balance < p_fee then raise exception '% doesn''t have enough balance.', r.username; end if;
+    if r.epic_name = '' then raise exception '% must set an Epic username first.', r.username; end if;
+  end loop;
+  return v_name;
+end $$;
+
+create or replace function public._refund_all(p_match uuid, p_reason text) returns void
+language plpgsql security definer set search_path = public as $$
+declare m matches; p record;
+begin
+  select * into m from matches where id = p_match;
+  for p in select user_id from match_players where match_id = p_match loop
+    if m.entry_fee > 0 then perform _tx(p.user_id, m.entry_fee, 'refund', p_match, 'Refund: ' || p_reason); end if;
+    perform _notify(p.user_id, 'Match ' || m.team1_name || coalesce(nullif(' vs ' || m.team2_name, ' vs '), '') || ' cancelled. Entry refunded.', '/match/' || p_match);
+  end loop;
+  update matches set status = 'cancelled', completed_at = now() where id = p_match;
+  perform _sysmsg(p_match, p_reason || ' All entries refunded.');
+end $$;
+
+create or replace function public._settle(p_match uuid, p_winner int) returns void
+language plpgsql security definer set search_path = public as $$
+declare m matches; pot bigint; fee bigint; prize bigint; p record; xp_win int := 25; xp_play int := 10;
+begin
+  select * into m from matches where id = p_match;
+  pot := m.entry_fee * m.team_size * 2;
+  fee := round(pot * (_setting('platform_fee'))::text::numeric);
+  prize := floor((pot - fee)::numeric / m.team_size);
+  for p in select user_id, side from match_players where match_id = p_match loop
+    if p.side = p_winner then
+      if prize > 0 then perform _tx(p.user_id, prize, 'payout', p_match, 'Won ' || m.team_size || 'v' || m.team_size || ' ' || m.mode); end if;
+      update profiles set wins = wins + 1, xp = xp + xp_win + xp_play, earnings = earnings + prize - m.entry_fee where id = p.user_id;
+      perform _notify(p.user_id, case when prize > 0 then 'Victory! +' || to_char(prize / 100.0, 'FM999999990.00') || ' credited.' else 'Victory! +XP' end, '/match/' || p_match);
+    else
+      update profiles set losses = losses + 1, xp = xp + xp_play, earnings = earnings - m.entry_fee where id = p.user_id;
+      perform _notify(p.user_id, 'Match lost. Shake it off and queue again.', '/match/' || p_match);
+    end if;
+  end loop;
+  update teams set wins = wins + 1 where id = case when p_winner = 1 then m.team1_id else m.team2_id end;
+  update teams set losses = losses + 1 where id = case when p_winner = 1 then m.team2_id else m.team1_id end;
+  update matches set status = 'completed', winner_side = p_winner, completed_at = now() where id = p_match;
+  perform _sysmsg(p_match, 'Match completed. Winner: ' || case when p_winner = 1 then m.team1_name else m.team2_name end || '.'
+    || case when prize > 0 then ' Each winner received ' || to_char(prize / 100.0, 'FM999999990.00') || '.' else '' end);
+end $$;
+
+-- ---------- signup trigger ----------
+create or replace function public.handle_new_user() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare v_username text := new.raw_user_meta_data->>'username';
+begin
+  if v_username is null or v_username !~ '^[A-Za-z0-9_]{3,16}$' then
+    v_username := 'player_' || substr(replace(new.id::text, '-', ''), 1, 8);
+  end if;
+  insert into profiles(id, username, epic_name, region)
+  values (new.id, v_username, coalesce(new.raw_user_meta_data->>'epic_name', ''), coalesce(new.raw_user_meta_data->>'region', 'EU'));
+  insert into wallets(user_id, balance) values (new.id, 0);
+  if (_setting('demo_deposits'))::text = 'true' then
+    perform _tx(new.id, (_setting('welcome_bonus'))::text::bigint, 'deposit', null, 'Welcome bonus (test credits)');
+  end if;
+  perform _notify(new.id, 'Welcome to the arena, ' || v_username || '!', '/wallet');
+  return new;
+end $$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created after insert on auth.users
+  for each row execute function public.handle_new_user();
+
+-- ---------- public RPCs ----------
+create or replace function public.username_available(p_username text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select not exists(select 1 from profiles where lower(username) = lower(p_username));
+$$;
+
+create or replace function public.update_profile(p_epic text, p_region text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if coalesce(trim(p_epic), '') = '' then raise exception 'Epic username is required.'; end if;
+  update profiles set epic_name = trim(p_epic), region = p_region where id = _uid();
+end $$;
+
+create or replace function public.create_match(
+  p_game text, p_mode text, p_team_size int, p_region text, p_platform text, p_first_to int,
+  p_entry_fee bigint, p_map_code text, p_notes text, p_team uuid, p_roster uuid[]
+) returns uuid language plpgsql security definer set search_path = public as $$
+declare me uuid := _uid(); v_name text; v_id uuid; v_ids uuid[]; pid uuid; v_me_name text;
+begin
+  if p_game <> 'fortnite' then raise exception 'This game is not available yet.'; end if;
+  if p_team_size not between 1 and 4 then raise exception 'Invalid team size.'; end if;
+  if p_entry_fee < 0 or p_entry_fee > 50000 then raise exception 'Invalid entry fee.'; end if;
+  perform pg_advisory_xact_lock(hashtext('player_lock'));
+  v_name := _check_roster(me, p_team_size, p_team, p_roster, p_entry_fee);
+  if p_team_size > 1 then select array_agg(distinct x) into v_ids from unnest(p_roster) x; else v_ids := array[me]; end if;
+  insert into matches(game, mode, team_size, region, platform, first_to, entry_fee, map_code, notes, creator_id, team1_id, team1_name)
+  values (p_game, p_mode, p_team_size, p_region, p_platform, p_first_to, p_entry_fee, left(trim(coalesce(p_map_code,'')),40),
+          left(trim(coalesce(p_notes,'')),300), me, case when p_team_size > 1 then p_team end, v_name)
+  returning id into v_id;
+  select username into v_me_name from profiles where id = me;
+  foreach pid in array v_ids loop
+    insert into match_players(match_id, user_id, side) values (v_id, pid, 1);
+    if p_entry_fee > 0 then perform _tx(pid, -p_entry_fee, 'entry', v_id, 'Entry ' || p_team_size || 'v' || p_team_size || ' ' || p_mode); end if;
+    if pid <> me then perform _notify(pid, v_me_name || ' entered you in a ' || p_team_size || 'v' || p_team_size || ' ' || p_mode || ' match.', '/match/' || v_id); end if;
+  end loop;
+  perform _sysmsg(v_id, 'Match created by ' || v_name || '. Waiting for an opponent…');
+  return v_id;
+end $$;
+
+create or replace function public.join_match(p_match uuid, p_team uuid, p_roster uuid[]) returns void
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _uid(); m matches; v_name text; v_ids uuid[]; pid uuid; p record;
+begin
+  perform pg_advisory_xact_lock(hashtext('player_lock'));
+  select * into m from matches where id = p_match for update;
+  if m.id is null then raise exception 'Match not found.'; end if;
+  if m.status <> 'open' then raise exception 'This match is no longer open.'; end if;
+  if exists(select 1 from match_players where match_id = p_match and user_id = me) then raise exception 'You are already in this match.'; end if;
+  v_name := _check_roster(me, m.team_size, p_team, p_roster, m.entry_fee);
+  if m.team_size > 1 then
+    if p_team = m.team1_id then raise exception 'You can''t play against your own team.'; end if;
+    select array_agg(distinct x) into v_ids from unnest(p_roster) x;
+  else v_ids := array[me]; end if;
+  if exists(select 1 from match_players where match_id = p_match and user_id = any(v_ids)) then raise exception 'A player is already on the other side.'; end if;
+  foreach pid in array v_ids loop
+    insert into match_players(match_id, user_id, side) values (p_match, pid, 2);
+    if m.entry_fee > 0 then perform _tx(pid, -m.entry_fee, 'entry', p_match, 'Entry ' || m.team_size || 'v' || m.team_size || ' ' || m.mode); end if;
+  end loop;
+  update matches set status = 'in_progress', team2_id = case when m.team_size > 1 then p_team end, team2_name = v_name, accepted_at = now() where id = p_match;
+  perform _sysmsg(p_match, v_name || ' accepted the match. ' || m.team1_name || ' hosts the lobby: share the private match / map code here. First to ' || m.first_to || '. Good luck!');
+  for p in select user_id from match_players where match_id = p_match loop
+    perform _notify(p.user_id, 'Match found: ' || m.team1_name || ' vs ' || v_name || ' (' || m.mode || '). Go to the match room.', '/match/' || p_match);
+  end loop;
+end $$;
+
+create or replace function public.cancel_match(p_match uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _uid(); m matches;
+begin
+  select * into m from matches where id = p_match for update;
+  if m.id is null then raise exception 'Match not found.'; end if;
+  if m.creator_id <> me and not is_admin() then raise exception 'Only the creator can cancel.'; end if;
+  if m.status <> 'open' then raise exception 'Only open matches can be cancelled. Use "Request cancel" instead.'; end if;
+  perform _refund_all(p_match, 'Match cancelled by creator.');
+end $$;
+
+create or replace function public.request_cancel(p_match uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _uid(); m matches; v_side int; v_name text;
+begin
+  select * into m from matches where id = p_match for update;
+  if m.status is distinct from 'in_progress' then raise exception 'Match is not in progress.'; end if;
+  select side into v_side from match_players where match_id = p_match and user_id = me;
+  if v_side is null then raise exception 'You are not in this match.'; end if;
+  select username into v_name from profiles where id = me;
+  if v_side = 1 then update matches set cancel1 = true where id = p_match; else update matches set cancel2 = true where id = p_match; end if;
+  perform _sysmsg(p_match, v_name || ' requested to cancel the match.');
+  select * into m from matches where id = p_match;
+  if m.cancel1 and m.cancel2 then perform _refund_all(p_match, 'Both teams agreed to cancel.'); end if;
+end $$;
+
+create or replace function public.report_result(p_match uuid, p_report text) returns void
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _uid(); m matches; v_side int; v_other text; v_name text; v_team text; p record;
+begin
+  if p_report not in ('win','loss') then raise exception 'Invalid report.'; end if;
+  select * into m from matches where id = p_match for update;
+  if m.status is distinct from 'in_progress' then raise exception 'Match is not in progress.'; end if;
+  select side into v_side from match_players where match_id = p_match and user_id = me;
+  if v_side is null then raise exception 'You are not in this match.'; end if;
+  if (case when v_side = 1 then m.report1 else m.report2 end) is not null then raise exception 'Your team already reported.'; end if;
+  if v_side = 1 then update matches set report1 = p_report where id = p_match; v_other := m.report2;
+  else update matches set report2 = p_report where id = p_match; v_other := m.report1; end if;
+  select username into v_name from profiles where id = me;
+  v_team := case when v_side = 1 then m.team1_name else m.team2_name end;
+  perform _sysmsg(p_match, v_name || ' reported: ' || v_team || case when p_report = 'win' then ' WON.' else ' LOST.' end);
+  if p_report = 'loss' then perform _settle(p_match, 3 - v_side);
+  elsif v_other = 'loss' then perform _settle(p_match, v_side);
+  elsif v_other = 'win' then
+    update matches set status = 'disputed' where id = p_match;
+    perform _sysmsg(p_match, 'Both teams claimed the win. Match is now DISPUTED: upload proof (clips/screenshots) and wait for staff.');
+    for p in select user_id from match_players where match_id = p_match loop
+      perform _notify(p.user_id, 'Your match is disputed. Staff will review it.', '/match/' || p_match);
+    end loop;
+  end if;
+end $$;
+
+create or replace function public.send_message(p_match uuid, p_body text) returns void
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _uid(); v_name text; v_body text := left(trim(coalesce(p_body,'')), 500);
+begin
+  if v_body = '' then return; end if;
+  if not is_admin() and not exists(select 1 from match_players where match_id = p_match and user_id = me) then
+    raise exception 'You are not in this match.';
+  end if;
+  select username into v_name from profiles where id = me;
+  insert into match_messages(match_id, user_id, username, body) values (p_match, me, v_name, v_body);
+end $$;
+
+-- teams
+create or replace function public.create_team(p_name text, p_tag text, p_max_size int) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _uid(); v_id uuid;
+begin
+  if (select count(*) from team_members where user_id = me) >= 10 then raise exception 'You can be in max 10 teams.'; end if;
+  if exists(select 1 from teams where lower(name) = lower(trim(p_name))) then raise exception 'Team name taken.'; end if;
+  insert into teams(name, tag, max_size, captain_id) values (trim(p_name), upper(trim(p_tag)), p_max_size, me) returning id into v_id;
+  insert into team_members(team_id, user_id, role) values (v_id, me, 'captain');
+  return v_id;
+end $$;
+
+create or replace function public.invite_to_team(p_team uuid, p_username text) returns void
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _uid(); t teams; v_target uuid; v_me text;
+begin
+  select * into t from teams where id = p_team;
+  if t.captain_id is distinct from me then raise exception 'Only the captain can invite.'; end if;
+  select id into v_target from profiles where lower(username) = lower(trim(p_username));
+  if v_target is null then raise exception 'User not found.'; end if;
+  if exists(select 1 from team_members where team_id = p_team and user_id = v_target) then raise exception 'Already in the team.'; end if;
+  if (select count(*) from team_members where team_id = p_team) >= t.max_size then raise exception 'Team is full.'; end if;
+  if exists(select 1 from team_invites where team_id = p_team and to_user = v_target and status = 'pending') then raise exception 'Invite already sent.'; end if;
+  insert into team_invites(team_id, from_user, to_user) values (p_team, me, v_target);
+  select username into v_me from profiles where id = me;
+  perform _notify(v_target, v_me || ' invited you to join ' || t.name || '.', '/teams');
+end $$;
+
+create or replace function public.respond_invite(p_invite uuid, p_accept boolean) returns void
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _uid(); i team_invites; t teams; v_me text;
+begin
+  select * into i from team_invites where id = p_invite and to_user = me for update;
+  if i.id is null then raise exception 'Invite not found.'; end if;
+  if i.status <> 'pending' then raise exception 'Invite already answered.'; end if;
+  select * into t from teams where id = i.team_id;
+  if p_accept then
+    if (select count(*) from team_members where team_id = t.id) >= t.max_size then raise exception 'Team is full.'; end if;
+    insert into team_members(team_id, user_id) values (t.id, me);
+    select username into v_me from profiles where id = me;
+    perform _notify(t.captain_id, v_me || ' joined ' || t.name || '.', '/team/' || t.id);
+  end if;
+  update team_invites set status = case when p_accept then 'accepted' else 'declined' end where id = p_invite;
+end $$;
+
+create or replace function public._team_busy(p_team uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists(select 1 from matches where (team1_id = p_team or team2_id = p_team) and status in ('open','in_progress'));
+$$;
+
+create or replace function public.leave_team(p_team uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _uid();
+begin
+  if (select captain_id from teams where id = p_team) = me then raise exception 'Captains must disband the team (or transfer captain).'; end if;
+  if _team_busy(p_team) then raise exception 'Team has an active match.'; end if;
+  delete from team_members where team_id = p_team and user_id = me;
+end $$;
+
+create or replace function public.kick_member(p_team uuid, p_user uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _uid(); t teams;
+begin
+  select * into t from teams where id = p_team;
+  if t.captain_id is distinct from me then raise exception 'Only the captain can kick.'; end if;
+  if p_user = me then raise exception 'You can''t kick yourself.'; end if;
+  if _team_busy(p_team) then raise exception 'Team has an active match.'; end if;
+  delete from team_members where team_id = p_team and user_id = p_user;
+  perform _notify(p_user, 'You were removed from ' || t.name || '.', '/teams');
+end $$;
+
+create or replace function public.disband_team(p_team uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _uid();
+begin
+  if (select captain_id from teams where id = p_team) is distinct from me then raise exception 'Only the captain can disband.'; end if;
+  if _team_busy(p_team) then raise exception 'Team has an active match.'; end if;
+  delete from teams where id = p_team;
+end $$;
+
+-- wallet
+create or replace function public.demo_deposit(p_amount bigint) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if (_setting('demo_deposits'))::text <> 'true' then raise exception 'Test deposits are disabled.'; end if;
+  if p_amount <= 0 or p_amount > 100000 then raise exception 'Invalid amount.'; end if;
+  perform _tx(_uid(), p_amount, 'deposit', null, 'Test deposit (fake money)');
+end $$;
+
+create or replace function public.request_withdraw(p_amount bigint) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if p_amount < 1000 then raise exception 'Minimum withdrawal is 10.00.'; end if;
+  -- TODO: create a payout request row processed by staff / payment provider
+  perform _tx(_uid(), -p_amount, 'withdraw', null, 'Withdrawal request (pending manual review)');
+end $$;
+
+create or replace function public.mark_notifications_read() returns void
+language sql security definer set search_path = public as $$
+  update notifications set read = true where user_id = auth.uid() and not read;
+$$;
+
+-- admin
+create or replace function public.admin_resolve(p_match uuid, p_winner int) returns void
+language plpgsql security definer set search_path = public as $$
+declare m matches; v_admin text;
+begin
+  if not is_admin() then raise exception 'Admins only.'; end if;
+  select * into m from matches where id = p_match for update;
+  if m.status not in ('disputed','in_progress') then raise exception 'Match is not resolvable.'; end if;
+  select username into v_admin from profiles where id = auth.uid();
+  if p_winner = 0 then perform _refund_all(p_match, 'Resolved by staff (' || v_admin || ').');
+  else
+    perform _sysmsg(p_match, 'Staff (' || v_admin || ') resolved the match.');
+    perform _settle(p_match, p_winner);
+  end if;
+end $$;
+
+create or replace function public.admin_users(p_q text)
+returns table(id uuid, username text, epic_name text, region text, xp int, wins int, losses int, earnings bigint, role text, created_at timestamptz, balance bigint)
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not is_admin() then raise exception 'Admins only.'; end if;
+  return query select p.id, p.username, p.epic_name, p.region, p.xp, p.wins, p.losses, p.earnings, p.role, p.created_at, w.balance
+    from profiles p join wallets w on w.user_id = p.id
+    where coalesce(p_q,'') = '' or p.username ilike '%' || p_q || '%'
+    order by p.created_at desc limit 50;
+end $$;
+
+create or replace function public.admin_adjust_balance(p_user uuid, p_amount bigint, p_note text) returns void
+language plpgsql security definer set search_path = public as $$
+declare v_admin text;
+begin
+  if not is_admin() then raise exception 'Admins only.'; end if;
+  if p_amount = 0 then raise exception 'Invalid amount.'; end if;
+  select username into v_admin from profiles where id = auth.uid();
+  perform _tx(p_user, p_amount, 'admin', null, coalesce(nullif(p_note,''), 'Manual adjustment') || ' (by ' || v_admin || ')');
+end $$;
+
+-- ---------- permissions ----------
+revoke all on all functions in schema public from public, anon, authenticated;
+grant execute on function
+  public.is_admin(), public.username_available(text), public.update_profile(text, text),
+  public.create_match(text, text, int, text, text, int, bigint, text, text, uuid, uuid[]),
+  public.join_match(uuid, uuid, uuid[]), public.cancel_match(uuid), public.request_cancel(uuid),
+  public.report_result(uuid, text), public.send_message(uuid, text),
+  public.create_team(text, text, int), public.invite_to_team(uuid, text), public.respond_invite(uuid, boolean),
+  public.leave_team(uuid), public.kick_member(uuid, uuid), public.disband_team(uuid),
+  public.demo_deposit(bigint), public.request_withdraw(bigint), public.mark_notifications_read(),
+  public.admin_resolve(uuid, int), public.admin_users(text), public.admin_adjust_balance(uuid, bigint, text)
+to authenticated;
+grant execute on function public.username_available(text), public.is_admin() to anon;
+
+-- ---------- realtime ----------
+do $$ begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+    begin alter publication supabase_realtime add table public.matches; exception when duplicate_object then null; end;
+    begin alter publication supabase_realtime add table public.match_players; exception when duplicate_object then null; end;
+    begin alter publication supabase_realtime add table public.match_messages; exception when duplicate_object then null; end;
+    begin alter publication supabase_realtime add table public.notifications; exception when duplicate_object then null; end;
+    begin alter publication supabase_realtime add table public.wallets; exception when duplicate_object then null; end;
+    begin alter publication supabase_realtime add table public.team_members; exception when duplicate_object then null; end;
+    begin alter publication supabase_realtime add table public.team_invites; exception when duplicate_object then null; end;
+  end if;
+end $$;
+
+-- To make yourself admin after signing up, run:
+--   update public.profiles set role = 'admin' where username = 'YOUR_USERNAME';

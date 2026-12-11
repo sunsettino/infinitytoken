@@ -1,0 +1,53 @@
+import { BRAND, PLATFORM_FEE } from '../config'
+import { money } from '../lib'
+
+export default function Rules() {
+  const fee = Math.round(PLATFORM_FEE * 100)
+  return (
+    <div className="narrow prose">
+      <h1>Rules & FAQ</h1>
+
+      <h2>Match flow</h2>
+      <ol>
+        <li>A player or team creates a match: mode, team size, region, platform, first-to and entry fee.</li>
+        <li>Entry fees of every player on the roster are locked in escrow immediately.</li>
+        <li>When an opponent accepts, their entries are locked too and the match goes <b>Live</b>.</li>
+        <li>The <b>host</b> (team that created the match) makes a private lobby or loads the map code and shares it in the match chat.</li>
+        <li>Play the agreed first-to. Record your gameplay — it's your proof.</li>
+        <li>Both teams report. A team reporting a loss ends the match instantly and pays the winner.</li>
+        <li>If both teams claim the win, the match is <b>disputed</b>; staff review proof and decide. Funds stay locked meanwhile.</li>
+      </ol>
+
+      <h2>Payouts</h2>
+      <p>The pot is all entries combined. {BRAND.name} keeps a {fee}% service fee; the rest is split equally among the winning players.
+        Example: 1v1 with {money(500)} entry → pot {money(1000)} → winner gets {money(Math.round(1000 * (1 - PLATFORM_FEE)))}.</p>
+
+      <h2>General rules</h2>
+      <ul>
+        <li>One account per person. Your Epic username must be correct and match the account you play on.</li>
+        <li>No cheating, macros that give an unfair advantage, teaming, account sharing or smurfing for someone else.</li>
+        <li>Only roster players may play. Substitutes forfeit the match.</li>
+        <li>If an opponent doesn't show up within 15 minutes, post proof in chat and report the win.</li>
+        <li>Disconnections: the round is replayed if both teams agree, otherwise it counts.</li>
+        <li>False reports, abuse or fake proof = loss of the match, balance hold and ban.</li>
+        <li>Cancelling a live match requires both teams to agree (Request cancel).</li>
+      </ul>
+
+      <h2 id="terms">Terms (summary)</h2>
+      <ul>
+        <li>You must be 18+ and allowed to take part in skill-based competitions with entry fees where you live.</li>
+        <li>Withdrawals may require identity verification (KYC). We can hold funds during investigations.</li>
+        <li>{BRAND.name} is not affiliated with Epic Games. Fortnite is a trademark of Epic Games, Inc.</li>
+        <li>Play responsibly. Never wager money you can't afford to lose.</li>
+      </ul>
+
+      <h2>FAQ</h2>
+      <h3>Can I play with friends?</h3>
+      <p>Yes — create a team in <b>Teams</b>, invite friends by username, then create or accept 2v2, 3v3 or 4v4 matches choosing your roster.</p>
+      <h3>Are free matches available?</h3>
+      <p>Yes, set entry to 0 for XP-only matches. XP raises your level on your profile and leaderboard.</p>
+      <h3>Which games are supported?</h3>
+      <p>Fortnite right now. More games are coming.</p>
+    </div>
+  )
+}

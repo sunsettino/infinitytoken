@@ -1,0 +1,608 @@
+/**
+ * Demo backend: the whole "server" runs in the browser and persists to localStorage.
+ * It mirrors the rules implemented in supabase/schema.sql so the UI behaves the same.
+ * NOT secure — for trying the product only.
+ */
+import { MAX_ENTRY, MIN_ENTRY, PLATFORM_FEE, XP_PLAY, XP_WIN, gameById } from '../config'
+import type {
+  CreateMatchInput, Match, MatchFilter, MatchMessage, MatchPlayer, Me, Notification, Profile,
+  RegisterInput, Report, Team, TeamInvite, Transaction, TxType,
+} from '../types'
+import type { Backend } from './backend'
+
+interface UserRow extends Me { pass_hash: string; bot?: boolean }
+interface TeamRow { id: string; name: string; tag: string; game: string; max_size: number; captain_id: string; created_at: string; wins: number; losses: number }
+interface MemberRow { team_id: string; user_id: string; role: 'captain' | 'member' }
+interface InviteRow { id: string; team_id: string; from_user: string; to_user: string; status: TeamInvite['status']; created_at: string }
+type MatchRow = Omit<Match, 'players'>
+interface MPRow { match_id: string; user_id: string; side: 1 | 2 }
+
+interface DB {
+  version: number
+  users: UserRow[]
+  teams: TeamRow[]
+  members: MemberRow[]
+  invites: InviteRow[]
+  matches: MatchRow[]
+  match_players: MPRow[]
+  messages: MatchMessage[]
+  transactions: Transaction[]
+  notifications: Notification[]
+}
+
+const KEY = 'clutchvs_demo_db_v1'
+const SESSION = 'clutchvs_demo_session'
+const now = () => new Date().toISOString()
+const uid = () => crypto.randomUUID()
+const fail = (m: string): never => { throw new Error(m) }
+const delay = () => new Promise((r) => setTimeout(r, 120))
+
+async function hash(s: string) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('clutchvs:' + s))
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+const BOT_NAMES = ['NovaBuilds', 'ZoneKing', 'Edits4Days', 'BoxGod', 'PeakPiece', 'CrankMaster', 'TilledTony', 'ClixFan99', 'RetakeRiley', 'SnipeSZN', 'MongralEdits', 'PiecePro', 'HighGroundHan', 'TripleEdit', 'ZeroPingZed', 'StormSurfer']
+
+function seed(): DB {
+  const db: DB = { version: 1, users: [], teams: [], members: [], invites: [], matches: [], match_players: [], messages: [], transactions: [], notifications: [] }
+  const regions = ['EU', 'EU', 'EU', 'NA-East', 'NA-West']
+  BOT_NAMES.forEach((name, i) => {
+    const wins = 5 + ((i * 7) % 40)
+    const losses = 3 + ((i * 5) % 25)
+    db.users.push({
+      id: uid(), username: name, email: `${name.toLowerCase()}@bots.local`, pass_hash: '!', bot: true,
+      epic_name: name, region: regions[i % regions.length], xp: wins * (XP_WIN + XP_PLAY) + losses * XP_PLAY,
+      wins, losses, earnings: wins * 350 - losses * 120 + i * 90, role: 'user', created_at: now(), balance: 1_000_000,
+    })
+  })
+  const b = db.users
+  const mkTeam = (name: string, tag: string, size: number, ids: string[]) => {
+    const t: TeamRow = { id: uid(), name, tag, game: 'fortnite', max_size: size, captain_id: ids[0], created_at: now(), wins: 4, losses: 2 }
+    db.teams.push(t)
+    ids.forEach((u, i) => db.members.push({ team_id: t.id, user_id: u, role: i === 0 ? 'captain' : 'member' }))
+    return t
+  }
+  const duo = mkTeam('Night Owls', 'OWL', 2, [b[4].id, b[5].id])
+  const trio = mkTeam('Storm Chasers', 'STRM', 3, [b[6].id, b[7].id, b[8].id])
+  const squad = mkTeam('Edit Lords', 'EDIT', 4, [b[9].id, b[10].id, b[11].id, b[12].id])
+
+  const open = (creator: UserRow[], team: TeamRow | null, mode: string, size: number, fee: number, region: string, ft: number) => {
+    const id = uid()
+    db.matches.push({
+      id, game: 'fortnite', mode, team_size: size, region, platform: 'Any', first_to: ft, entry_fee: fee, map_code: '', notes: '',
+      status: 'open', creator_id: creator[0].id, team1_id: team?.id ?? null, team2_id: null,
+      team1_name: team?.name ?? creator[0].username, team2_name: '', report1: null, report2: null, cancel1: false, cancel2: false,
+      winner_side: null, created_at: new Date(Date.now() - Math.random() * 3_600_000).toISOString(), accepted_at: null, completed_at: null,
+    })
+    creator.forEach((u) => db.match_players.push({ match_id: id, user_id: u.id, side: 1 }))
+  }
+  open([b[0]], null, 'Box Fight', 1, 500, 'EU', 5)
+  open([b[1]], null, 'Zone Wars', 1, 200, 'EU', 3)
+  open([b[2]], null, 'Realistic', 1, 1000, 'NA-East', 7)
+  open([b[3]], null, 'Build Fight', 1, 0, 'EU', 5)
+  open([b[4], b[5]], duo, 'Box Fight', 2, 500, 'EU', 5)
+  open([b[6], b[7], b[8]], trio, 'Zone Wars', 3, 300, 'EU', 3)
+  open([b[9], b[10], b[11], b[12]], squad, 'Realistic', 4, 0, 'EU', 5)
+  return db
+}
+
+export class LocalBackend implements Backend {
+  readonly isDemo = true
+  private listeners = new Set<() => void>()
+  private db: DB
+
+  constructor() {
+    this.db = this.load()
+    // Make every method atomic: if it throws, drop in-memory changes by reloading the saved state.
+    const self = this as unknown as Record<string, unknown>
+    for (const name of Object.getOwnPropertyNames(LocalBackend.prototype)) {
+      const fn = self[name]
+      if (name === 'constructor' || name === 'load' || typeof fn !== 'function') continue
+      self[name] = (...args: unknown[]) => {
+        try {
+          const r = (fn as (...a: unknown[]) => unknown).apply(this, args)
+          return r instanceof Promise ? r.catch((e) => { this.db = this.load(); throw e }) : r
+        } catch (e) { this.db = this.load(); throw e }
+      }
+    }
+    window.addEventListener('storage', (e) => {
+      if (e.key === KEY || e.key === SESSION) { this.db = this.load(); this.emit() }
+    })
+  }
+
+  private load(): DB {
+    try {
+      const raw = localStorage.getItem(KEY)
+      if (raw) return JSON.parse(raw) as DB
+    } catch { /* ignore */ }
+    const db = seed()
+    try { localStorage.setItem(KEY, JSON.stringify(db)) } catch { /* ignore */ }
+    return db
+  }
+  private save() {
+    try { localStorage.setItem(KEY, JSON.stringify(this.db)) } catch { /* ignore */ }
+    this.emit()
+  }
+  private emit() { this.listeners.forEach((l) => l()) }
+  subscribe(cb: () => void) { this.listeners.add(cb); return () => { this.listeners.delete(cb) } }
+
+  private sessionId(): string | null { try { return localStorage.getItem(SESSION) } catch { return null } }
+  private requireUser(): UserRow {
+    const id = this.sessionId()
+    const u = id ? this.db.users.find((x) => x.id === id) : undefined
+    return u ?? fail('You must be logged in.')
+  }
+  private user(id: string) { return this.db.users.find((u) => u.id === id) ?? fail('User not found') }
+  private publicProfile(u: UserRow): Profile {
+    const { id, username, epic_name, region, xp, wins, losses, earnings, role, created_at } = u
+    return { id, username, epic_name, region, xp, wins, losses, earnings, role, created_at }
+  }
+  private tx(userId: string, amount: number, type: TxType, matchId: string | null, note: string) {
+    const u = this.user(userId)
+    if (u.balance + amount < 0) fail(`${u.username} has insufficient balance.`)
+    u.balance += amount
+    this.db.transactions.push({ id: uid(), user_id: userId, amount, type, match_id: matchId, note, created_at: now() })
+  }
+  private notify(userId: string, text: string, link: string) {
+    this.db.notifications.push({ id: uid(), user_id: userId, text, link, read: false, created_at: now() })
+  }
+  private sysMsg(matchId: string, body: string) {
+    this.db.messages.push({ id: uid(), match_id: matchId, user_id: null, username: 'SYSTEM', body, created_at: now() })
+  }
+  private hydrate(m: MatchRow): Match {
+    const players: MatchPlayer[] = this.db.match_players.filter((p) => p.match_id === m.id).map((p) => {
+      const u = this.user(p.user_id)
+      return { user_id: u.id, username: u.username, epic_name: u.epic_name, side: p.side }
+    })
+    return { ...m, players }
+  }
+  private matchRow(id: string) { return this.db.matches.find((m) => m.id === id) ?? fail('Match not found') }
+  private busy(userId: string) {
+    if (this.db.users.find((u) => u.id === userId)?.bot) return false // demo bots can play many matches at once
+    return this.db.match_players.some((p) => {
+      if (p.user_id !== userId) return false
+      const m = this.db.matches.find((x) => x.id === p.match_id)
+      return !!m && (m.status === 'open' || m.status === 'in_progress')
+    })
+  }
+  private teamOf(teamId: string) { return this.db.teams.find((t) => t.id === teamId) ?? fail('Team not found') }
+  private hydrateTeam(t: TeamRow): Team {
+    const members = this.db.members.filter((m) => m.team_id === t.id).map((m) => {
+      const u = this.user(m.user_id)
+      return { user_id: u.id, username: u.username, epic_name: u.epic_name, role: m.role }
+    })
+    return { ...t, members }
+  }
+
+  /** Validates roster for creating/joining and returns the display name for that side. */
+  private checkRoster(me: UserRow, size: number, teamId: string | null, roster: string[], fee: number): string {
+    let name = me.username
+    let ids = [me.id]
+    if (size > 1) {
+      if (!teamId) fail(`A ${size}v${size} match needs a team.`)
+      const team = this.teamOf(teamId!)
+      const memberIds = this.db.members.filter((m) => m.team_id === team.id).map((m) => m.user_id)
+      if (!memberIds.includes(me.id)) fail('You are not in this team.')
+      ids = [...new Set(roster)]
+      if (!ids.includes(me.id)) fail('You must be part of the roster.')
+      if (ids.length !== size) fail(`Select exactly ${size} players.`)
+      if (ids.some((i) => !memberIds.includes(i))) fail('Roster players must be members of the team.')
+      name = team.name
+    }
+    for (const id of ids) {
+      const u = this.user(id)
+      if (this.busy(id)) fail(`${u.username} is already in an active match.`)
+      if (u.balance < fee) fail(`${u.username} doesn't have enough balance (${(fee / 100).toFixed(2)} needed).`)
+      if (!u.epic_name) fail(`${u.username} must set an Epic username first.`)
+    }
+    return name
+  }
+
+  // ---------- auth ----------
+  async me(): Promise<Me | null> {
+    const id = this.sessionId()
+    const u = id ? this.db.users.find((x) => x.id === id) : undefined
+    if (!u) return null
+    const { pass_hash: _p, bot: _b, ...rest } = u
+    return rest
+  }
+  async register(i: RegisterInput) {
+    await delay()
+    const username = i.username.trim()
+    if (!/^[A-Za-z0-9_]{3,16}$/.test(username)) fail('Username: 3-16 letters, numbers or _.')
+    if (!/^\S+@\S+\.\S+$/.test(i.email)) fail('Invalid email.')
+    if (i.password.length < 8) fail('Password must be at least 8 characters.')
+    if (this.db.users.some((u) => u.username.toLowerCase() === username.toLowerCase())) fail('Username already taken.')
+    if (this.db.users.some((u) => u.email.toLowerCase() === i.email.toLowerCase())) fail('Email already registered.')
+    const u: UserRow = {
+      id: uid(), username, email: i.email.trim(), pass_hash: await hash(i.password), epic_name: i.epic_name.trim(), region: i.region,
+      xp: 0, wins: 0, losses: 0, earnings: 0, role: 'user', created_at: now(), balance: 0,
+    }
+    this.db.users.push(u)
+    this.tx(u.id, 2500, 'deposit', null, 'Demo welcome bonus')
+    this.notify(u.id, `Welcome to the arena, ${username}! You got demo credits to try matches.`, '/wallet')
+    localStorage.setItem(SESSION, u.id)
+    this.save()
+  }
+  async login(email: string, password: string) {
+    await delay()
+    const u = this.db.users.find((x) => x.email.toLowerCase() === email.trim().toLowerCase() && !x.bot)
+    if (!u || u.pass_hash !== (await hash(password))) fail('Wrong email or password.')
+    localStorage.setItem(SESSION, u!.id)
+    this.emit()
+  }
+  async logout() { localStorage.removeItem(SESSION); this.emit() }
+  async updateProfile(p: { epic_name: string; region: string }) {
+    const u = this.requireUser()
+    if (!p.epic_name.trim()) fail('Epic username is required.')
+    u.epic_name = p.epic_name.trim(); u.region = p.region
+    this.save()
+  }
+
+  // ---------- profiles ----------
+  async getProfile(username: string) {
+    const u = this.db.users.find((x) => x.username.toLowerCase() === username.toLowerCase())
+    return u ? this.publicProfile(u) : null
+  }
+  async searchUsers(q: string) {
+    const s = q.trim().toLowerCase()
+    if (!s) return []
+    return this.db.users.filter((u) => u.username.toLowerCase().includes(s)).slice(0, 8).map((u) => this.publicProfile(u))
+  }
+  async leaderboard(sort: 'earnings' | 'wins' | 'xp') {
+    return [...this.db.users].sort((a, b) => b[sort] - a[sort]).slice(0, 50).map((u) => this.publicProfile(u))
+  }
+
+  // ---------- matches ----------
+  async listMatches(f: MatchFilter) {
+    let rows = this.db.matches
+    if (f.game) rows = rows.filter((m) => m.game === f.game)
+    if (f.team_size) rows = rows.filter((m) => m.team_size === f.team_size)
+    if (f.region) rows = rows.filter((m) => m.region === f.region)
+    if (f.status === 'active') rows = rows.filter((m) => m.status === 'open' || m.status === 'in_progress' || m.status === 'disputed')
+    else if (f.status) rows = rows.filter((m) => m.status === f.status)
+    if (f.user_id) {
+      const ids = new Set(this.db.match_players.filter((p) => p.user_id === f.user_id).map((p) => p.match_id))
+      rows = rows.filter((m) => ids.has(m.id))
+    }
+    return [...rows].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 100).map((m) => this.hydrate(m))
+  }
+  async getMatch(id: string) {
+    const m = this.db.matches.find((x) => x.id === id)
+    return m ? this.hydrate(m) : null
+  }
+  async createMatch(i: CreateMatchInput) {
+    await delay()
+    const me = this.requireUser()
+    const game = gameById(i.game)
+    if (!game.available) fail('This game is not available yet.')
+    if (!game.modes.includes(i.mode)) fail('Invalid mode.')
+    if (!game.teamSizes.includes(i.team_size)) fail('Invalid team size.')
+    if (!Number.isInteger(i.entry_fee) || i.entry_fee < MIN_ENTRY || i.entry_fee > MAX_ENTRY) fail('Invalid entry fee.')
+    const name = this.checkRoster(me, i.team_size, i.team_id, i.roster, i.entry_fee)
+    const ids = i.team_size > 1 ? [...new Set(i.roster)] : [me.id]
+    const id = uid()
+    this.db.matches.push({
+      id, game: i.game, mode: i.mode, team_size: i.team_size, region: i.region, platform: i.platform, first_to: i.first_to,
+      entry_fee: i.entry_fee, map_code: i.map_code.trim().slice(0, 40), notes: i.notes.trim().slice(0, 300), status: 'open',
+      creator_id: me.id, team1_id: i.team_size > 1 ? i.team_id : null, team2_id: null, team1_name: name, team2_name: '',
+      report1: null, report2: null, cancel1: false, cancel2: false, winner_side: null, created_at: now(), accepted_at: null, completed_at: null,
+    })
+    for (const pid of ids) {
+      this.db.match_players.push({ match_id: id, user_id: pid, side: 1 })
+      if (i.entry_fee > 0) this.tx(pid, -i.entry_fee, 'entry', id, `Entry ${i.team_size}v${i.team_size} ${i.mode}`)
+      if (pid !== me.id) this.notify(pid, `${me.username} entered you in a ${i.team_size}v${i.team_size} ${i.mode} match.`, `/match/${id}`)
+    }
+    this.sysMsg(id, `Match created by ${name}. Waiting for an opponent…`)
+    this.save()
+    return id
+  }
+  async joinMatch(id: string, teamId: string | null, roster: string[]) {
+    await delay()
+    const me = this.requireUser()
+    const m = this.matchRow(id)
+    if (m.status !== 'open') fail('This match is no longer open.')
+    if (this.db.match_players.some((p) => p.match_id === id && p.user_id === me.id)) fail('You are already in this match.')
+    this.joinAs(m, me, teamId, roster)
+    this.save()
+  }
+  private joinAs(m: MatchRow, me: UserRow, teamId: string | null, roster: string[]) {
+    const name = this.checkRoster(me, m.team_size, teamId, roster, m.entry_fee)
+    const ids = m.team_size > 1 ? [...new Set(roster)] : [me.id]
+    if (m.team_size > 1 && teamId === m.team1_id) fail("You can't play against your own team.")
+    const side1 = new Set(this.db.match_players.filter((p) => p.match_id === m.id).map((p) => p.user_id))
+    if (ids.some((x) => side1.has(x))) fail('A player is already on the other side.')
+    for (const pid of ids) {
+      this.db.match_players.push({ match_id: m.id, user_id: pid, side: 2 })
+      if (m.entry_fee > 0) this.tx(pid, -m.entry_fee, 'entry', m.id, `Entry ${m.team_size}v${m.team_size} ${m.mode}`)
+    }
+    m.status = 'in_progress'; m.team2_id = m.team_size > 1 ? teamId : null; m.team2_name = name; m.accepted_at = now()
+    this.sysMsg(m.id, `${name} accepted the match. ${m.team1_name} hosts the lobby: share the private match / map code here. First to ${m.first_to}. Good luck!`)
+    for (const p of this.db.match_players.filter((x) => x.match_id === m.id)) {
+      this.notify(p.user_id, `Match found: ${m.team1_name} vs ${name} (${m.mode}). Go to the match room.`, `/match/${m.id}`)
+    }
+  }
+  async cancelMatch(id: string) {
+    const me = this.requireUser()
+    const m = this.matchRow(id)
+    if (m.creator_id !== me.id && me.role !== 'admin') fail('Only the creator can cancel.')
+    if (m.status !== 'open') fail('Only open matches can be cancelled. Use "Request cancel" instead.')
+    this.refundAll(m, 'Match cancelled by creator.')
+    this.save()
+  }
+  private refundAll(m: MatchRow, reason: string) {
+    for (const p of this.db.match_players.filter((x) => x.match_id === m.id)) {
+      if (m.entry_fee > 0) this.tx(p.user_id, m.entry_fee, 'refund', m.id, 'Refund: ' + reason)
+      this.notify(p.user_id, `Match ${m.team1_name}${m.team2_name ? ' vs ' + m.team2_name : ''} cancelled. Entry refunded.`, `/match/${m.id}`)
+    }
+    m.status = 'cancelled'; m.completed_at = now()
+    this.sysMsg(m.id, reason + ' All entries refunded.')
+  }
+  private sideOf(m: MatchRow, userId: string): 1 | 2 {
+    const p = this.db.match_players.find((x) => x.match_id === m.id && x.user_id === userId)
+    return p ? p.side : fail('You are not in this match.')
+  }
+  async requestCancel(id: string) {
+    const me = this.requireUser()
+    const m = this.matchRow(id)
+    if (m.status !== 'in_progress') fail('Match is not in progress.')
+    const side = this.sideOf(m, me.id)
+    this.applyCancel(m, side, me.username)
+    this.save()
+  }
+  private applyCancel(m: MatchRow, side: 1 | 2, who: string) {
+    if (side === 1) m.cancel1 = true; else m.cancel2 = true
+    this.sysMsg(m.id, `${who} requested to cancel the match.`)
+    if (m.cancel1 && m.cancel2) this.refundAll(m, 'Both teams agreed to cancel.')
+  }
+  async reportResult(id: string, report: Report) {
+    const me = this.requireUser()
+    const m = this.matchRow(id)
+    if (m.status !== 'in_progress') fail('Match is not in progress.')
+    this.applyReport(m, this.sideOf(m, me.id), report, me.username)
+    this.save()
+  }
+  private applyReport(m: MatchRow, side: 1 | 2, report: Report, who: string) {
+    if ((side === 1 ? m.report1 : m.report2) !== null) fail('Your team already reported.')
+    if (side === 1) m.report1 = report; else m.report2 = report
+    const name = side === 1 ? m.team1_name : m.team2_name
+    this.sysMsg(m.id, `${who} reported: ${name} ${report === 'win' ? 'WON' : 'LOST'}.`)
+    const other = side === 1 ? m.report2 : m.report1
+    if (report === 'loss') return this.settle(m, side === 1 ? 2 : 1)
+    if (other === 'loss') return this.settle(m, side)
+    if (other === 'win') {
+      m.status = 'disputed'
+      this.sysMsg(m.id, 'Both teams claimed the win. Match is now DISPUTED: upload proof (clips/screenshots) and wait for staff.')
+      for (const p of this.db.match_players.filter((x) => x.match_id === m.id)) this.notify(p.user_id, 'Your match is disputed. Staff will review it.', `/match/${m.id}`)
+    }
+  }
+  private settle(m: MatchRow, winner: 1 | 2) {
+    const players = this.db.match_players.filter((x) => x.match_id === m.id)
+    const pot = m.entry_fee * m.team_size * 2
+    const fee = Math.round(pot * PLATFORM_FEE)
+    const prize = Math.floor((pot - fee) / m.team_size)
+    for (const p of players) {
+      const u = this.user(p.user_id)
+      if (p.side === winner) {
+        if (prize > 0) this.tx(u.id, prize, 'payout', m.id, `Won ${m.team_size}v${m.team_size} ${m.mode}`)
+        u.wins += 1; u.xp += XP_WIN + XP_PLAY; u.earnings += prize - m.entry_fee
+        this.notify(u.id, `Victory! ${prize > 0 ? `+${(prize / 100).toFixed(2)} credited.` : '+XP'}`, `/match/${m.id}`)
+      } else {
+        u.losses += 1; u.xp += XP_PLAY; u.earnings -= m.entry_fee
+        this.notify(u.id, 'Match lost. Shake it off and queue again.', `/match/${m.id}`)
+      }
+    }
+    for (const [tid, side] of [[m.team1_id, 1], [m.team2_id, 2]] as const) {
+      const t = tid ? this.db.teams.find((x) => x.id === tid) : undefined
+      if (t) { if (side === winner) t.wins += 1; else t.losses += 1 }
+    }
+    m.status = 'completed'; m.winner_side = winner; m.completed_at = now()
+    this.sysMsg(m.id, `Match completed. Winner: ${winner === 1 ? m.team1_name : m.team2_name}.${prize > 0 ? ` Each winner received ${(prize / 100).toFixed(2)}.` : ''}`)
+  }
+  async listMessages(matchId: string) {
+    return this.db.messages.filter((x) => x.match_id === matchId).slice(-200)
+  }
+  async sendMessage(matchId: string, body: string) {
+    const me = this.requireUser()
+    const m = this.matchRow(matchId)
+    if (me.role !== 'admin') this.sideOf(m, me.id)
+    const text = body.trim().slice(0, 500)
+    if (!text) return
+    this.db.messages.push({ id: uid(), match_id: matchId, user_id: me.id, username: me.username, body: text, created_at: now() })
+    this.save()
+  }
+
+  // ---------- teams ----------
+  async myTeams() {
+    const me = this.requireUser()
+    const ids = new Set(this.db.members.filter((x) => x.user_id === me.id).map((x) => x.team_id))
+    return this.db.teams.filter((t) => ids.has(t.id)).map((t) => this.hydrateTeam(t))
+  }
+  async getTeam(id: string) {
+    const t = this.db.teams.find((x) => x.id === id)
+    return t ? this.hydrateTeam(t) : null
+  }
+  async createTeam(name: string, tag: string, maxSize: number) {
+    const me = this.requireUser()
+    const n = name.trim(); const tg = tag.trim().toUpperCase()
+    if (n.length < 3 || n.length > 24) fail('Team name: 3-24 characters.')
+    if (!/^[A-Z0-9]{2,5}$/.test(tg)) fail('Tag: 2-5 letters/numbers.')
+    if (![2, 3, 4].includes(maxSize)) fail('Team size must be 2, 3 or 4.')
+    if (this.db.teams.some((t) => t.name.toLowerCase() === n.toLowerCase())) fail('Team name taken.')
+    if (this.db.members.filter((x) => x.user_id === me.id).length >= 10) fail('You can be in max 10 teams.')
+    const t: TeamRow = { id: uid(), name: n, tag: tg, game: 'fortnite', max_size: maxSize, captain_id: me.id, created_at: now(), wins: 0, losses: 0 }
+    this.db.teams.push(t)
+    this.db.members.push({ team_id: t.id, user_id: me.id, role: 'captain' })
+    this.save()
+    return t.id
+  }
+  async invite(teamId: string, username: string) {
+    const me = this.requireUser()
+    const t = this.teamOf(teamId)
+    if (t.captain_id !== me.id) fail('Only the captain can invite.')
+    const target = this.db.users.find((u) => u.username.toLowerCase() === username.trim().toLowerCase()) ?? fail('User not found.')
+    const members = this.db.members.filter((x) => x.team_id === t.id)
+    if (members.some((x) => x.user_id === target.id)) fail('Already in the team.')
+    if (members.length >= t.max_size) fail('Team is full.')
+    if (this.db.invites.some((x) => x.team_id === t.id && x.to_user === target.id && x.status === 'pending')) fail('Invite already sent.')
+    const inv: InviteRow = { id: uid(), team_id: t.id, from_user: me.id, to_user: target.id, status: 'pending', created_at: now() }
+    this.db.invites.push(inv)
+    this.notify(target.id, `${me.username} invited you to join ${t.name}.`, '/teams')
+    if (target.bot) {
+      // demo: bots accept instantly
+      inv.status = 'accepted'
+      this.db.members.push({ team_id: t.id, user_id: target.id, role: 'member' })
+      this.notify(me.id, `${target.username} (demo bot) joined ${t.name}.`, `/team/${t.id}`)
+    }
+    this.save()
+  }
+  async myInvites(): Promise<TeamInvite[]> {
+    const me = this.requireUser()
+    return this.db.invites.filter((x) => x.to_user === me.id && x.status === 'pending').map((x) => ({
+      id: x.id, team_id: x.team_id, team_name: this.teamOf(x.team_id).name, from_username: this.user(x.from_user).username,
+      to_user: x.to_user, status: x.status, created_at: x.created_at,
+    }))
+  }
+  async respondInvite(id: string, accept: boolean) {
+    const me = this.requireUser()
+    const inv = this.db.invites.find((x) => x.id === id && x.to_user === me.id) ?? fail('Invite not found.')
+    if (inv.status !== 'pending') fail('Invite already answered.')
+    const t = this.teamOf(inv.team_id)
+    if (accept) {
+      if (this.db.members.filter((x) => x.team_id === t.id).length >= t.max_size) fail('Team is full.')
+      this.db.members.push({ team_id: t.id, user_id: me.id, role: 'member' })
+      this.notify(t.captain_id, `${me.username} joined ${t.name}.`, `/team/${t.id}`)
+    }
+    inv.status = accept ? 'accepted' : 'declined'
+    this.save()
+  }
+  private teamBusy(teamId: string) {
+    return this.db.matches.some((m) => (m.team1_id === teamId || m.team2_id === teamId) && (m.status === 'open' || m.status === 'in_progress'))
+  }
+  async leaveTeam(teamId: string) {
+    const me = this.requireUser()
+    const t = this.teamOf(teamId)
+    if (t.captain_id === me.id) fail('Captains must disband the team (or transfer captain).')
+    if (this.teamBusy(teamId)) fail('Team has an active match.')
+    this.db.members = this.db.members.filter((x) => !(x.team_id === teamId && x.user_id === me.id))
+    this.save()
+  }
+  async kickMember(teamId: string, userId: string) {
+    const me = this.requireUser()
+    const t = this.teamOf(teamId)
+    if (t.captain_id !== me.id) fail('Only the captain can kick.')
+    if (userId === me.id) fail("You can't kick yourself.")
+    if (this.teamBusy(teamId)) fail('Team has an active match.')
+    this.db.members = this.db.members.filter((x) => !(x.team_id === teamId && x.user_id === userId))
+    this.notify(userId, `You were removed from ${t.name}.`, '/teams')
+    this.save()
+  }
+  async disbandTeam(teamId: string) {
+    const me = this.requireUser()
+    const t = this.teamOf(teamId)
+    if (t.captain_id !== me.id) fail('Only the captain can disband.')
+    if (this.teamBusy(teamId)) fail('Team has an active match.')
+    this.db.members = this.db.members.filter((x) => x.team_id !== teamId)
+    this.db.invites = this.db.invites.filter((x) => x.team_id !== teamId)
+    this.db.teams = this.db.teams.filter((x) => x.id !== teamId)
+    this.save()
+  }
+
+  // ---------- wallet ----------
+  async transactions() {
+    const me = this.requireUser()
+    return this.db.transactions.filter((x) => x.user_id === me.id).sort((a, b) => b.created_at.localeCompare(a.created_at))
+  }
+  async demoDeposit(amount: number) {
+    const me = this.requireUser()
+    if (!Number.isInteger(amount) || amount <= 0 || amount > 100000) fail('Invalid amount.')
+    this.tx(me.id, amount, 'deposit', null, 'Demo deposit (fake money)')
+    this.save()
+  }
+  async requestWithdraw(amount: number) {
+    const me = this.requireUser()
+    if (!Number.isInteger(amount) || amount < 1000) fail('Minimum withdrawal is 10.00.')
+    this.tx(me.id, -amount, 'withdraw', null, 'Withdrawal request (demo – nothing is paid out)')
+    this.save()
+  }
+
+  // ---------- notifications ----------
+  async notifications() {
+    const id = this.sessionId()
+    if (!id) return []
+    return this.db.notifications.filter((x) => x.user_id === id).sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 30)
+  }
+  async markNotificationsRead() {
+    const me = this.requireUser()
+    let changed = false
+    this.db.notifications.forEach((n) => { if (n.user_id === me.id && !n.read) { n.read = true; changed = true } })
+    if (changed) this.save()
+  }
+
+  // ---------- admin ----------
+  private requireAdmin() { const u = this.requireUser(); if (u.role !== 'admin') fail('Admins only.'); return u }
+  async adminDisputes() {
+    this.requireAdmin()
+    return this.db.matches.filter((m) => m.status === 'disputed' || m.status === 'in_progress').map((m) => this.hydrate(m))
+  }
+  async adminResolve(matchId: string, winner: 1 | 2 | 'refund') {
+    const admin = this.requireAdmin()
+    const m = this.matchRow(matchId)
+    if (m.status !== 'disputed' && m.status !== 'in_progress') fail('Match is not resolvable.')
+    if (winner === 'refund') this.refundAll(m, `Resolved by staff (${admin.username}).`)
+    else { this.sysMsg(m.id, `Staff (${admin.username}) resolved the match.`); this.settle(m, winner) }
+    this.save()
+  }
+  async adminUsers(q: string) {
+    this.requireAdmin()
+    const s = q.trim().toLowerCase()
+    return this.db.users.filter((u) => !s || u.username.toLowerCase().includes(s)).slice(0, 50).map((u) => ({ ...this.publicProfile(u), balance: u.balance }))
+  }
+  async adminAdjustBalance(userId: string, amount: number, note: string) {
+    const admin = this.requireAdmin()
+    if (!Number.isInteger(amount) || amount === 0) fail('Invalid amount.')
+    this.tx(userId, amount, 'admin', null, `${note || 'Manual adjustment'} (by ${admin.username})`)
+    this.save()
+  }
+
+  // ---------- demo helpers ----------
+  async demoMakeAdmin() { const u = this.requireUser(); u.role = 'admin'; this.save() }
+  async demoReset() { localStorage.removeItem(KEY); localStorage.removeItem(SESSION); this.db = this.load(); this.emit() }
+  private freeBot(exclude: Set<string>): UserRow {
+    const bot = this.db.users.find((u) => u.bot && !exclude.has(u.id) && !this.busy(u.id))
+    if (bot) return bot
+    const n = this.db.users.filter((u) => u.bot).length
+    const u: UserRow = { id: uid(), username: `DemoBot${n}`, email: `demobot${n}@bots.local`, pass_hash: '!', bot: true, epic_name: `DemoBot${n}`, region: 'EU', xp: 0, wins: 0, losses: 0, earnings: 0, role: 'user', created_at: now(), balance: 1_000_000 }
+    this.db.users.push(u)
+    return u
+  }
+  async demoSimulateJoin(matchId: string) {
+    const m = this.matchRow(matchId)
+    if (m.status !== 'open') fail('Match is not open.')
+    const exclude = new Set(this.db.match_players.filter((p) => p.match_id === m.id).map((p) => p.user_id))
+    const bots: UserRow[] = []
+    for (let i = 0; i < m.team_size; i++) { const b = this.freeBot(exclude); bots.push(b); exclude.add(b.id) }
+    let teamId: string | null = null
+    if (m.team_size > 1) {
+      const t: TeamRow = { id: uid(), name: `${bots[0].username}'s Squad`, tag: 'BOT', game: m.game, max_size: m.team_size, captain_id: bots[0].id, created_at: now(), wins: 0, losses: 0 }
+      this.db.teams.push(t)
+      bots.forEach((b, i) => this.db.members.push({ team_id: t.id, user_id: b.id, role: i === 0 ? 'captain' : 'member' }))
+      teamId = t.id
+    }
+    this.joinAs(m, bots[0], teamId, bots.map((b) => b.id))
+    this.save()
+  }
+  async demoSimulateReport(matchId: string, report: Report) {
+    const me = this.requireUser()
+    const m = this.matchRow(matchId)
+    if (m.status !== 'in_progress') fail('Match is not in progress.')
+    const mySide = this.sideOf(m, me.id)
+    const otherSide: 1 | 2 = mySide === 1 ? 2 : 1
+    const opp = this.db.match_players.find((p) => p.match_id === m.id && p.side === otherSide)!
+    const u = this.user(opp.user_id)
+    if (!u.bot) fail('Opponent is a real user, they must report themselves.')
+    this.applyReport(m, otherSide, report, u.username)
+    this.save()
+  }
+}

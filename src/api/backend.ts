@@ -1,0 +1,72 @@
+import type {
+  CreateMatchInput, Match, MatchFilter, MatchMessage, Me, Notification, Profile,
+  RegisterInput, Report, Team, TeamInvite, Transaction,
+} from '../types'
+
+/**
+ * Everything the UI needs from a server. Two implementations:
+ *  - LocalBackend: demo mode, all data in localStorage (works on GitHub Pages with zero setup)
+ *  - SupabaseBackend: real backend (Postgres + Auth + Realtime), see supabase/schema.sql
+ * All money rules (escrow, payouts, refunds) live server-side in the Supabase version.
+ */
+export interface Backend {
+  readonly isDemo: boolean
+
+  // auth
+  me(): Promise<Me | null>
+  register(input: RegisterInput): Promise<void>
+  login(email: string, password: string): Promise<void>
+  logout(): Promise<void>
+  updateProfile(patch: { epic_name: string; region: string }): Promise<void>
+
+  // profiles
+  getProfile(username: string): Promise<Profile | null>
+  searchUsers(q: string): Promise<Profile[]>
+  leaderboard(sort: 'earnings' | 'wins' | 'xp'): Promise<Profile[]>
+
+  // matches
+  listMatches(filter: MatchFilter): Promise<Match[]>
+  getMatch(id: string): Promise<Match | null>
+  createMatch(input: CreateMatchInput): Promise<string>
+  joinMatch(id: string, teamId: string | null, roster: string[]): Promise<void>
+  cancelMatch(id: string): Promise<void>
+  requestCancel(id: string): Promise<void>
+  reportResult(id: string, report: Report): Promise<void>
+  listMessages(matchId: string): Promise<MatchMessage[]>
+  sendMessage(matchId: string, body: string): Promise<void>
+
+  // teams
+  myTeams(): Promise<Team[]>
+  getTeam(id: string): Promise<Team | null>
+  createTeam(name: string, tag: string, maxSize: number): Promise<string>
+  invite(teamId: string, username: string): Promise<void>
+  myInvites(): Promise<TeamInvite[]>
+  respondInvite(id: string, accept: boolean): Promise<void>
+  leaveTeam(teamId: string): Promise<void>
+  kickMember(teamId: string, userId: string): Promise<void>
+  disbandTeam(teamId: string): Promise<void>
+
+  // wallet
+  transactions(): Promise<Transaction[]>
+  demoDeposit(amount: number): Promise<void>
+  requestWithdraw(amount: number): Promise<void>
+
+  // notifications
+  notifications(): Promise<Notification[]>
+  markNotificationsRead(): Promise<void>
+
+  // admin
+  adminDisputes(): Promise<Match[]>
+  adminResolve(matchId: string, winner: 1 | 2 | 'refund'): Promise<void>
+  adminUsers(q: string): Promise<(Profile & { balance: number })[]>
+  adminAdjustBalance(userId: string, amount: number, note: string): Promise<void>
+
+  // demo-only helpers
+  demoMakeAdmin?(): Promise<void>
+  demoSimulateJoin?(matchId: string): Promise<void>
+  demoSimulateReport?(matchId: string, report: Report): Promise<void>
+  demoReset?(): Promise<void>
+
+  /** Called whenever data may have changed (realtime / local writes). Returns unsubscribe. */
+  subscribe(cb: () => void): () => void
+}
