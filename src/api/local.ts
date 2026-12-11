@@ -244,6 +244,8 @@ export class LocalBackend implements Backend {
   async verifyEmailCode() { /* demo: accounts are confirmed instantly */ }
   async linkedProviders() { return ['email'] }
   async linkDiscord() { fail('Discord linking works only on the live site (not in demo mode).') }
+  async linkEpic(): Promise<string> { return fail('Epic Games linking works only on the live site (not in demo mode).') }
+  async syncEpic() { return { relink: false } }
   async resendEmailCode() { /* demo */ }
   async completeProfile(username: string, epic_name: string, region: string) {
     const u = this.requireUser()

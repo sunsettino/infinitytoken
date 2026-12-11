@@ -12,6 +12,7 @@ import MatchRoom from './pages/MatchRoom'
 import { CreateMatch, Lobby } from './pages/Matches'
 import Rules from './pages/Rules'
 import Shop from './pages/Shop'
+import { EpicCallback, useEpicAutoSync } from './epic'
 import { Privacy, Terms } from './pages/Legal'
 import { TeamDetail, Teams } from './pages/Teams'
 import './styles.css'
@@ -19,6 +20,7 @@ import './styles.css'
 /** Sends users who logged in with Discord (no username / Epic name yet) to the profile step. */
 function OnboardingGate() {
   const { me } = useAuth()
+  useEpicAutoSync()
   const { pathname } = useLocation()
   if (needsOnboarding(me) && pathname !== '/welcome' && pathname !== '/rules') return <Navigate to="/welcome" replace />
   return null
@@ -46,6 +48,7 @@ createRoot(document.getElementById('root')!).render(
               <Route path="/rules" element={<Rules />} />
               <Route path="/shop" element={<Shop />} />
               <Route path="/privacy" element={<Privacy />} />
+              <Route path="/epic-callback" element={<EpicCallback />} />
               <Route path="/terms" element={<Terms />} />
               <Route path="/login" element={<Login />} />
               <Route path="/register" element={<Register />} />

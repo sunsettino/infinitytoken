@@ -6,6 +6,7 @@ import { GAMES, MAX_ENTRY, MIN_ENTRY, PLATFORM_FEE, PLATFORMS, REGIONS, gameById
 import { money, prizeFor, useAction, useAuth, useLive } from '../lib'
 import type { MatchStatus, Team } from '../types'
 import { Select, opts } from '../ui/Select'
+import { EpicGate, syncEpicQuietly } from '../epic'
 
 export function Lobby() {
   const [sp, setSp] = useSearchParams()
@@ -165,6 +166,7 @@ export function CreateMatch() {
     e.preventDefault()
     let id = ''
     const ok = await run(async () => {
+      await syncEpicQuietly()
       id = await api.createMatch({
         game: 'fortnite', mode: f.mode, team_size: f.team_size, region: f.region, platform: f.platform, first_to: f.first_to,
         entry_fee: entry, map_code: code, notes: f.notes, team_id: teamId, roster, ...cov,
@@ -175,6 +177,7 @@ export function CreateMatch() {
   return (
     <div className="narrow">
       <h1>Create match</h1>
+      <EpicGate>
       <form className="form card" onSubmit={submit}>
         <label>Game
           <Select ariaLabel="Game" value="fortnite" onChange={() => {}} options={GAMES.map((g) => ({ value: g.id, label: g.name, color: g.accent, disabled: !g.available, hint: g.available ? undefined : 'soon' }))} />
@@ -218,6 +221,7 @@ export function CreateMatch() {
         )}
         <button className="btn btn-primary btn-block btn-lg" disabled={busy}>{busy ? 'Creating…' : `Create ${sizeLabel(f.team_size)} · ${money(entry * (1 + cov.covers.length))}`}</button>
       </form>
+      </EpicGate>
     </div>
   )
 }

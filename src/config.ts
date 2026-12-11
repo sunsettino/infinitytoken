@@ -9,6 +9,11 @@ export const BRAND = {
 /** Social links shown in the top bar (leave empty to hide). */
 export const SOCIALS: Record<'discord' | 'youtube' | 'x' | 'tiktok', string> = { discord: '', youtube: '', x: '', tiktok: '' }
 
+/** Epic Account Services (public client id; the secret lives only in the Supabase Edge Function). */
+export const EPIC_CLIENT_ID = 'xyza7891YF8YrV0MMcQgjkvG8qrwlSu3'
+/** Must match the Redirect URL saved on the Epic client. */
+export const epicRedirectUri = () => new URL('epic-callback.html', window.location.origin + window.location.pathname).href
+
 export const CURRENCY = '€'
 /** Platform fee taken from every cash match pot (0.10 = 10%). Must match supabase/schema.sql */
 export const PLATFORM_FEE = 0.1

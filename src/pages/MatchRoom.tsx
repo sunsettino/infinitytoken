@@ -6,6 +6,7 @@ import { PLATFORM_FEE, gameById, sizeLabel } from '../config'
 import { ago, money, prizeFor, useAction, useAuth, useLive } from '../lib'
 import { isStaff, type Match, type MatchPlayer } from '../types'
 import { RosterPicker, coverArgs, type CoverMap } from './Matches'
+import { EpicGate, epicReady, syncEpicQuietly } from '../epic'
 
 function Side({ name, players, side, m, teamId }: { name: string; players: MatchPlayer[]; side: 1 | 2; m: Match; teamId: string | null }) {
   const report = side === 1 ? m.report1 : m.report2
@@ -77,6 +78,13 @@ export default function MatchRoom() {
   const [roster, setRoster] = useState<string[]>([])
   const [cover, setCover] = useState<CoverMap>({})
   const [confirm, setConfirm] = useState<null | 'win' | 'loss' | 'join'>(null)
+  // refresh everyone's Epic name when the room opens (live matches only; the server throttles it)
+  const epicSynced = useRef('')
+  useEffect(() => {
+    if (!m || !me?.epic_account_id || m.status === 'completed' || m.status === 'cancelled' || epicSynced.current === m.id) return
+    epicSynced.current = m.id
+    syncEpicQuietly(m.players.map((p) => p.user_id))
+  }, [m?.id, m?.status, me?.epic_account_id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (loading && !m) return <div className="loading">Loading match…</div>
   if (!m) return <Empty title="Match not found"><Link to="/matches" className="btn btn-primary">Back to matches</Link></Empty>
@@ -93,6 +101,7 @@ export default function MatchRoom() {
   // admins can't act as staff on matches they play in; owners can
   const canResolve = isAdmin && (me?.role === 'owner' || !mine)
   const joinCov = coverArgs(cover, m.team_size > 1 ? roster : [])
+  const needsEpic = !!me && !epicReady(me)
 
   return (
     <div className="match-room">
@@ -129,7 +138,8 @@ export default function MatchRoom() {
             </div>
           </>
         )}
-        {m.status === 'open' && !mine && (
+        {m.status === 'open' && !mine && needsEpic && <EpicGate>{null}</EpicGate>}
+        {m.status === 'open' && !mine && !needsEpic && (
           me ? (
             <>
               <RosterPicker size={m.team_size} teamId={teamId} setTeamId={setTeamId} roster={roster} setRoster={setRoster} excludeTeam={m.team1_id} cover={cover} setCover={setCover} />
@@ -137,7 +147,7 @@ export default function MatchRoom() {
                 <div className="confirm">
                   <p>Accept this match? You pay <b>{money(m.entry_fee * (1 + joinCov.covers.length))}</b>{joinCov.covers.length ? ` (your entry + ${joinCov.covers.length} covered)` : ''}{m.team_size > 1 && roster.length - 1 - joinCov.covers.length > 0 ? '; teammates you do not cover pay their own entry' : ''}.</p>
                   <div className="row gap">
-                    <button className="btn btn-primary" disabled={busy} onClick={async () => { await run(() => api.joinMatch(m.id, teamId, m.team_size > 1 ? roster : [me.id], joinCov.covers, joinCov.take_win), 'Match accepted! Head to the chat.'); setConfirm(null) }}>Confirm & join</button>
+                    <button className="btn btn-primary" disabled={busy} onClick={async () => { await run(async () => { await syncEpicQuietly(); await api.joinMatch(m.id, teamId, m.team_size > 1 ? roster : [me.id], joinCov.covers, joinCov.take_win) }, 'Match accepted! Head to the chat.'); setConfirm(null) }}>Confirm & join</button>
                     <button className="btn btn-ghost" onClick={() => setConfirm(null)}>Back</button>
                   </div>
                 </div>

@@ -22,6 +22,10 @@ export interface Backend {
   linkedProviders(): Promise<string[]>
   /** attach Discord to the current (e.g. email) account */
   linkDiscord(): Promise<void>
+  /** finish the Epic OAuth flow: the server exchanges the code and stores the Epic id + name */
+  linkEpic(code: string): Promise<string>
+  /** refresh Epic display names (own + optional other players); relink=true if Epic access expired */
+  syncEpic(userIds?: string[]): Promise<{ relink: boolean }>
   /** 6-digit code sent by email at signup */
   verifyEmailCode(email: string, code: string): Promise<void>
   resendEmailCode(email: string): Promise<void>

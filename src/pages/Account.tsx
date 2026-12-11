@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { api } from '../api'
 import { Avatar, Empty, MatchCard } from '../components'
 import { DEMO_MODE, MIN_WITHDRAW, REGIONS } from '../config'
+import { EpicButton, EpicLogo, startEpicLink } from '../epic'
 import { ago, level, money, useAction, useAuth, useLive } from '../lib'
 import type { Profile as P } from '../types'
 import { Select, opts } from '../ui/Select'
@@ -115,9 +116,9 @@ function ConnectedAccounts() {
           : <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => run(() => api.linkDiscord())}>Link Discord</button>}
       </div>
       <div className="conn-row">
-        <span className="conn-icon conn-epic" aria-hidden="true">E</span>
-        <div className="grow"><b>Epic Games</b><small className="muted">Coming soon — your Fortnite name will sync automatically.</small></div>
-        <span className="chip">Soon</span>
+        <span className="conn-icon conn-epic" aria-hidden="true"><EpicLogo /></span>
+        <div className="grow"><b>Epic Games</b><small className="muted">{me?.epic_account_id ? <>Linked as <b>{me.epic_name}</b> · name synced automatically</> : 'Required to play matches. Your Fortnite name comes from Epic.'}</small></div>
+        {me?.epic_account_id ? <span className="row gap-sm"><span className="owned-chip">Linked</span><button className="btn btn-ghost btn-sm" onClick={startEpicLink} title="Use if your Epic session expired">Re-link</button></span> : <EpicButton />}
       </div>
     </div>
   )
@@ -134,7 +135,7 @@ export function Settings() {
       <form className="form card" onSubmit={(e) => { e.preventDefault(); run(() => api.updateProfile(f), 'Profile saved') }}>
         <label>Username<input value={me.username} disabled /></label>
         <label>Email<input value={me.email} disabled /></label>
-        <label>Epic Games username<input value={f.epic_name} onChange={(e) => { const v = e.target.value; setF((p) => ({ ...p, epic_name: v })) }} required maxLength={32} /></label>
+        <label>Epic Games name<input value={me.epic_account_id ? me.epic_name : DEMO_MODE ? f.epic_name : 'Not linked'} disabled={!DEMO_MODE} onChange={(e) => { const v = e.target.value; setF((p) => ({ ...p, epic_name: v })) }} maxLength={32} /><small className="muted">{DEMO_MODE ? 'Demo: typed by hand.' : 'Synced automatically from Epic Games.'}</small></label>
         <label>Region<Select ariaLabel="Region" value={f.region} onChange={(v) => setF((p) => ({ ...p, region: v }))} options={opts(REGIONS)} /></label>
         <button className="btn btn-primary" disabled={busy}>Save</button>
       </form>

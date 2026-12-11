@@ -113,6 +113,26 @@ export class SupabaseBackend implements Backend {
     const { error } = await this.sb.auth.linkIdentity({ provider: 'discord', options: { redirectTo: this.redirectUrl() + '#/settings' } })
     if (error) throw new Error(/manual linking/i.test(error.message) ? 'Account linking is disabled in Supabase (enable "Manual linking").' : error.message)
   }
+  private async epicFn(body: Row): Promise<Row> {
+    const { data, error } = await this.sb.functions.invoke('epic', { body })
+    if (error) {
+      let msg = error.message
+      try { const j = await (error as { context?: Response }).context?.json(); if (j?.error) msg = j.error } catch { /* ignore */ }
+      if (/Failed to send a request|not found|404/i.test(msg)) msg = 'Epic service is not deployed yet (Supabase Edge Function "epic").'
+      throw new Error(msg)
+    }
+    return (data ?? {}) as Row
+  }
+  async linkEpic(code: string) {
+    const r = await this.epicFn({ action: 'link', code })
+    this.emitSoon()
+    return String(r.epic_name ?? '')
+  }
+  async syncEpic(userIds: string[] = []) {
+    const r = await this.epicFn({ action: 'sync', userIds })
+    if (r.updated) this.emitSoon()
+    return { relink: !!r.relink }
+  }
   async verifyEmailCode(email: string, code: string) {
     const token = code.replace(/\s/g, '')
     let { error } = await this.sb.auth.verifyOtp({ email, token, type: 'email' })

@@ -35,6 +35,21 @@ create unique index if not exists profiles_username_lower on public.profiles (lo
 -- keep the role constraint up to date when re-running on an existing database
 alter table public.profiles drop constraint if exists profiles_role_check;
 alter table public.profiles add constraint profiles_role_check check (role in ('user','admin','owner'));
+-- Epic Games link (set only by the "epic" Edge Function). One Epic account per ClutchVS account.
+alter table public.profiles add column if not exists epic_account_id text;
+alter table public.profiles add column if not exists epic_synced_at timestamptz;
+create unique index if not exists profiles_epic_account on public.profiles (epic_account_id) where epic_account_id is not null;
+-- Epic refresh tokens: private (RLS on, no policies) – only the Edge Function (service role) can read them.
+create table if not exists public.epic_tokens (
+  user_id uuid primary key references public.profiles(id) on delete cascade,
+  account_id text not null,
+  refresh_token text,
+  refresh_expires_at timestamptz,
+  updated_at timestamptz not null default now()
+);
+alter table public.epic_tokens enable row level security;
+revoke all on public.epic_tokens from anon, authenticated;
+grant all on public.epic_tokens to service_role;
 
 create table if not exists public.wallets (
   user_id uuid primary key references public.profiles(id) on delete cascade,
@@ -264,11 +279,11 @@ begin
   end if;
   if p_me = any(v_covers) then raise exception 'You can''t cover yourself.'; end if;
   if exists(select 1 from unnest(v_covers) c where not (c = any(v_ids))) then raise exception 'You can only cover players in your roster.'; end if;
-  for r in select p.id, p.username, p.epic_name, w.balance from profiles p join wallets w on w.user_id = p.id where p.id = any(v_ids) loop
+  for r in select p.id, p.username, p.epic_name, p.epic_account_id, w.balance from profiles p join wallets w on w.user_id = p.id where p.id = any(v_ids) loop
     if _busy(r.id) then raise exception '% is already in an active match.', r.username; end if;
     v_need := case when r.id = p_me then p_fee * (1 + cardinality(v_covers)) when r.id = any(v_covers) then 0 else p_fee end;
     if r.balance < v_need then raise exception '% doesn''t have enough balance.', r.username; end if;
-    if r.epic_name = '' then raise exception '% must set an Epic username first.', r.username; end if;
+    if r.epic_account_id is null then raise exception '% must link Epic Games first (Settings → Connected accounts).', r.username; end if;
   end loop;
   return v_name;
 end $$;
@@ -359,8 +374,8 @@ $$;
 create or replace function public.update_profile(p_epic text, p_region text) returns void
 language plpgsql security definer set search_path = public as $$
 begin
-  if coalesce(trim(p_epic), '') = '' then raise exception 'Epic username is required.'; end if;
-  update profiles set epic_name = trim(p_epic), region = p_region where id = _uid();
+  -- the Epic name is synced from Epic Games and can't be edited by hand
+  update profiles set region = p_region where id = _uid();
 end $$;
 
 -- Official map code for a mode + team size ('' = mode not available for that size).
@@ -660,7 +675,6 @@ language plpgsql security definer set search_path = public as $$
 declare me uuid := _uid(); v_current text; v_new text := trim(coalesce(p_username, ''));
 begin
   select username into v_current from profiles where id = me;
-  if coalesce(trim(p_epic), '') = '' then raise exception 'Epic username is required.'; end if;
   if v_new <> '' and v_new <> v_current then
     if v_current !~ '^player_[0-9a-f]{8}$' then raise exception 'Username can only be chosen once.'; end if;
     if v_new !~ '^[A-Za-z0-9_]{3,16}$' then raise exception 'Username: 3-16 letters, numbers or _.'; end if;
@@ -668,7 +682,7 @@ begin
     if exists(select 1 from profiles where lower(username) = lower(v_new) and id <> me) then raise exception 'Username already taken.'; end if;
     update profiles set username = v_new where id = me;
   end if;
-  update profiles set epic_name = left(trim(p_epic), 32), region = coalesce(nullif(p_region, ''), region) where id = me;
+  update profiles set region = coalesce(nullif(p_region, ''), region) where id = me;
 end $$;
 
 -- owner = admin + can promote/demote admins

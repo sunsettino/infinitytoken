@@ -596,3 +596,9 @@ input:disabled, select:disabled { opacity: .6; }
 .conn-discord { background: #5865f2; }
 .conn-epic { background: #2a2a2a; border: 1px solid #444; }
 .discord-only p { margin: 10px 0 16px; }
+.epic-btn { gap: 8px; background: #2a2a2a; color: #fff; border: 1px solid #4a4a4a; }
+.epic-btn:hover:not(:disabled) { background: #383838; border-color: #6a6a6a; }
+.epic-gate { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 18px 20px; border-radius: 14px; background: var(--surface);
+  border: 1px solid #4a4a4a; box-shadow: inset 3px 0 0 #fff; }
+.epic-gate > div { flex: 1; min-width: 220px; }
+.epic-gate p { margin: 4px 0 0; }

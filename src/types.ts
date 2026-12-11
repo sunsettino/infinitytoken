@@ -14,6 +14,9 @@ export interface Profile {
   earnings: number
   role: Role
   created_at: string
+  /** Epic Games link (set by the server) */
+  epic_account_id?: string | null
+  epic_synced_at?: string | null
   /** equipped shop items (null = default) */
   avatar?: string | null
   decoration?: string | null

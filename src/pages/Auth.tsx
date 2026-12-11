@@ -14,7 +14,7 @@ function useNext() {
 }
 
 /** Accounts created via Discord start with an auto username (player_xxxxxxxx) and no Epic name. */
-export const needsOnboarding = (me: Me | null) => !!me && (/^player_[0-9a-f]{8}$/.test(me.username) || !me.epic_name)
+export const needsOnboarding = (me: Me | null) => !!me && /^player_[0-9a-f]{8}$/.test(me.username)
 
 function DiscordButton({ label = 'Continue with Discord', divider = true }: { label?: string; divider?: boolean }) {
   const [busy, setBusy] = useState(false)
@@ -178,7 +178,7 @@ export function Register() {
 export function Welcome() {
   const { me, ready, refresh } = useAuth()
   const nav = useNavigate()
-  const [f, setF] = useState({ username: '', epic_name: '', region: 'EU' })
+  const [f, setF] = useState({ username: '', region: 'EU' })
   const [age, setAge] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -190,7 +190,7 @@ export function Welcome() {
     e.preventDefault(); setError('')
     if (!age) { setError('You must confirm you are 18+ and accept the rules.'); return }
     setBusy(true)
-    try { await api.completeProfile(autoName ? f.username : '', f.epic_name, f.region); refresh(); nav('/matches') } catch (err) { setError(errMsg(err)) } finally { setBusy(false) }
+    try { await api.completeProfile(autoName ? f.username : '', '', f.region); refresh(); nav('/matches') } catch (err) { setError(errMsg(err)) } finally { setBusy(false) }
   }
   return (
     <div className="auth-card">
@@ -199,7 +199,7 @@ export function Welcome() {
       <p className="muted">One last step before your first match.</p>
       <form onSubmit={submit} className="form">
         {autoName && <label>Username<input value={f.username} onChange={(e) => { const v = e.target.value; setF((p) => ({ ...p, username: v })) }} required minLength={3} maxLength={16} pattern="[A-Za-z0-9_]+" title="Letters, numbers and _" /><small className="muted">Shown to other players. Can't be changed later.</small></label>}
-        <label>Epic Games username<input value={f.epic_name} onChange={(e) => { const v = e.target.value; setF((p) => ({ ...p, epic_name: v })) }} required maxLength={32} /></label>
+        <p className="muted small">Next: link your Epic Games account in Settings — your Fortnite name is synced from Epic.</p>
         <label>Region<Select ariaLabel="Region" value={f.region} onChange={(v) => setF((p) => ({ ...p, region: v }))} options={opts(REGIONS)} /></label>
         <label className="check"><input type="checkbox" checked={age} onChange={(e) => setAge(e.target.checked)} /> I am 18 or older and accept the <Link to="/rules" className="link">rules & terms</Link>.</label>
         {error && <p className="form-error" role="alert">{error}</p>}
