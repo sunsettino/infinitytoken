@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { api } from './api'
 import { Avatar } from './components'
 import { EpicLogo } from './epic'
-import { level, money, useLive } from './lib'
+import { level, money, useLive, useToast } from './lib'
 import { DiscordIcon } from './loginModal'
 import type { LeaderPeriod, PlayerStats } from './types'
 import { Select } from './ui/Select'
@@ -19,6 +19,7 @@ export function PlayerCard({ userId, rank, rankLabel, rankValue, onClose }: {
   userId: string; rank?: number; rankLabel?: string; rankValue?: string; onClose: () => void
 }) {
   const [period, setPeriod] = useState<LeaderPeriod>('all')
+  const toast = useToast()
   const { data: s, loading, error } = useLive(() => api.playerStats(userId, period), [userId, period], null as PlayerStats | null)
   useEffect(() => {
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
@@ -58,9 +59,17 @@ export function PlayerCard({ userId, rank, rankLabel, rankValue, onClose }: {
                   {rankValue && <span className="pill pill-green">{rankValue}</span>}
                 </div>
                 <div className="row gap-sm wrap-row pcard-links">
-                  {s.discord_id && /^d{5,25}$/.test(s.discord_id)
-                    ? <a className="acc acc-discord" href={`https://discord.com/users/${s.discord_id}`} target="_blank" rel="noopener noreferrer" title="Open Discord profile" aria-label={`Open ${s.username}'s Discord profile`}><DiscordIcon size={14} /></a>
-                    : s.discord && <span className="acc acc-discord" title="Discord linked"><DiscordIcon size={14} /></span>}
+                  {s.discord && (
+                    <button type="button" className="acc acc-discord has-tip" aria-label={`Discord: ${s.discord_name ?? s.username}. Click to copy the username`}
+                      onClick={() => { const u = s.discord_username || s.discord_name; if (u) navigator.clipboard?.writeText(u).then(() => toast(`Copied Discord username: ${u}`)).catch(() => {}) }}>
+                      <DiscordIcon size={14} />
+                      <span className="tip" role="tooltip">
+                        <b>{s.discord_name ?? 'Discord linked'}</b>
+                        {s.discord_username && <small>@{s.discord_username}</small>}
+                        {(s.discord_username || s.discord_name) && <em>Click to copy</em>}
+                      </span>
+                    </button>
+                  )}
                   {s.epic_name && <span className="acc acc-epic" title="Epic Games"><EpicLogo size={13} /> {s.epic_name}</span>}
                 </div>
               </div>

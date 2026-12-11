@@ -12,7 +12,7 @@ export function Privacy() {
 
       <h2>Data we collect</h2>
       <ul>
-        <li><b>Discord account</b> (when you log in): your Discord user ID, username, avatar and email address, provided by Discord with your consent. Your Discord user ID is shown to other players as a link to your Discord profile.</li>
+        <li><b>Discord account</b> (when you log in): your Discord user ID, username, avatar and email address, provided by Discord with your consent. Your Discord display name and username are shown to other players on your player card.</li>
         <li><b>Epic Games account</b> (when you link it): your Epic account ID and display name, provided by Epic Games with your consent ("Basic Profile"). We do not receive your Epic password.</li>
         <li><b>Profile data you choose</b>: username, region, cosmetic items you own or equip.</li>
         <li><b>Activity</b>: matches you create or join, results you report, chat messages in match rooms, teams, wallet transactions and notifications.</li>

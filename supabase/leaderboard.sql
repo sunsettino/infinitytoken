@@ -67,7 +67,7 @@ declare
     else '-infinity'::timestamptz end;
   p profiles; r record; v_run int := 0; v_best int := 0;
   v_wins int := 0; v_losses int := 0; v_earned bigint; v_wagered bigint; v_profit bigint;
-  v_me uuid := auth.uid(); h_w int := 0; h_l int := 0; h_profit bigint := 0; v_discord boolean := false; v_discord_id text;
+  v_me uuid := auth.uid(); h_w int := 0; h_l int := 0; h_profit bigint := 0; v_discord boolean := false; v_discord_id text; v_discord_name text; v_discord_user text;
 begin
   select * into p from profiles where id = p_user;
   if p.id is null then raise exception 'Player not found.'; end if;
@@ -97,14 +97,17 @@ begin
   end if;
   -- Discord user id (public) so the popup can link to discord.com/users/<id>
   begin
-    select coalesce(i.provider_id, i.identity_data->>'sub', i.identity_data->>'provider_id') into v_discord_id
+    select coalesce(i.provider_id, i.identity_data->>'sub', i.identity_data->>'provider_id'),
+           coalesce(i.identity_data->'custom_claims'->>'global_name', i.identity_data->>'full_name', i.identity_data->>'name'),
+           coalesce(i.identity_data->>'full_name', i.identity_data->>'name', i.identity_data->>'user_name')
+      into v_discord_id, v_discord_name, v_discord_user
     from auth.identities i where i.user_id = p_user and i.provider = 'discord' limit 1;
     v_discord := v_discord_id is not null;
-  exception when others then v_discord := false; v_discord_id := null;
+  exception when others then v_discord := false; v_discord_id := null; v_discord_name := null; v_discord_user := null;
   end;
   return jsonb_build_object(
     'id', p.id, 'username', p.username, 'role', p.role, 'avatar', p.avatar, 'decoration', p.decoration,
-    'epic_name', case when p.epic_account_id is not null then p.epic_name end, 'discord', v_discord, 'discord_id', v_discord_id,
+    'epic_name', case when p.epic_account_id is not null then p.epic_name end, 'discord', v_discord, 'discord_id', v_discord_id, 'discord_name', v_discord_name, 'discord_username', regexp_replace(coalesce(v_discord_user, ''), '#0$', ''),
     'xp', p.xp, 'joined', p.created_at,
     'wins', v_wins, 'losses', v_losses, 'best_streak', v_best, 'current_streak', v_run,
     'earned', v_earned, 'wagered', v_wagered, 'profit', v_profit,

@@ -168,7 +168,8 @@ export interface LeaderRow { rank: number; id: string; name: string; tag: string
 
 export interface PlayerStats {
   id: string; username: string; role: Role; avatar: string | null; decoration: string | null
-  epic_name: string | null; discord: boolean; discord_id: string | null; xp: number; joined: string
+  epic_name: string | null; discord: boolean; discord_id: string | null; discord_name: string | null; discord_username: string | null
+  xp: number; joined: string
   wins: number; losses: number; best_streak: number; current_streak: number
   earned: number; wagered: number; profit: number
   /** null = viewer logged out; {self:true} = viewing yourself */
