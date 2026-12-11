@@ -85,27 +85,104 @@ begin
   else update profiles set decoration = p_item where id = me; end if;
 end $$;
 
--- spin a wheel: weighted random pick among the slots you don't own yet (cosmetics only, never credits)
-create or replace function public.spin_wheel(p_wheel text) returns text
+-- ---------- daily wheels (rotate at 00:00 UTC) ----------
+alter table public.wheels add column if not exists owned_refund bigint not null default 0;
+create table if not exists public.wheel_rules (
+  wheel_id text not null references public.wheels(id) on delete cascade,
+  rarity text not null,
+  slots int not null check (slots > 0),
+  primary key (wheel_id, rarity)
+);
+create table if not exists public.wheel_state (id int primary key default 1 check (id = 1), day date not null);
+alter table public.wheel_rules enable row level security;
+alter table public.wheel_state enable row level security;
+drop policy if exists "read wheel rules" on public.wheel_rules;
+create policy "read wheel rules" on public.wheel_rules for select using (true);
+drop policy if exists "read wheel state" on public.wheel_state;
+create policy "read wheel state" on public.wheel_state for select using (true);
+grant select on public.wheel_rules, public.wheel_state to anon, authenticated;
+grant all on public.wheel_rules, public.wheel_state to service_role;
+
+-- must match WEIGHT in src/shop/catalog.ts
+create or replace function public._rarity_weight(p_rarity text) returns int
+language sql immutable as $$
+  select case p_rarity when 'common' then 40 when 'rare' then 24 when 'epic' then 10 when 'mythic' then 6 else 4 end;
+$$;
+create or replace function public._rarity_rank(p_rarity text) returns int
+language sql immutable as $$
+  select case p_rarity when 'common' then 1 when 'rare' then 2 when 'epic' then 3 when 'mythic' then 4 else 5 end;
+$$;
+
+-- draws today's wheel contents (once per UTC day; p_force = redraw now)
+create or replace function public._rotate_wheels(p_force boolean default false) returns void
 language plpgsql security definer set search_path = public as $$
-declare me uuid := _uid(); w wheels; v_total int; v_roll numeric; v_item text; v_name text;
+declare v_today date := (now() at time zone 'utc')::date; v_day date;
 begin
+  select day into v_day from wheel_state where id = 1;
+  if not p_force and v_day = v_today then return; end if;
+  perform pg_advisory_xact_lock(hashtext('rotate_wheels'));
+  select day into v_day from wheel_state where id = 1;          -- re-check after the lock
+  if not p_force and v_day = v_today then return; end if;
+  delete from wheel_slots;
+  insert into wheel_slots(wheel_id, item_id, weight)
+    select r.wheel_id, x.id, _rarity_weight(r.rarity)
+    from wheel_rules r
+    join wheels w on w.id = r.wheel_id and w.active
+    cross join lateral (
+      select s.id from shop_items s
+      where s.active and s.price > 0 and s.rarity = r.rarity
+      order by random() limit r.slots
+    ) x;
+  insert into wheel_state(id, day) values (1, v_today) on conflict (id) do update set day = excluded.day;
+end $$;
+
+-- today's wheels for the shop page (anyone can call it; rotates first if a new UTC day started)
+create or replace function public.wheels_today() returns jsonb
+language plpgsql security definer set search_path = public as $$
+begin
+  perform _rotate_wheels(false);
+  return jsonb_build_object(
+    'day', (select day from wheel_state where id = 1),
+    'slots', coalesce((
+      select jsonb_object_agg(wheel_id, slots) from (
+        select ws.wheel_id, jsonb_agg(jsonb_build_object('item', ws.item_id, 'weight', ws.weight) order by _rarity_rank(si.rarity), ws.item_id) as slots
+        from wheel_slots ws join shop_items si on si.id = ws.item_id
+        group by ws.wheel_id
+      ) t), '{}'::jsonb));
+end $$;
+
+-- spin: weighted pick among ALL of today's slots.
+-- New item -> you get it. Already owned -> 'lost', or 'refund' (owned_refund cents back, e.g. Legend Wheel).
+drop function if exists public.spin_wheel(text);
+create or replace function public.spin_wheel(p_wheel text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _uid(); w wheels; v_total int; v_roll numeric; v_item text; v_name text; v_result text;
+begin
+  perform _rotate_wheels(false);
   select * into w from wheels where id = p_wheel and active;
   if w.id is null then raise exception 'Wheel not available.'; end if;
   perform pg_advisory_xact_lock(hashtext('spin:' || me::text));
-  select coalesce(sum(s.weight), 0) into v_total from wheel_slots s
-    where s.wheel_id = p_wheel and not exists(select 1 from user_items u where u.user_id = me and u.item_id = s.item_id);
-  if v_total = 0 then raise exception 'You already own everything on this wheel.'; end if;
+  select coalesce(sum(weight), 0) into v_total from wheel_slots where wheel_id = p_wheel;
+  if v_total = 0 then raise exception 'This wheel is empty today.'; end if;
   v_roll := random() * v_total;
   select item_id into v_item from (
-    select s.item_id, sum(s.weight) over (order by s.item_id) as cum from wheel_slots s
-    where s.wheel_id = p_wheel and not exists(select 1 from user_items u where u.user_id = me and u.item_id = s.item_id)
+    select item_id, sum(weight) over (order by item_id) as cum from wheel_slots where wheel_id = p_wheel
   ) t where cum > v_roll order by cum limit 1;
   perform _tx(me, -w.price, 'shop', null, 'Spin: ' || w.name);
-  insert into user_items(user_id, item_id, source) values (me, v_item, 'wheel');
   select name into v_name from shop_items where id = v_item;
-  perform _notify(me, 'You won ' || v_name || ' from the ' || w.name || '!', '/shop?tab=locker');
-  return v_item;
+  if exists(select 1 from user_items where user_id = me and item_id = v_item) then
+    if w.owned_refund > 0 then
+      perform _tx(me, w.owned_refund, 'refund', null, w.name || ': already owned ' || v_name || ' (refund)');
+      v_result := 'refund';
+    else
+      v_result := 'lost';
+    end if;
+  else
+    insert into user_items(user_id, item_id, source) values (me, v_item, 'wheel');
+    perform _notify(me, 'You won ' || v_name || ' from the ' || w.name || '!', '/shop?tab=locker');
+    v_result := 'won';
+  end if;
+  return jsonb_build_object('item', v_item, 'result', v_result, 'refund', case when v_result = 'refund' then w.owned_refund else 0 end);
 end $$;
 
 -- gifts: search players and see who already owns the item
@@ -144,6 +221,8 @@ begin
 end $$;
 
 revoke all on function public.buy_item(text), public.equip_item(text, text), public.spin_wheel(text), public.gift_search(text, text), public.gift_item(text, text) from public, anon;
+revoke all on function public._rotate_wheels(boolean) from public, anon, authenticated;
+grant execute on function public.wheels_today() to anon, authenticated;
 grant execute on function public.buy_item(text), public.equip_item(text, text), public.spin_wheel(text), public.gift_search(text, text), public.gift_item(text, text) to authenticated;
 
 do $$ begin

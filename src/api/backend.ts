@@ -1,5 +1,5 @@
 import type {
-  GiftTarget, CreateMatchInput, Match, MatchFilter, MatchMessage, Me, Notification, Profile,
+  GiftTarget, SpinResult, WheelsToday, CreateMatchInput, Match, MatchFilter, MatchMessage, Me, Notification, Profile,
   RegisterInput, Report, Team, TeamInvite, Transaction,
 } from '../types'
 
@@ -62,8 +62,10 @@ export interface Backend {
   buyItem(itemId: string): Promise<void>
   /** equip an owned item, or null to go back to the default */
   equipItem(kind: 'avatar' | 'decoration', itemId: string | null): Promise<void>
-  /** spins a wheel and returns the id of the item won */
-  spinWheel(wheelId: string): Promise<string>
+  /** today's wheel contents (they rotate at 00:00 UTC) */
+  wheelsToday(): Promise<WheelsToday>
+  /** spins a wheel; the server decides the item and whether it was new, owned (lost) or refunded */
+  spinWheel(wheelId: string): Promise<SpinResult>
   /** players matching a search, with whether they already own the item */
   giftSearch(itemId: string, query: string): Promise<GiftTarget[]>
   /** you pay, the other player receives the item */

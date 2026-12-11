@@ -5,6 +5,7 @@ import { Avatar, Empty, MatchCard } from '../components'
 import { DEMO_MODE, MIN_WITHDRAW, REGIONS } from '../config'
 import { ago, level, money, useAction, useAuth, useLive } from '../lib'
 import type { Profile as P } from '../types'
+import { Select, opts } from '../ui/Select'
 
 const TX_LABEL: Record<string, string> = { deposit: 'Deposit', withdraw: 'Withdrawal', entry: 'Match entry', refund: 'Refund', payout: 'Winnings', admin: 'Adjustment' }
 
@@ -141,7 +142,7 @@ export function Settings() {
         <label>Username<input value={me.username} disabled /></label>
         <label>Email<input value={me.email} disabled /></label>
         <label>Epic Games username<input value={f.epic_name} onChange={(e) => { const v = e.target.value; setF((p) => ({ ...p, epic_name: v })) }} required maxLength={32} /></label>
-        <label>Region<select value={f.region} onChange={(e) => { const v = e.target.value; setF((p) => ({ ...p, region: v })) }}>{REGIONS.map((r) => <option key={r}>{r}</option>)}</select></label>
+        <label>Region<Select ariaLabel="Region" value={f.region} onChange={(v) => setF((p) => ({ ...p, region: v }))} options={opts(REGIONS)} /></label>
         <button className="btn btn-primary" disabled={busy}>Save</button>
       </form>
       {api.isDemo && (

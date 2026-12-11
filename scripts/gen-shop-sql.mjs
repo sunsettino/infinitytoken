@@ -1,7 +1,7 @@
-// Generates supabase/shop_seed.sql and supabase/migrations/008_shop_update.sql from src/shop/catalog.ts.
+// Generates supabase/shop_seed.sql and supabase/migrations/010_daily_wheels.sql from src/shop/catalog.ts.
 // Usage: npm run gen:shop   (Node 22.6+ / 24 – imports the .ts catalog directly)
-// The seed is idempotent: it upserts the catalog, rebuilds wheel slots and removes items that are no
-// longer in the catalog (refunding what players paid for them in the shop).
+// The seed is idempotent: it upserts the catalog and the wheels' daily recipes, removes items that are no
+// longer in the catalog (refunding what players paid for them in the shop) and redraws today's wheels.
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -18,14 +18,15 @@ const seed = [
   ITEMS.map((i) => `  (${q(i.id)}, ${q(i.kind)}, ${q(i.name)}, ${i.price}, ${q(i.rarity)}, true)`).join(',\n'),
   'on conflict (id) do update set kind = excluded.kind, name = excluded.name, price = excluded.price, rarity = excluded.rarity, active = true;',
   '',
-  'insert into public.wheels (id, name, price, active) values',
-  WHEELS.map((w) => `  (${q(w.id)}, ${q(w.name)}, ${w.price}, true)`).join(',\n'),
-  'on conflict (id) do update set name = excluded.name, price = excluded.price, active = true;',
+  'insert into public.wheels (id, name, price, owned_refund, active) values',
+  WHEELS.map((w) => `  (${q(w.id)}, ${q(w.name)}, ${w.price}, ${w.ownedRefund}, true)`).join(',\n'),
+  'on conflict (id) do update set name = excluded.name, price = excluded.price, owned_refund = excluded.owned_refund, active = true;',
   `update public.wheels set active = false where id not in (${wheelIds});`,
   '',
-  'delete from public.wheel_slots;',
-  'insert into public.wheel_slots (wheel_id, item_id, weight) values',
-  WHEELS.flatMap((w) => w.slots.map((s) => `  (${q(w.id)}, ${q(s.item)}, ${s.weight})`)).join(',\n') + ';',
+  '-- daily recipes: how many random items of each rarity every wheel gets',
+  'delete from public.wheel_rules;',
+  'insert into public.wheel_rules (wheel_id, rarity, slots) values',
+  WHEELS.flatMap((w) => Object.entries(w.rules).map(([r, n]) => `  (${q(w.id)}, ${q(r)}, ${n})`)).join(',\n') + ';',
   '',
   '-- items no longer in the catalog: refund shop purchases, unequip, then delete',
   'do $$ declare r record; begin',
@@ -38,10 +39,14 @@ const seed = [
   `update public.profiles set decoration = null where decoration is not null and decoration not in (${ids});`,
   `delete from public.shop_items where id not in (${ids});`,
   '',
+  "-- draw today's wheels with the current catalog",
+  'select public._rotate_wheels(true);',
+  '',
 ].join('\n')
 
 fs.writeFileSync(path.join(root, 'supabase/shop_seed.sql'), seed)
 const shop = fs.readFileSync(path.join(root, 'supabase/shop.sql'), 'utf8')
-fs.writeFileSync(path.join(root, 'supabase/migrations/008_shop_update.sql'),
-  '-- Run once in Supabase SQL Editor: new decorations, "mythic" rarity, old decorations removed (and refunded). Safe to re-run.\n\n' + shop + '\n' + seed)
+fs.writeFileSync(path.join(root, 'supabase/migrations/010_daily_wheels.sql'),
+  '-- Run once in Supabase SQL Editor: wheels rotate daily at 00:00 UTC (owned = lose on Starter/Elite, 1.00 back on Legend),\n' +
+  '-- gifts, mythic avatars. Safe to re-run.\n\n' + shop + '\n' + seed)
 console.log(`shop_seed.sql: ${ITEMS.length} items, ${WHEELS.length} wheels`)

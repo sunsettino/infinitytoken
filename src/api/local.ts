@@ -10,7 +10,7 @@ import type {
 } from '../types'
 import type { Backend } from './backend'
 import { isStaff } from '../types'
-import { itemById, wheelById } from '../shop/catalog'
+import { ITEMS, WEIGHT, WHEELS, itemById, wheelById } from '../shop/catalog'
 
 interface UserRow extends Me { pass_hash: string; bot?: boolean }
 interface TeamRow { id: string; name: string; tag: string; game: string; max_size: number; captain_id: string; created_at: string; wins: number; losses: number }
@@ -585,20 +585,38 @@ export class LocalBackend implements Backend {
     if (kind === 'avatar') me.avatar = itemId; else me.decoration = itemId
     this.save()
   }
+  /** Demo: same daily recipe as the server, drawn with a seeded RNG so it is stable for the whole UTC day. */
+  async wheelsToday() {
+    const day = new Date().toISOString().slice(0, 10)
+    const rank = { common: 1, rare: 2, epic: 3, mythic: 4, legendary: 5 } as const
+    const slots: Record<string, { item: string; weight: number }[]> = {}
+    for (const w of WHEELS) {
+      let seed = [...(day + w.id)].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) | 0, 7)
+      const rnd = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
+      slots[w.id] = Object.entries(w.rules).flatMap(([r, n]) => ITEMS.filter((i) => i.price > 0 && i.rarity === r)
+        .map((i) => ({ i, k: rnd() })).sort((a, b) => a.k - b.k).slice(0, n).map(({ i }) => ({ item: i.id, weight: WEIGHT[i.rarity] })))
+        .sort((a, b) => rank[itemById(a.item)!.rarity] - rank[itemById(b.item)!.rarity] || a.item.localeCompare(b.item))
+    }
+    return { day, slots }
+  }
   async spinWheel(wheelId: string) {
     const me = this.requireUser()
     const w = wheelById(wheelId) ?? fail('Wheel not available.')
-    const mine = this.owned(me.id)
-    const pool = w.slots.filter((s) => !mine.includes(s.item))
-    if (!pool.length) fail('You already own everything on this wheel.')
-    const total = pool.reduce((a, s) => a + s.weight, 0)
+    const slots = (await this.wheelsToday()).slots[w.id] ?? []
+    const total = slots.reduce((a, s) => a + s.weight, 0)
     let roll = Math.random() * total
-    const won = pool.find((s) => (roll -= s.weight) < 0) ?? pool[pool.length - 1]
+    const hit = slots.find((s) => (roll -= s.weight) < 0) ?? slots[slots.length - 1]
     this.tx(me.id, -w.price, 'shop', null, 'Spin: ' + w.name)
-    this.db.user_items!.push({ user_id: me.id, item_id: won.item, source: 'wheel' })
-    this.notify(me.id, `You won ${itemById(won.item)!.name} from the ${w.name}!`, '/shop?tab=locker')
+    const name = itemById(hit.item)!.name
+    let result: 'won' | 'lost' | 'refund' = 'won'
+    if (this.owned(me.id).includes(hit.item)) {
+      if (w.ownedRefund > 0) { this.tx(me.id, w.ownedRefund, 'refund', null, `${w.name}: already owned ${name} (refund)`); result = 'refund' } else result = 'lost'
+    } else {
+      this.db.user_items!.push({ user_id: me.id, item_id: hit.item, source: 'wheel' })
+      this.notify(me.id, `You won ${name} from the ${w.name}!`, '/shop?tab=locker')
+    }
     this.save()
-    return won.item
+    return { item: hit.item, result, refund: result === 'refund' ? w.ownedRefund : 0 }
   }
 
   async giftSearch(itemId: string, query: string) {

@@ -3,12 +3,13 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
 import { Avatar } from '../components'
 import { errMsg, money, useAction, useAuth, useLive } from '../lib'
+import { Select } from '../ui/Select'
 import {
   AVATARS, DECORATIONS, FEATURED_AVATARS, RARITY_COLOR, WHEELS, itemById,
   type AvatarItem, type AvatarStyle, type DecoItem, type Rarity, type ShopItem, type WheelDef,
 } from '../shop/catalog'
 import { AvatarImg, AvatarSvgImage, decorationUrl } from '../shop/art'
-import type { GiftTarget } from '../types'
+import type { GiftTarget, SpinResult, WheelSlotRow, WheelsToday } from '../types'
 
 const STYLE_LABEL: Record<AvatarStyle, string> = { thumbs: 'Thumbs', pixelArt: 'Pixel', bottts: 'Bots', lorelei: 'Lorelei', notionists: 'Sketch', openPeeps: 'Peeps' }
 const RARITIES: Rarity[] = ['common', 'rare', 'epic', 'mythic', 'legendary']
@@ -54,7 +55,6 @@ function ItemCard({ item, owned, equipped, baseAvatar, onGift }: { item: ShopIte
       <div className="item-top">
         <RarityTag r={item.rarity} />
         <span className="row gap-sm">
-          {owned && <span className="owned-tag">{equipped ? 'Equipped' : 'Owned'}</span>}
           {onGift && item.price > 0 && (
             <button className="gift-icon" onClick={() => onGift(item)} aria-label={`Gift ${item.name} to a friend`} title="Gift to a friend"><GiftIcon /></button>
           )}
@@ -63,6 +63,7 @@ function ItemCard({ item, owned, equipped, baseAvatar, onGift }: { item: ShopIte
       <div className="item-art"><ItemArt item={item} size={item.kind === 'avatar' ? 96 : 76} baseAvatar={baseAvatar} /></div>
       <div className="item-name">{item.name}</div>
       <div className="item-price">{item.price === 0 ? <b className="cash">FREE</b> : <b>{money(item.price)}</b>}</div>
+      {owned && <span className={`owned-tag ${equipped ? 'is-equipped' : ''}`}>{equipped ? '✓ Equipped' : 'Owned'}</span>}
       <ItemAction item={item} owned={owned} equipped={equipped} />
     </div>
   )
@@ -142,9 +143,9 @@ function GiftModal({ items, initial, onClose }: { items: ShopItem[]; initial: Sh
 
 /* ---------------- wheel of fortune ---------------- */
 const BULBS = 24
-function WheelSvg({ wheel, owned, rotation, spinning, idle }: { wheel: WheelDef; owned: string[]; rotation: number; spinning?: boolean; idle?: boolean }) {
+function WheelSvg({ wheel, slots, owned, rotation, spinning, idle }: { wheel: WheelDef; slots: WheelSlotRow[]; owned: string[]; rotation: number; spinning?: boolean; idle?: boolean }) {
   const uid = useId().replace(/:/g, '')
-  const n = wheel.slots.length
+  const n = Math.max(slots.length, 1)
   const seg = 360 / n
   const pt = (deg: number, r: number) => [50 + r * Math.sin((deg * Math.PI) / 180), 50 - r * Math.cos((deg * Math.PI) / 180)]
   return (
@@ -164,8 +165,9 @@ function WheelSvg({ wheel, owned, rotation, spinning, idle }: { wheel: WheelDef;
       <circle cx="50" cy="50" r="49" fill={`url(#rim${uid})`} stroke={wheel.color} strokeWidth="1.2" />
       <g className={idle ? 'wheel-idle' : undefined}>
         <g style={{ transform: `rotate(${rotation}deg)`, transformOrigin: '50px 50px' }} className="wheel-rot">
-          {wheel.slots.map((s, i) => {
-            const it = itemById(s.item)!
+          {slots.map((s, i) => {
+            const it = itemById(s.item)
+            if (!it) return null
             const [x1, y1] = pt(i * seg, 44), [x2, y2] = pt((i + 1) * seg, 44)
             const mid = i * seg + seg / 2
             const have = owned.includes(s.item)
@@ -205,29 +207,30 @@ function WheelSvg({ wheel, owned, rotation, spinning, idle }: { wheel: WheelDef;
   )
 }
 
-function WheelModal({ wheel, owned, onClose }: { wheel: WheelDef; owned: string[]; onClose: () => void }) {
+function WheelModal({ wheel, slots, owned, onClose }: { wheel: WheelDef; slots: WheelSlotRow[]; owned: string[]; onClose: () => void }) {
   const { me } = useAuth()
   const { busy, run } = useAction()
   const [rotation, setRotation] = useState(0)
   const [spinning, setSpinning] = useState(false)
-  const [won, setWon] = useState<ShopItem | null>(null)
-  const pool = wheel.slots.filter((s) => !owned.includes(s.item))
-  const total = pool.reduce((a, s) => a + s.weight, 0)
+  const [result, setResult] = useState<{ item: ShopItem; kind: SpinResult['result']; refund: number } | null>(null)
+  const won = result?.kind === 'won' ? result.item : null
+  const total = slots.reduce((a, s) => a + s.weight, 0)
+  const ownedText = wheel.ownedRefund > 0 ? `owned → ${money(wheel.ownedRefund)} back` : 'owned → lose'
   useEffect(() => {
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && !spinning) onClose() }
     window.addEventListener('keydown', esc)
     return () => window.removeEventListener('keydown', esc)
   }, [spinning, onClose])
   const spin = () => run(async () => {
-    setWon(null)
-    const id = await api.spinWheel(wheel.id) // the server decides the result
-    const idx = wheel.slots.findIndex((s) => s.item === id)
-    const seg = 360 / wheel.slots.length
+    setResult(null)
+    const res = await api.spinWheel(wheel.id) // the server decides the result
+    const idx = Math.max(0, slots.findIndex((s) => s.item === res.item))
+    const seg = 360 / Math.max(slots.length, 1)
     const jitter = (Math.random() - 0.5) * seg * 0.5 // land somewhere inside the slot, not always dead centre
     const target = 360 - (idx * seg + seg / 2) + jitter
     setSpinning(true)
     setRotation((r) => r - (r % 360) + 360 * 7 + target)
-    window.setTimeout(() => { setSpinning(false); setWon(itemById(id) ?? null) }, 5300)
+    window.setTimeout(() => { setSpinning(false); const it = itemById(res.item); if (it) setResult({ item: it, kind: res.result, refund: res.refund }) }, 5300)
   })
   return (
     <div className="modal-backdrop" onClick={() => !spinning && onClose()}>
@@ -237,7 +240,7 @@ function WheelModal({ wheel, owned, onClose }: { wheel: WheelDef; owned: string[
           <button className="icon-btn" onClick={onClose} disabled={spinning} aria-label="Close">✕</button>
         </div>
         <div className={`wheel-stage ${won ? 'has-win' : ''}`} style={won ? { ['--win' as string]: RARITY_COLOR[won.rarity] } : undefined}>
-          <WheelSvg wheel={wheel} owned={owned} rotation={rotation} spinning={spinning} />
+          <WheelSvg wheel={wheel} slots={slots} owned={owned} rotation={rotation} spinning={spinning} />
           {won && <div className="win-burst" aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <i key={i} style={{ ['--a' as string]: `${i * 25.7}deg`, ['--d' as string]: `${(i % 4) * 0.05}s` }} />)}</div>}
         </div>
         {won && (
@@ -247,25 +250,54 @@ function WheelModal({ wheel, owned, onClose }: { wheel: WheelDef; owned: string[
             <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => run(() => api.equipItem(won.kind, won.id), 'Equipped')}>Equip</button>
           </div>
         )}
-        {!me ? <Link to="/login?next=/shop" className="btn btn-primary btn-block">Log in to spin</Link> : pool.length === 0 ? (
-          <p className="notice">You already own everything on this wheel.</p>
-        ) : (
+        {result && result.kind !== 'won' && (
+          <div className={`won lost ${result.kind}`}>
+            <ItemArt item={result.item} size={56} baseAvatar={me?.avatar} />
+            <div>
+              <small className="muted">{result.kind === 'refund' ? 'Already owned — consolation' : 'Already owned'}</small>
+              <b>{result.kind === 'refund' ? `+${money(result.refund)} back to your balance` : `You lost — you already have ${result.item.name}`}</b>
+            </div>
+          </div>
+        )}
+        {!me ? <Link to="/login?next=/shop" className="btn btn-primary btn-block">Log in to spin</Link> : (
           <button className="btn btn-primary btn-block btn-lg spin-btn" disabled={busy || spinning || me.balance < wheel.price} onClick={spin}>
-            {spinning ? 'Spinning…' : me.balance < wheel.price ? `Need ${money(wheel.price)}` : won ? `Spin again · ${money(wheel.price)}` : `Spin · ${money(wheel.price)}`}
+            {spinning ? 'Spinning…' : me.balance < wheel.price ? `Need ${money(wheel.price)}` : result ? `Spin again · ${money(wheel.price)}` : `Spin · ${money(wheel.price)}`}
           </button>
         )}
         <details className="odds">
           <summary>Chances</summary>
           <ul>
-            {wheel.slots.map((s) => {
-              const it = itemById(s.item)!
+            {slots.map((s) => {
+              const it = itemById(s.item)
+              if (!it) return null
               const have = owned.includes(s.item)
-              return <li key={s.item}><span style={{ color: RARITY_COLOR[it.rarity] }}>{it.name}</span><span className="muted">{have ? 'owned' : `${((s.weight / total) * 100).toFixed(1)}%`}</span></li>
+              return <li key={s.item}><span style={{ color: RARITY_COLOR[it.rarity] }}>{it.name}</span><span className="muted">{`${((s.weight / total) * 100).toFixed(1)}%`}{have ? ` · ${ownedText}` : ''}</span></li>
             })}
           </ul>
-          <small className="muted">Cosmetics only. You never win an item you already own.</small>
+          <small className="muted">Cosmetics only. New items every day at 00:00 UTC. Landing on something you own: {wheel.ownedRefund > 0 ? `you get ${money(wheel.ownedRefund)} back` : 'you lose the spin'}.</small>
         </details>
       </div>
+    </div>
+  )
+}
+
+/** Countdown to the next 00:00 UTC, when the wheels get new items. */
+function ResetTimer({ onReset }: { onReset: () => void }) {
+  const next = () => { const d = new Date(); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1) }
+  const [left, setLeft] = useState(() => next() - Date.now())
+  useEffect(() => {
+    const t = setInterval(() => {
+      const l = next() - Date.now()
+      setLeft((prev) => { if (l > prev) onReset(); return l }) // passed midnight -> new wheels
+    }, 1000)
+    return () => clearInterval(t)
+  }, [onReset])
+  const sec = Math.max(0, Math.floor(left / 1000))
+  const parts = [Math.floor(sec / 3600), Math.floor((sec % 3600) / 60), sec % 60].map((n) => String(n).padStart(2, '0'))
+  return (
+    <div className="reset-timer" aria-label={`New wheels in ${parts.join(':')}`}>
+      <span className="reset-label">New wheels in</span>
+      {parts.map((p, i) => <span key={i} className="reset-box"><b>{p}</b><small>{['hrs', 'min', 'sec'][i]}</small></span>)}
     </div>
   )
 }
@@ -280,6 +312,7 @@ export default function Shop() {
   const [rarity, setRarity] = useState<Rarity | 'all'>('all')
   const [showAll, setShowAll] = useState(false)
   const [openWheel, setOpenWheel] = useState<WheelDef | null>(null)
+  const { data: today, reload: reloadWheels } = useLive(() => api.wheelsToday(), [], { day: '', slots: {} } as WheelsToday)
   const [gift, setGift] = useState<{ items: ShopItem[]; initial: ShopItem | null } | null>(null)
   const featuredMode = style === 'all' && rarity === 'all' && !showAll
   const avatars = useMemo(
@@ -317,12 +350,15 @@ export default function Shop() {
 
       {tab === 'cosmetics' ? (
         <>
-          <h2 className="section-title">Wheels of Fortune</h2>
+          <div className="section-head wheels-head">
+            <h2 className="section-title">Wheels of Fortune</h2>
+            <ResetTimer onReset={reloadWheels} />
+          </div>
           <div className="wheel-grid">
             {WHEELS.map((w) => (
               <button key={w.id} className="wheel-card" style={{ ['--wc' as string]: w.color }} onClick={() => setOpenWheel(w)}>
                 <div className="wheel-card-head"><b>{w.name}</b><span className="price-pill">{money(w.price)}</span></div>
-                <div className="wheel-card-wheel"><WheelSvg wheel={w} owned={owned} rotation={0} idle /></div>
+                <div className="wheel-card-wheel"><WheelSvg wheel={w} slots={today.slots[w.id] ?? []} owned={owned} rotation={0} idle /></div>
                 <span className="wheel-cta">Spin now</span>
                 <small className="muted">{w.tagline}</small>
               </button>
@@ -341,10 +377,8 @@ export default function Shop() {
               <button role="radio" aria-checked={style === 'all'} className={style === 'all' ? 'on' : ''} onClick={() => setStyle('all')}>All</button>
               {(Object.keys(STYLE_LABEL) as AvatarStyle[]).map((s) => <button key={s} role="radio" aria-checked={style === s} className={style === s ? 'on' : ''} onClick={() => setStyle(s)}>{STYLE_LABEL[s]}</button>)}
             </div>
-            <select aria-label="Rarity" value={rarity} onChange={(e) => setRarity(e.target.value as Rarity | 'all')}>
-              <option value="all">All rarities</option>
-              {RARITIES.map((r) => <option key={r} value={r}>{r[0].toUpperCase() + r.slice(1)}</option>)}
-            </select>
+            <Select ariaLabel="Rarity" value={rarity} onChange={setRarity}
+              options={[{ value: 'all' as const, label: 'All rarities' }, ...RARITIES.map((r) => ({ value: r, label: r[0].toUpperCase() + r.slice(1), color: RARITY_COLOR[r] }))]} />
           </div>
           {featuredMode && <p className="muted small featured-note">★ Featured avatars</p>}
           <div className="item-grid">
@@ -371,7 +405,7 @@ export default function Shop() {
         <Locker owned={owned} />
       )}
 
-      {openWheel && <WheelModal wheel={openWheel} owned={owned} onClose={() => setOpenWheel(null)} />}
+      {openWheel && <WheelModal wheel={openWheel} slots={today.slots[openWheel.id] ?? []} owned={owned} onClose={() => setOpenWheel(null)} />}
       {gift && <GiftModal items={gift.items} initial={gift.initial} onClose={() => setGift(null)} />}
     </>
   )

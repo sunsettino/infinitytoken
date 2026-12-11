@@ -9,7 +9,7 @@ insert into public.shop_items (id, kind, name, price, rarity, active) values
   ('av_thumbs_7', 'avatar', 'Thumb Zen', 100, 'rare', true),
   ('av_thumbs_8', 'avatar', 'Thumb Frost', 100, 'rare', true),
   ('av_thumbs_9', 'avatar', 'Thumb Jinx', 100, 'rare', true),
-  ('av_thumbs_10', 'avatar', 'Thumb Onyx', 200, 'epic', true),
+  ('av_thumbs_10', 'avatar', 'Thumb Onyx', 275, 'mythic', true),
   ('av_pixelArt_1', 'avatar', 'Pixel Blaze', 0, 'common', true),
   ('av_pixelArt_2', 'avatar', 'Pixel Nova', 0, 'common', true),
   ('av_pixelArt_3', 'avatar', 'Pixel Echo', 50, 'common', true),
@@ -18,7 +18,7 @@ insert into public.shop_items (id, kind, name, price, rarity, active) values
   ('av_pixelArt_6', 'avatar', 'Pixel Rogue', 100, 'rare', true),
   ('av_pixelArt_7', 'avatar', 'Pixel Zen', 100, 'rare', true),
   ('av_pixelArt_8', 'avatar', 'Pixel Frost', 200, 'epic', true),
-  ('av_pixelArt_9', 'avatar', 'Pixel Jinx', 200, 'epic', true),
+  ('av_pixelArt_9', 'avatar', 'Pixel Jinx', 275, 'mythic', true),
   ('av_pixelArt_10', 'avatar', 'Pixel Onyx', 350, 'legendary', true),
   ('av_bottts_1', 'avatar', 'Bot Blaze', 0, 'common', true),
   ('av_bottts_2', 'avatar', 'Bot Nova', 0, 'common', true),
@@ -27,7 +27,7 @@ insert into public.shop_items (id, kind, name, price, rarity, active) values
   ('av_bottts_5', 'avatar', 'Bot Ghost', 100, 'rare', true),
   ('av_bottts_6', 'avatar', 'Bot Rogue', 100, 'rare', true),
   ('av_bottts_7', 'avatar', 'Bot Zen', 200, 'epic', true),
-  ('av_bottts_8', 'avatar', 'Bot Frost', 200, 'epic', true),
+  ('av_bottts_8', 'avatar', 'Bot Frost', 275, 'mythic', true),
   ('av_bottts_9', 'avatar', 'Bot Jinx', 350, 'legendary', true),
   ('av_bottts_10', 'avatar', 'Bot Onyx', 350, 'legendary', true),
   ('av_lorelei_1', 'avatar', 'Lorelei Blaze', 0, 'common', true),
@@ -38,7 +38,7 @@ insert into public.shop_items (id, kind, name, price, rarity, active) values
   ('av_lorelei_6', 'avatar', 'Lorelei Rogue', 100, 'rare', true),
   ('av_lorelei_7', 'avatar', 'Lorelei Zen', 200, 'epic', true),
   ('av_lorelei_8', 'avatar', 'Lorelei Frost', 200, 'epic', true),
-  ('av_lorelei_9', 'avatar', 'Lorelei Jinx', 200, 'epic', true),
+  ('av_lorelei_9', 'avatar', 'Lorelei Jinx', 275, 'mythic', true),
   ('av_lorelei_10', 'avatar', 'Lorelei Onyx', 350, 'legendary', true),
   ('av_notionists_1', 'avatar', 'Sketch Blaze', 0, 'common', true),
   ('av_notionists_2', 'avatar', 'Sketch Nova', 0, 'common', true),
@@ -47,7 +47,7 @@ insert into public.shop_items (id, kind, name, price, rarity, active) values
   ('av_notionists_5', 'avatar', 'Sketch Ghost', 100, 'rare', true),
   ('av_notionists_6', 'avatar', 'Sketch Rogue', 200, 'epic', true),
   ('av_notionists_7', 'avatar', 'Sketch Zen', 200, 'epic', true),
-  ('av_notionists_8', 'avatar', 'Sketch Frost', 200, 'epic', true),
+  ('av_notionists_8', 'avatar', 'Sketch Frost', 275, 'mythic', true),
   ('av_notionists_9', 'avatar', 'Sketch Jinx', 350, 'legendary', true),
   ('av_notionists_10', 'avatar', 'Sketch Onyx', 350, 'legendary', true),
   ('av_openPeeps_1', 'avatar', 'Peep Blaze', 0, 'common', true),
@@ -57,7 +57,7 @@ insert into public.shop_items (id, kind, name, price, rarity, active) values
   ('av_openPeeps_5', 'avatar', 'Peep Ghost', 100, 'rare', true),
   ('av_openPeeps_6', 'avatar', 'Peep Rogue', 200, 'epic', true),
   ('av_openPeeps_7', 'avatar', 'Peep Zen', 200, 'epic', true),
-  ('av_openPeeps_8', 'avatar', 'Peep Frost', 200, 'epic', true),
+  ('av_openPeeps_8', 'avatar', 'Peep Frost', 275, 'mythic', true),
   ('av_openPeeps_9', 'avatar', 'Peep Jinx', 350, 'legendary', true),
   ('av_openPeeps_10', 'avatar', 'Peep Onyx', 350, 'legendary', true),
   ('dec_neon_arcs', 'decoration', 'Neon Arcs', 100, 'common', true),
@@ -75,39 +75,24 @@ insert into public.shop_items (id, kind, name, price, rarity, active) values
   ('dec_clown_fiesta', 'decoration', 'Clown Fiesta', 550, 'legendary', true)
 on conflict (id) do update set kind = excluded.kind, name = excluded.name, price = excluded.price, rarity = excluded.rarity, active = true;
 
-insert into public.wheels (id, name, price, active) values
-  ('wheel_starter', 'Starter Wheel', 100, true),
-  ('wheel_elite', 'Elite Wheel', 250, true),
-  ('wheel_legend', 'Legend Wheel', 500, true)
-on conflict (id) do update set name = excluded.name, price = excluded.price, active = true;
+insert into public.wheels (id, name, price, owned_refund, active) values
+  ('wheel_starter', 'Starter Wheel', 100, 0, true),
+  ('wheel_elite', 'Elite Wheel', 250, 0, true),
+  ('wheel_legend', 'Legend Wheel', 500, 100, true)
+on conflict (id) do update set name = excluded.name, price = excluded.price, owned_refund = excluded.owned_refund, active = true;
 update public.wheels set active = false where id not in ('wheel_starter', 'wheel_elite', 'wheel_legend');
 
-delete from public.wheel_slots;
-insert into public.wheel_slots (wheel_id, item_id, weight) values
-  ('wheel_starter', 'av_thumbs_3', 40),
-  ('wheel_starter', 'av_pixelArt_3', 40),
-  ('wheel_starter', 'av_bottts_3', 40),
-  ('wheel_starter', 'av_lorelei_3', 40),
-  ('wheel_starter', 'av_thumbs_7', 24),
-  ('wheel_starter', 'av_pixelArt_5', 24),
-  ('wheel_starter', 'dec_neon_arcs', 40),
-  ('wheel_starter', 'dec_sticker_party', 40),
-  ('wheel_elite', 'av_lorelei_4', 24),
-  ('wheel_elite', 'av_notionists_4', 24),
-  ('wheel_elite', 'av_thumbs_10', 10),
-  ('wheel_elite', 'av_pixelArt_8', 10),
-  ('wheel_elite', 'dec_pastel_web', 24),
-  ('wheel_elite', 'dec_heartbeat', 24),
-  ('wheel_elite', 'dec_kitsune', 10),
-  ('wheel_elite', 'dec_fairy_lights', 10),
-  ('wheel_legend', 'av_bottts_7', 10),
-  ('wheel_legend', 'av_pixelArt_10', 4),
-  ('wheel_legend', 'av_bottts_9', 4),
-  ('wheel_legend', 'dec_black_widow', 10),
-  ('wheel_legend', 'dec_wildfire', 6),
-  ('wheel_legend', 'dec_ink_blossom', 4),
-  ('wheel_legend', 'dec_sakura_tree', 4),
-  ('wheel_legend', 'dec_clown_fiesta', 4);
+-- daily recipes: how many random items of each rarity every wheel gets
+delete from public.wheel_rules;
+insert into public.wheel_rules (wheel_id, rarity, slots) values
+  ('wheel_starter', 'common', 5),
+  ('wheel_starter', 'rare', 3),
+  ('wheel_elite', 'rare', 4),
+  ('wheel_elite', 'epic', 3),
+  ('wheel_elite', 'mythic', 1),
+  ('wheel_legend', 'epic', 3),
+  ('wheel_legend', 'mythic', 1),
+  ('wheel_legend', 'legendary', 4);
 
 -- items no longer in the catalog: refund shop purchases, unequip, then delete
 do $$ declare r record; begin
@@ -119,3 +104,6 @@ end $$;
 update public.profiles set avatar = null where avatar is not null and avatar not in ('av_thumbs_1', 'av_thumbs_2', 'av_thumbs_3', 'av_thumbs_4', 'av_thumbs_5', 'av_thumbs_6', 'av_thumbs_7', 'av_thumbs_8', 'av_thumbs_9', 'av_thumbs_10', 'av_pixelArt_1', 'av_pixelArt_2', 'av_pixelArt_3', 'av_pixelArt_4', 'av_pixelArt_5', 'av_pixelArt_6', 'av_pixelArt_7', 'av_pixelArt_8', 'av_pixelArt_9', 'av_pixelArt_10', 'av_bottts_1', 'av_bottts_2', 'av_bottts_3', 'av_bottts_4', 'av_bottts_5', 'av_bottts_6', 'av_bottts_7', 'av_bottts_8', 'av_bottts_9', 'av_bottts_10', 'av_lorelei_1', 'av_lorelei_2', 'av_lorelei_3', 'av_lorelei_4', 'av_lorelei_5', 'av_lorelei_6', 'av_lorelei_7', 'av_lorelei_8', 'av_lorelei_9', 'av_lorelei_10', 'av_notionists_1', 'av_notionists_2', 'av_notionists_3', 'av_notionists_4', 'av_notionists_5', 'av_notionists_6', 'av_notionists_7', 'av_notionists_8', 'av_notionists_9', 'av_notionists_10', 'av_openPeeps_1', 'av_openPeeps_2', 'av_openPeeps_3', 'av_openPeeps_4', 'av_openPeeps_5', 'av_openPeeps_6', 'av_openPeeps_7', 'av_openPeeps_8', 'av_openPeeps_9', 'av_openPeeps_10', 'dec_neon_arcs', 'dec_sticker_party', 'dec_golden_crown', 'dec_pastel_web', 'dec_void_beast', 'dec_heartbeat', 'dec_kitsune', 'dec_fairy_lights', 'dec_black_widow', 'dec_wildfire', 'dec_ink_blossom', 'dec_sakura_tree', 'dec_clown_fiesta');
 update public.profiles set decoration = null where decoration is not null and decoration not in ('av_thumbs_1', 'av_thumbs_2', 'av_thumbs_3', 'av_thumbs_4', 'av_thumbs_5', 'av_thumbs_6', 'av_thumbs_7', 'av_thumbs_8', 'av_thumbs_9', 'av_thumbs_10', 'av_pixelArt_1', 'av_pixelArt_2', 'av_pixelArt_3', 'av_pixelArt_4', 'av_pixelArt_5', 'av_pixelArt_6', 'av_pixelArt_7', 'av_pixelArt_8', 'av_pixelArt_9', 'av_pixelArt_10', 'av_bottts_1', 'av_bottts_2', 'av_bottts_3', 'av_bottts_4', 'av_bottts_5', 'av_bottts_6', 'av_bottts_7', 'av_bottts_8', 'av_bottts_9', 'av_bottts_10', 'av_lorelei_1', 'av_lorelei_2', 'av_lorelei_3', 'av_lorelei_4', 'av_lorelei_5', 'av_lorelei_6', 'av_lorelei_7', 'av_lorelei_8', 'av_lorelei_9', 'av_lorelei_10', 'av_notionists_1', 'av_notionists_2', 'av_notionists_3', 'av_notionists_4', 'av_notionists_5', 'av_notionists_6', 'av_notionists_7', 'av_notionists_8', 'av_notionists_9', 'av_notionists_10', 'av_openPeeps_1', 'av_openPeeps_2', 'av_openPeeps_3', 'av_openPeeps_4', 'av_openPeeps_5', 'av_openPeeps_6', 'av_openPeeps_7', 'av_openPeeps_8', 'av_openPeeps_9', 'av_openPeeps_10', 'dec_neon_arcs', 'dec_sticker_party', 'dec_golden_crown', 'dec_pastel_web', 'dec_void_beast', 'dec_heartbeat', 'dec_kitsune', 'dec_fairy_lights', 'dec_black_widow', 'dec_wildfire', 'dec_ink_blossom', 'dec_sakura_tree', 'dec_clown_fiesta');
 delete from public.shop_items where id not in ('av_thumbs_1', 'av_thumbs_2', 'av_thumbs_3', 'av_thumbs_4', 'av_thumbs_5', 'av_thumbs_6', 'av_thumbs_7', 'av_thumbs_8', 'av_thumbs_9', 'av_thumbs_10', 'av_pixelArt_1', 'av_pixelArt_2', 'av_pixelArt_3', 'av_pixelArt_4', 'av_pixelArt_5', 'av_pixelArt_6', 'av_pixelArt_7', 'av_pixelArt_8', 'av_pixelArt_9', 'av_pixelArt_10', 'av_bottts_1', 'av_bottts_2', 'av_bottts_3', 'av_bottts_4', 'av_bottts_5', 'av_bottts_6', 'av_bottts_7', 'av_bottts_8', 'av_bottts_9', 'av_bottts_10', 'av_lorelei_1', 'av_lorelei_2', 'av_lorelei_3', 'av_lorelei_4', 'av_lorelei_5', 'av_lorelei_6', 'av_lorelei_7', 'av_lorelei_8', 'av_lorelei_9', 'av_lorelei_10', 'av_notionists_1', 'av_notionists_2', 'av_notionists_3', 'av_notionists_4', 'av_notionists_5', 'av_notionists_6', 'av_notionists_7', 'av_notionists_8', 'av_notionists_9', 'av_notionists_10', 'av_openPeeps_1', 'av_openPeeps_2', 'av_openPeeps_3', 'av_openPeeps_4', 'av_openPeeps_5', 'av_openPeeps_6', 'av_openPeeps_7', 'av_openPeeps_8', 'av_openPeeps_9', 'av_openPeeps_10', 'dec_neon_arcs', 'dec_sticker_party', 'dec_golden_crown', 'dec_pastel_web', 'dec_void_beast', 'dec_heartbeat', 'dec_kitsune', 'dec_fairy_lights', 'dec_black_widow', 'dec_wildfire', 'dec_ink_blossom', 'dec_sakura_tree', 'dec_clown_fiesta');
+
+-- draw today's wheels with the current catalog
+select public._rotate_wheels(true);

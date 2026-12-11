@@ -5,6 +5,7 @@ import { Logo } from '../components'
 import { DEMO_MODE, REGIONS } from '../config'
 import { errMsg, useAuth, useToast } from '../lib'
 import type { Me } from '../types'
+import { Select, opts } from '../ui/Select'
 
 function useNext() {
   const [sp] = useSearchParams()
@@ -146,7 +147,7 @@ export function Register() {
         <label>Password<input type="password" value={f.password} onChange={set('password')} autoComplete="new-password" required minLength={8} /><small className="muted">At least 8 characters.</small></label>
         <label>Epic Games username<input value={f.epic_name} onChange={set('epic_name')} required maxLength={32} /><small className="muted">Opponents use it to add you in Fortnite.</small></label>
         <label>Region
-          <select value={f.region} onChange={set('region')}>{REGIONS.map((r) => <option key={r}>{r}</option>)}</select>
+          <Select ariaLabel="Region" value={f.region} onChange={(v) => setF((p) => ({ ...p, region: v }))} options={opts(REGIONS)} />
         </label>
         <label className="check"><input type="checkbox" checked={age} onChange={(e) => setAge(e.target.checked)} /> I am 18 or older and accept the <Link to="/rules" className="link">rules & terms</Link>.</label>
         {error && <p className="form-error" role="alert">{error}</p>}
@@ -183,7 +184,7 @@ export function Welcome() {
       <form onSubmit={submit} className="form">
         {autoName && <label>Username<input value={f.username} onChange={(e) => { const v = e.target.value; setF((p) => ({ ...p, username: v })) }} required minLength={3} maxLength={16} pattern="[A-Za-z0-9_]+" title="Letters, numbers and _" /><small className="muted">Shown to other players. Can't be changed later.</small></label>}
         <label>Epic Games username<input value={f.epic_name} onChange={(e) => { const v = e.target.value; setF((p) => ({ ...p, epic_name: v })) }} required maxLength={32} /></label>
-        <label>Region<select value={f.region} onChange={(e) => { const v = e.target.value; setF((p) => ({ ...p, region: v })) }}>{REGIONS.map((r) => <option key={r}>{r}</option>)}</select></label>
+        <label>Region<Select ariaLabel="Region" value={f.region} onChange={(v) => setF((p) => ({ ...p, region: v }))} options={opts(REGIONS)} /></label>
         <label className="check"><input type="checkbox" checked={age} onChange={(e) => setAge(e.target.checked)} /> I am 18 or older and accept the <Link to="/rules" className="link">rules & terms</Link>.</label>
         {error && <p className="form-error" role="alert">{error}</p>}
         <button className="btn btn-primary btn-block" disabled={busy}>{busy ? 'Saving…' : 'Start playing'}</button>

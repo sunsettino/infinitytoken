@@ -14,7 +14,12 @@ export interface AvatarItem { id: string; kind: 'avatar'; name: string; price: n
 /** file = animated image in public/decorations, square, drawn at 120% of the avatar and centred on it */
 export interface DecoItem { id: string; kind: 'decoration'; name: string; price: number; rarity: Rarity; file: string }
 export type ShopItem = AvatarItem | DecoItem
-export interface WheelDef { id: string; name: string; price: number; tagline: string; color: string; slots: { item: string; weight: number }[] }
+export interface WheelSlot { item: string; weight: number }
+/**
+ * A wheel's contents change every day at 00:00 UTC: the server draws `rules[rarity]` random paid items of each rarity.
+ * Landing on an item you already own: you get `ownedRefund` cents back (0 = you just lose the spin).
+ */
+export interface WheelDef { id: string; name: string; price: number; tagline: string; color: string; rules: Partial<Record<Rarity, number>>; ownedRefund: number }
 
 export const RARITY_COLOR: Record<Rarity, string> = { common: '#8c93a8', rare: '#35a2ff', epic: '#b06bff', mythic: '#ff4d6a', legendary: '#ffb547' }
 /** avatar prices */
@@ -25,12 +30,12 @@ const DECO_PRICE: Record<Rarity, number> = { common: 100, rare: 200, epic: 300, 
 const BGS = ['ff7a59', '5b7cfa', '9b5de5', 'f15bb5', '00bbf9', '00c49a', 'fee440', 'ef476f', '3a86ff', 'ff9f1c', '2ec4b6', 'e63946']
 const NAMES = ['Blaze', 'Nova', 'Echo', 'Viper', 'Ghost', 'Rogue', 'Zen', 'Frost', 'Jinx', 'Onyx']
 const STYLES: { style: AvatarStyle; label: string; rarities: Rarity[] }[] = [
-  { style: 'thumbs', label: 'Thumb', rarities: ['common', 'common', 'common', 'common', 'common', 'common', 'rare', 'rare', 'rare', 'epic'] },
-  { style: 'pixelArt', label: 'Pixel', rarities: ['common', 'common', 'common', 'common', 'rare', 'rare', 'rare', 'epic', 'epic', 'legendary'] },
-  { style: 'bottts', label: 'Bot', rarities: ['common', 'common', 'common', 'rare', 'rare', 'rare', 'epic', 'epic', 'legendary', 'legendary'] },
-  { style: 'lorelei', label: 'Lorelei', rarities: ['common', 'common', 'common', 'rare', 'rare', 'rare', 'epic', 'epic', 'epic', 'legendary'] },
-  { style: 'notionists', label: 'Sketch', rarities: ['common', 'common', 'common', 'rare', 'rare', 'epic', 'epic', 'epic', 'legendary', 'legendary'] },
-  { style: 'openPeeps', label: 'Peep', rarities: ['common', 'common', 'rare', 'rare', 'rare', 'epic', 'epic', 'epic', 'legendary', 'legendary'] },
+  { style: 'thumbs', label: 'Thumb', rarities: ['common', 'common', 'common', 'common', 'common', 'common', 'rare', 'rare', 'rare', 'mythic'] },
+  { style: 'pixelArt', label: 'Pixel', rarities: ['common', 'common', 'common', 'common', 'rare', 'rare', 'rare', 'epic', 'mythic', 'legendary'] },
+  { style: 'bottts', label: 'Bot', rarities: ['common', 'common', 'common', 'rare', 'rare', 'rare', 'epic', 'mythic', 'legendary', 'legendary'] },
+  { style: 'lorelei', label: 'Lorelei', rarities: ['common', 'common', 'common', 'rare', 'rare', 'rare', 'epic', 'epic', 'mythic', 'legendary'] },
+  { style: 'notionists', label: 'Sketch', rarities: ['common', 'common', 'common', 'rare', 'rare', 'epic', 'epic', 'mythic', 'legendary', 'legendary'] },
+  { style: 'openPeeps', label: 'Peep', rarities: ['common', 'common', 'rare', 'rare', 'rare', 'epic', 'epic', 'mythic', 'legendary', 'legendary'] },
 ]
 /** First two of each style are free so every new player can personalise their profile. */
 const FREE_PER_STYLE = 2
@@ -78,29 +83,13 @@ export const FEATURED_AVATARS: AvatarItem[] = [
 export const ITEMS: ShopItem[] = [...AVATARS, ...DECORATIONS]
 export const itemById = (id: string | null | undefined): ShopItem | undefined => (id ? ITEMS.find((i) => i.id === id) : undefined)
 
-const WEIGHT: Record<Rarity, number> = { common: 40, rare: 24, epic: 10, mythic: 6, legendary: 4 }
-const slot = (id: string) => ({ item: id, weight: WEIGHT[itemById(id)!.rarity] })
-/** Paid avatars of a rarity, interleaved across styles so each wheel mixes different looks. */
-const paid = (r: Rarity) => {
-  const byStyle = STYLES.map((s) => AVATARS.filter((a) => a.style === s.style && a.price > 0 && a.rarity === r).map((a) => a.id))
-  const out: string[] = []
-  for (let i = 0; byStyle.some((l) => i < l.length); i++) for (const l of byStyle) if (i < l.length) out.push(l[i])
-  return out
-}
+/** Chance weight of a wheel slot by rarity. Must match public._rarity_weight() in supabase/shop.sql. */
+export const WEIGHT: Record<Rarity, number> = { common: 40, rare: 24, epic: 10, mythic: 6, legendary: 4 }
 
-/** Wheels give cosmetics only (never credits). The server only lands on items you don't own yet. */
+/** Cosmetics only. Contents rotate daily at 00:00 UTC (see WheelDef). */
 export const WHEELS: WheelDef[] = [
-  {
-    id: 'wheel_starter', name: 'Starter Wheel', price: 100, tagline: 'Common & rare avatars', color: '#35a2ff',
-    slots: [...paid('common').slice(0, 4), ...paid('rare').slice(0, 2), 'dec_neon_arcs', 'dec_sticker_party'].map(slot),
-  },
-  {
-    id: 'wheel_elite', name: 'Elite Wheel', price: 250, tagline: 'Rare & epic avatars and decorations', color: '#b06bff',
-    slots: [...paid('rare').slice(3, 5), ...paid('epic').slice(0, 2), 'dec_pastel_web', 'dec_heartbeat', 'dec_kitsune', 'dec_fairy_lights'].map(slot),
-  },
-  {
-    id: 'wheel_legend', name: 'Legend Wheel', price: 500, tagline: 'Epic, mythic & legendary', color: '#ffb547',
-    slots: [...paid('epic').slice(2, 3), ...paid('legendary').slice(0, 2), 'dec_black_widow', 'dec_wildfire', 'dec_ink_blossom', 'dec_sakura_tree', 'dec_clown_fiesta'].map(slot),
-  },
+  { id: 'wheel_starter', name: 'Starter Wheel', price: 100, tagline: 'Common & rare', color: '#35a2ff', rules: { common: 5, rare: 3 }, ownedRefund: 0 },
+  { id: 'wheel_elite', name: 'Elite Wheel', price: 250, tagline: 'Rare, epic & a mythic', color: '#b06bff', rules: { rare: 4, epic: 3, mythic: 1 }, ownedRefund: 0 },
+  { id: 'wheel_legend', name: 'Legend Wheel', price: 500, tagline: 'Epic, mythic & legendary', color: '#ffb547', rules: { epic: 3, mythic: 1, legendary: 4 }, ownedRefund: 100 },
 ]
 export const wheelById = (id: string) => WHEELS.find((w) => w.id === id)

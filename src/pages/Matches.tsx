@@ -5,6 +5,7 @@ import { Empty, MatchCard } from '../components'
 import { GAMES, MAX_ENTRY, MIN_ENTRY, PLATFORM_FEE, PLATFORMS, REGIONS, gameById, mapCode, modesForSize, sizeLabel } from '../config'
 import { money, prizeFor, useAction, useAuth, useLive } from '../lib'
 import type { MatchStatus, Team } from '../types'
+import { Select, opts } from '../ui/Select'
 
 export function Lobby() {
   const [sp, setSp] = useSearchParams()
@@ -34,15 +35,9 @@ export function Lobby() {
             </button>
           ))}
         </div>
-        <select aria-label="Region" value={region} onChange={(e) => setParam('region', e.target.value)}>
-          <option value="">All regions</option>
-          {REGIONS.map((r) => <option key={r}>{r}</option>)}
-        </select>
-        <select aria-label="Status" value={status} onChange={(e) => setParam('status', e.target.value === 'open' ? '' : e.target.value)}>
-          <option value="open">Open</option>
-          <option value="in_progress">Live</option>
-          <option value="completed">Completed</option>
-        </select>
+        <Select ariaLabel="Region" value={region} onChange={(v) => setParam('region', v)} options={[{ value: '', label: 'All regions' }, ...opts(REGIONS)]} />
+        <Select ariaLabel="Status" value={status} onChange={(v) => setParam('status', v === 'open' ? '' : v)}
+          options={[{ value: 'open', label: 'Open', color: '#c6ff3d' }, { value: 'in_progress', label: 'Live', color: '#35d0ff' }, { value: 'completed', label: 'Completed', color: '#8c93a8' }]} />
       </div>
       {error && <p className="form-error">{error}</p>}
       {loading && data.length === 0 ? <div className="loading">Loading matches…</div> : data.length === 0 ? (
@@ -115,9 +110,7 @@ export function RosterPicker({ size, teamId, setTeamId, roster, setRoster, exclu
   return (
     <fieldset className="roster">
       <legend>Team & roster ({roster.length}/{size})</legend>
-      <select value={teamId ?? ''} onChange={(e) => pick(e.target.value)} aria-label="Team">
-        {eligible.map((t) => <option key={t.id} value={t.id}>[{t.tag}] {t.name}</option>)}
-      </select>
+      <Select ariaLabel="Team" className="block" value={teamId ?? ''} onChange={pick} options={eligible.map((t) => ({ value: t.id, label: `[${t.tag}] ${t.name}`, hint: `${t.members.length} players` }))} />
       <div className="roster-list">
         {team?.members.map((m) => {
           const inRoster = roster.includes(m.user_id)
@@ -184,7 +177,7 @@ export function CreateMatch() {
       <h1>Create match</h1>
       <form className="form card" onSubmit={submit}>
         <label>Game
-          <select value="fortnite" disabled>{GAMES.map((g) => <option key={g.id} value={g.id}>{g.name}{g.available ? '' : ' (soon)'}</option>)}</select>
+          <Select ariaLabel="Game" value="fortnite" onChange={() => {}} options={GAMES.map((g) => ({ value: g.id, label: g.name, color: g.accent, disabled: !g.available, hint: g.available ? undefined : 'soon' }))} />
         </label>
         <div className="form-row">
           <label>Team size
@@ -195,13 +188,13 @@ export function CreateMatch() {
             </div>
           </label>
           <label>First to
-            <select value={f.first_to} onChange={(e) => { const v = Number(e.target.value); setF((p) => ({ ...p, first_to: v })) }}>{game.firstTo.map((n) => <option key={n} value={n}>{n}</option>)}</select>
+            <Select ariaLabel="First to" value={f.first_to} onChange={(v) => setF((p) => ({ ...p, first_to: v }))} options={opts(game.firstTo, (n) => `First to ${n}`)} />
           </label>
         </div>
         <div className="form-row">
-          <label>Mode<select value={f.mode} onChange={(e) => { const v = e.target.value; setF((p) => ({ ...p, mode: v })) }}>{modes.map((m) => <option key={m}>{m}</option>)}</select></label>
-          <label>Region<select value={f.region} onChange={(e) => { const v = e.target.value; setF((p) => ({ ...p, region: v })) }}>{REGIONS.map((r) => <option key={r}>{r}</option>)}</select></label>
-          <label>Platform<select value={f.platform} onChange={(e) => { const v = e.target.value; setF((p) => ({ ...p, platform: v })) }}>{PLATFORMS.map((r) => <option key={r}>{r}</option>)}</select></label>
+          <label>Mode<Select ariaLabel="Mode" value={f.mode} onChange={(v) => setF((p) => ({ ...p, mode: v }))} options={opts(modes)} /></label>
+          <label>Region<Select ariaLabel="Region" value={f.region} onChange={(v) => setF((p) => ({ ...p, region: v }))} options={opts(REGIONS)} /></label>
+          <label>Platform<Select ariaLabel="Platform" value={f.platform} onChange={(v) => setF((p) => ({ ...p, platform: v }))} options={opts(PLATFORMS)} /></label>
         </div>
         <label>Entry fee per player
           <div className="input-prefix"><span>{money(0)[0]}</span>

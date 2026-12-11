@@ -6,6 +6,7 @@ import { ago, money, prizeFor, useAuth, useLive } from './lib'
 import { itemById } from './shop/catalog'
 import { AvatarImg, DecorationLayer } from './shop/art'
 import { isStaff, type Match } from './types'
+import { Select } from './ui/Select'
 
 export function Logo() {
   return (
@@ -116,16 +117,15 @@ const NavIcon = ({ d }: { d: ReactNode }) => (
 
 function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { me } = useAuth()
+  const [game, setGame] = useState('fortnite')
   return (
     <>
       <aside className={`sidebar ${open ? 'open' : ''}`} aria-label="Main navigation">
         <div className="sb-logo"><Logo /></div>
-        <label className="game-select">
-          <span className="sr-only">Game</span>
-          <select defaultValue="fortnite" aria-label="Game">
-            {GAMES.map((g) => <option key={g.id} value={g.id} disabled={!g.available}>{g.short} · {g.name}{g.available ? '' : ' (soon)'}</option>)}
-          </select>
-        </label>
+        <div className="game-select">
+          <Select ariaLabel="Game" value={game} onChange={setGame} className="block"
+            options={GAMES.map((g) => ({ value: g.id, label: `${g.short} · ${g.name}`, color: g.accent, disabled: !g.available, hint: g.available ? undefined : 'soon' }))} />
+        </div>
         <div className="sb-section">Compete</div>
         <NavLink to="/matches" className="sb-link"><NavIcon d={Icon.matches} />Matches</NavLink>
         <NavLink to="/teams" className="sb-link"><NavIcon d={Icon.teams} />Teams</NavLink>

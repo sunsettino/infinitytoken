@@ -5,6 +5,7 @@ import { Empty, statusLabel } from '../components'
 import { sizeLabel } from '../config'
 import { ago, money, useAction, useAuth, useLive } from '../lib'
 import { isStaff } from '../types'
+import { Select } from '../ui/Select'
 
 export default function Admin() {
   const { me } = useAuth()
@@ -58,11 +59,9 @@ export default function Admin() {
                 <td><Link to={`/u/${u.username}`} className="link">{u.username}</Link><br /><small className="muted">{u.epic_name}</small></td>
                 <td>
                   {owner && u.role !== 'owner' && u.id !== me?.id ? (
-                    <select className="tiny" value={u.role} disabled={busy} aria-label={`Role of ${u.username}`}
-                      onChange={(e) => { const r = e.target.value as 'user' | 'admin'; run(() => api.adminSetRole(u.id, r), `${u.username} is now ${r}`) }}>
-                      <option value="user">user</option>
-                      <option value="admin">admin</option>
-                    </select>
+                    <Select size="sm" ariaLabel={`Role of ${u.username}`} value={u.role as 'user' | 'admin'} disabled={busy}
+                      onChange={(r) => run(() => api.adminSetRole(u.id, r), `${u.username} is now ${r}`)}
+                      options={[{ value: 'user', label: 'user' }, { value: 'admin', label: 'admin', color: '#ff4d6a' }]} />
                   ) : <span className={u.role === 'owner' ? 'chip chip-owner' : ''}>{u.role}</span>}
                 </td>
                 <td className="right">{money(u.balance)}</td>
