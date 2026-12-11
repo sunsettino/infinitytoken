@@ -17,6 +17,12 @@ export interface Backend {
   register(input: RegisterInput): Promise<void>
   login(email: string, password: string): Promise<void>
   logout(): Promise<void>
+  loginWithGoogle(): Promise<void>
+  /** 6-digit code sent by email at signup */
+  verifyEmailCode(email: string, code: string): Promise<void>
+  resendEmailCode(email: string): Promise<void>
+  /** first login (e.g. Google): choose username once + Epic name */
+  completeProfile(username: string, epic_name: string, region: string): Promise<void>
   updateProfile(patch: { epic_name: string; region: string }): Promise<void>
 
   // profiles

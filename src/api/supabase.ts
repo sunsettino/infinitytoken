@@ -86,7 +86,7 @@ export class SupabaseBackend implements Backend {
       email: i.email, password: i.password,
       options: {
         data: { username: i.username, epic_name: i.epic_name, region: i.region },
-        emailRedirectTo: window.location.origin + window.location.pathname,
+        emailRedirectTo: this.redirectUrl(),
       },
     })
     if (error) throw new Error(error.message)
@@ -94,7 +94,25 @@ export class SupabaseBackend implements Backend {
   }
   async login(email: string, password: string) {
     const { error } = await this.sb.auth.signInWithPassword({ email, password })
-    if (error) throw new Error(error.message)
+    if (error) throw new Error(error.code === 'email_not_confirmed' || /not confirmed/i.test(error.message) ? 'CHECK_EMAIL' : error.message)
+  }
+  private redirectUrl() { return window.location.origin + window.location.pathname }
+  async loginWithGoogle() {
+    const { error } = await this.sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: this.redirectUrl() } })
+    if (error) throw new Error(/not enabled|unsupported provider/i.test(error.message) ? 'Google login is not enabled yet.' : error.message)
+  }
+  async verifyEmailCode(email: string, code: string) {
+    const token = code.replace(/\s/g, '')
+    let { error } = await this.sb.auth.verifyOtp({ email, token, type: 'email' })
+    if (error) ({ error } = await this.sb.auth.verifyOtp({ email, token, type: 'signup' }))
+    if (error) throw new Error(/expired|invalid/i.test(error.message) ? 'Code wrong or expired. Request a new one.' : error.message)
+  }
+  async resendEmailCode(email: string) {
+    const { error } = await this.sb.auth.resend({ type: 'signup', email, options: { emailRedirectTo: this.redirectUrl() } })
+    if (error) throw new Error(/rate limit|security purposes/i.test(error.message) ? 'Too many emails. Wait a minute and try again.' : error.message)
+  }
+  async completeProfile(username: string, epic_name: string, region: string) {
+    await this.rpc('complete_profile', { p_username: username, p_epic: epic_name, p_region: region })
   }
   async logout() { await this.sb.auth.signOut() }
   async updateProfile(p: { epic_name: string; region: string }) { await this.rpc('update_profile', { p_epic: p.epic_name, p_region: p.region }) }

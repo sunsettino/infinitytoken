@@ -1,11 +1,11 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { HashRouter, Route, Routes } from 'react-router-dom'
+import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { Empty, Layout, RequireAuth } from './components'
-import { AuthProvider, ToastProvider } from './lib'
+import { AuthProvider, ToastProvider, useAuth } from './lib'
 import { Leaderboard, Profile, Settings, Wallet } from './pages/Account'
 import Admin from './pages/Admin'
-import { Login, Register } from './pages/Auth'
+import { Login, Register, Welcome, needsOnboarding } from './pages/Auth'
 import Home from './pages/Home'
 import MatchRoom from './pages/MatchRoom'
 import { CreateMatch, Lobby } from './pages/Matches'
@@ -13,12 +13,21 @@ import Rules from './pages/Rules'
 import { TeamDetail, Teams } from './pages/Teams'
 import './styles.css'
 
+/** Sends users who logged in with Google (no username / Epic name yet) to the profile step. */
+function OnboardingGate() {
+  const { me } = useAuth()
+  const { pathname } = useLocation()
+  if (needsOnboarding(me) && pathname !== '/welcome' && pathname !== '/rules') return <Navigate to="/welcome" replace />
+  return null
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <HashRouter>
       <ToastProvider>
         <AuthProvider>
           <Layout>
+            <OnboardingGate />
             <Routes>
               <Route path="/" element={<Home />} />
               <Route path="/matches" element={<Lobby />} />
@@ -34,6 +43,7 @@ createRoot(document.getElementById('root')!).render(
               <Route path="/rules" element={<Rules />} />
               <Route path="/login" element={<Login />} />
               <Route path="/register" element={<Register />} />
+              <Route path="/welcome" element={<Welcome />} />
               <Route path="*" element={<Empty title="Page not found" />} />
             </Routes>
           </Layout>

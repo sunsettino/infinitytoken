@@ -311,3 +311,11 @@ input:disabled, select:disabled { opacity: .6; }
   .balance-pill { padding: 6px 10px; font-size: 13px; }
 }
 .chip-owner { background: #c6ff3d1f; color: var(--cash); border-color: #c6ff3d55; }
+.google-btn { gap: 10px; background: #fff; color: #1f1f1f; border-color: #fff; }
+.google-btn:hover:not(:disabled) { background: #f1f1f1; border-color: #f1f1f1; }
+.divider { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 13px; margin: 16px 0; }
+.divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.otp { font-family: var(--head); font-size: 26px; letter-spacing: .4em; text-align: center; }
+.linklike { background: none; border: 0; padding: 0; color: var(--accent-2); font: inherit; }
+.linklike:disabled { color: var(--muted); cursor: default; }
+.auth-card .google-btn { margin-top: 4px; }

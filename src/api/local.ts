@@ -234,6 +234,20 @@ export class LocalBackend implements Backend {
     this.emit()
   }
   async logout() { localStorage.removeItem(SESSION); this.emit() }
+  async loginWithGoogle() { fail('Google login works only on the live site (not in demo mode).') }
+  async verifyEmailCode() { /* demo: accounts are confirmed instantly */ }
+  async resendEmailCode() { /* demo */ }
+  async completeProfile(username: string, epic_name: string, region: string) {
+    const u = this.requireUser()
+    if (!epic_name.trim()) fail('Epic username is required.')
+    if (username && username !== u.username) {
+      if (!/^[A-Za-z0-9_]{3,16}$/.test(username)) fail('Username: 3-16 letters, numbers or _.')
+      if (this.db.users.some((x) => x.id !== u.id && x.username.toLowerCase() === username.toLowerCase())) fail('Username already taken.')
+      u.username = username
+    }
+    u.epic_name = epic_name.trim(); u.region = region
+    this.save()
+  }
   async updateProfile(p: { epic_name: string; region: string }) {
     const u = this.requireUser()
     if (!p.epic_name.trim()) fail('Epic username is required.')
