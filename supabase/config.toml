@@ -1,0 +1,4 @@
+# Supabase CLI settings used when deploying Edge Functions (supabase functions deploy epic)
+[functions.epic]
+# the function checks the caller's session itself (admin.auth.getUser), so the gateway check is off
+verify_jwt = false
