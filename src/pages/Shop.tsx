@@ -61,8 +61,9 @@ function ItemAction({ item, owned, equipped }: { item: ShopItem; owned: boolean;
 
 const saleOf = (item: ShopItem) => (item.kind === 'title' && item.listPrice ? Math.round((1 - item.price / item.listPrice) * 100) : 0)
 
-function ItemCard({ item, owned, equipped, baseAvatar, onGift }: { item: ShopItem; owned: boolean; equipped: boolean; baseAvatar?: string | null; onGift?: (i: ShopItem) => void }) {
-  const sale = saleOf(item)
+/** inLocker: the item is already yours, so no price, discount or sale badge. */
+function ItemCard({ item, owned, equipped, baseAvatar, onGift, inLocker }: { item: ShopItem; owned: boolean; equipped: boolean; baseAvatar?: string | null; onGift?: (i: ShopItem) => void; inLocker?: boolean }) {
+  const sale = inLocker ? 0 : saleOf(item)
   return (
     <div className={`item-card ${item.kind === 'title' ? 'title-card' : ''} ${sale ? 'on-sale' : ''} ${equipped ? 'equipped' : ''}`} style={{ ['--rar' as string]: RARITY_COLOR[item.rarity] }}>
       {sale > 0 && <span className="sale-badge">{sale}% OFF</span>}
@@ -77,12 +78,12 @@ function ItemCard({ item, owned, equipped, baseAvatar, onGift }: { item: ShopIte
       {item.kind === 'title'
         ? <div className="item-art title-big"><TitleText look={{ text: item.name, color: item.color, glow: item.glow }} size={22} /></div>
         : <><div className="item-art"><ItemArt item={item} size={item.kind === 'avatar' ? 96 : 76} baseAvatar={baseAvatar} /></div><div className="item-name">{item.name}</div></>}
-      <div className="item-price">
+      {!inLocker && <div className="item-price">
         {item.price === 0 ? <b className="cash">FREE</b> : <>
           {item.kind === 'title' && item.listPrice ? <s className="list-price">{money(item.listPrice)}</s> : null}
           <b className={sale ? 'sale-price' : undefined}>{money(item.price)}</b>
         </>}
-      </div>
+      </div>}
       {owned && <span className={`owned-tag ${equipped ? 'is-equipped' : ''}`}>{equipped ? '✓ Equipped' : 'Owned'}</span>}
       <ItemAction item={item} owned={owned} equipped={equipped} />
     </div>
@@ -660,7 +661,7 @@ function Locker({ owned, customs }: { owned: string[]; customs: CustomTitle[] })
   const tits = TITLES.filter((t) => owned.includes(t.id))
   const myTitle = resolveTitle(me)
   const Grid = ({ items }: { items: (AvatarItem | DecoItem | TitleItem)[] }) => (
-    <div className="item-grid">{items.map((i) => <ItemCard key={i.id} item={i} owned equipped={equippedId(me, i.kind) === i.id} baseAvatar={me.avatar} />)}</div>
+    <div className="item-grid">{items.map((i) => <ItemCard key={i.id} item={i} owned inLocker equipped={equippedId(me, i.kind) === i.id} baseAvatar={me.avatar} />)}</div>
   )
   return (
     <>
@@ -682,7 +683,7 @@ function Locker({ owned, customs }: { owned: string[]; customs: CustomTitle[] })
       <h2 className="section-title">My titles ({tits.length + customs.length})</h2>
       {tits.length + customs.length ? (
         <div className="item-grid">
-          {tits.map((i) => <ItemCard key={i.id} item={i} owned equipped={me.title === i.id} />)}
+          {tits.map((i) => <ItemCard key={i.id} item={i} owned inLocker equipped={me.title === i.id} />)}
           {customs.map((t) => <OwnedCustomTitle key={t.id} t={t} equipped={isCustomEquipped(me, t)} />)}
         </div>
       ) : <p className="muted">No titles yet.</p>}
