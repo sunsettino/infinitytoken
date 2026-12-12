@@ -709,6 +709,8 @@ end $$;
 -- access (rows still filtered by the RLS policies above); writes only via the functions below.
 grant usage on schema public to anon, authenticated, service_role;
 grant select on all tables in schema public to anon, authenticated;
+-- matches are read through the masked view public.match_feed (match_privacy.sql); keep the base tables closed
+revoke all on public.matches, public.match_players from anon, authenticated;
 grant all on all tables in schema public to service_role;
 revoke all on all functions in schema public from public, anon, authenticated;
 grant execute on function
@@ -727,8 +729,7 @@ grant execute on function public.username_available(text), public.is_admin() to 
 -- ---------- realtime ----------
 do $$ begin
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
-    begin alter publication supabase_realtime add table public.matches; exception when duplicate_object then null; end;
-    begin alter publication supabase_realtime add table public.match_players; exception when duplicate_object then null; end;
+    -- matches / match_players: live updates go through public.live_pings (match_privacy.sql)
     begin alter publication supabase_realtime add table public.match_messages; exception when duplicate_object then null; end;
     begin alter publication supabase_realtime add table public.notifications; exception when duplicate_object then null; end;
     begin alter publication supabase_realtime add table public.wallets; exception when duplicate_object then null; end;

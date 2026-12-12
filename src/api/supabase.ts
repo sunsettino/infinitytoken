@@ -9,17 +9,29 @@ import type { Backend } from './backend'
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Row = Record<string, any>
 
-const MATCH_SELECT = '*, match_players(side, user_id, paid_by, take_win, profiles!match_players_user_id_fkey(username, epic_name, avatar, decoration))'
+// Matches are read through the view public.match_feed (supabase/match_privacy.sql): while a match is open,
+// people who haven't joined get the host blanked and players as { side } only.
+const MATCH_FEED = 'match_feed'
+// Fallback for a database where match_privacy.sql hasn't been run yet (the view doesn't exist): old direct reads.
+const LEGACY_SELECT = '*, match_players(side, user_id, paid_by, take_win, profiles!match_players_user_id_fkey(username, epic_name, avatar, decoration))'
+const missingView = (e: { code?: string; message?: string } | null) => !!e && (e.code === 'PGRST205' || e.code === '42P01' || /match_feed/.test(e.message ?? ''))
+function legacyToRow(r: Row): Row {
+  const { match_players, ...rest } = r
+  return { ...rest, revealed: true, players: (match_players ?? []).map((p: Row) => ({ ...p, ...(p.profiles ?? {}) })) }
+}
 const TEAM_SELECT = '*, team_members(role, user_id, profiles(username, epic_name, avatar, decoration))'
 
 function toMatch(r: Row): Match {
-  const { match_players, ...rest } = r
+  const { players, player_ids: _ids, ...rest } = r
+  void _ids
   return {
     ...(rest as Match),
-    players: (match_players ?? []).map((p: Row) => ({
-      user_id: p.user_id, side: p.side, paid_by: p.paid_by ?? null, take_win: !!p.take_win,
-      username: p.profiles?.username ?? '?', epic_name: p.profiles?.epic_name ?? '',
-      avatar: p.profiles?.avatar ?? null, decoration: p.profiles?.decoration ?? null,
+    team1_name: rest.team1_name ?? '',
+    revealed: rest.revealed !== false,
+    players: ((players ?? []) as Row[]).map((p) => ({
+      user_id: p.user_id ?? '', side: p.side, paid_by: p.paid_by ?? null, take_win: !!p.take_win,
+      username: p.username ?? '', epic_name: p.epic_name ?? '',
+      avatar: p.avatar ?? null, decoration: p.decoration ?? null,
     })),
   }
 }
@@ -175,21 +187,29 @@ export class SupabaseBackend implements Backend {
   }
 
   // matches
-  async listMatches(f: MatchFilter) {
-    let q = this.sb.from('matches').select(MATCH_SELECT).order('created_at', { ascending: false }).limit(100)
+  async listMatches(f: MatchFilter, legacy = false): Promise<Match[]> {
+    let q = this.sb.from(legacy ? 'matches' : MATCH_FEED).select(legacy ? LEGACY_SELECT : '*').order('created_at', { ascending: false }).limit(100)
     if (f.game) q = q.eq('game', f.game)
     if (f.team_size) q = q.eq('team_size', f.team_size)
     if (f.region) q = q.eq('region', f.region)
     if (f.status === 'active') q = q.in('status', ['open', 'in_progress', 'disputed'])
     else if (f.status) q = q.eq('status', f.status)
-    if (f.user_id) {
+    if (f.user_id && !legacy) q = q.contains('player_ids', [f.user_id]) // masked (empty) for open matches you can't see
+    if (f.user_id && legacy) {
       const ids = this.check(await this.sb.from('match_players').select('match_id').eq('user_id', f.user_id)) as Row[]
       q = q.in('id', ids.map((x) => x.match_id).slice(0, 300))
     }
-    return (this.check(await q) as Row[]).map(toMatch)
+    const res = await q
+    if (!legacy && missingView(res.error)) return this.listMatches(f, true)
+    return (this.check(res) as Row[]).map((r) => toMatch(legacy ? legacyToRow(r) : r))
   }
   async getMatch(id: string) {
-    const r = this.check(await this.sb.from('matches').select(MATCH_SELECT).eq('id', id).maybeSingle()) as Row | null
+    const res = await this.sb.from(MATCH_FEED).select('*').eq('id', id).maybeSingle()
+    if (missingView(res.error)) {
+      const r = this.check(await this.sb.from('matches').select(LEGACY_SELECT).eq('id', id).maybeSingle()) as Row | null
+      return r ? toMatch(legacyToRow(r)) : null
+    }
+    const r = this.check(res) as Row | null
     return r ? toMatch(r) : null
   }
   async createMatch(i: CreateMatchInput) {
@@ -287,7 +307,7 @@ export class SupabaseBackend implements Backend {
 
   // admin
   async adminDisputes() {
-    const rows = this.check(await this.sb.from('matches').select(MATCH_SELECT).in('status', ['disputed', 'in_progress']).order('created_at', { ascending: false })) as Row[]
+    const rows = this.check(await this.sb.from(MATCH_FEED).select('*').in('status', ['disputed', 'in_progress']).order('created_at', { ascending: false })) as Row[]
     return rows.map(toMatch)
   }
   async adminResolve(matchId: string, winner: 1 | 2 | 'refund') { await this.rpc('admin_resolve', { p_match: matchId, p_winner: winner === 'refund' ? 0 : winner }) }

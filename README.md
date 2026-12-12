@@ -49,7 +49,7 @@ npm run dev
 - **Decorazioni** animate: GIF fornite dal proprietario del sito in `public/decorations/` (quadrate, l'avatar occupa l'83% centrale; vengono disegnate al 120% dell'avatar, centrate e sopra). Prezzi per rarità: Common €1 · Rare €2 · Epic €3 · Mythic €4 · Legendary €5,50.
 - **Ruote della fortuna**: danno solo cosmetici (mai crediti), l'estrazione avviene nel database e non si vince mai un oggetto già posseduto.
 - Il catalogo è in `src/shop/catalog.ts`. Dopo averlo modificato esegui `npm run gen:shop` e lancia nel SQL Editor `supabase/shop_seed.sql` (prezzi lato server).
-- Database da zero: esegui `schema.sql`, poi `shop.sql`, poi `shop_seed.sql`.
+- Database da zero: esegui `schema.sql`, poi `shop.sql`, `shop_seed.sql`, `leaderboard.sql` e per ultimo `match_privacy.sql` (le partite aperte nascondono chi le ha create).
 
 ## Struttura
 

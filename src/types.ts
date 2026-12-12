@@ -106,6 +106,8 @@ export interface Match {
   created_at: string
   accepted_at: string | null
   completed_at: string | null
+  /** false = open match you haven't joined: host and players are hidden by the server */
+  revealed?: boolean
   players: MatchPlayer[]
 }
 

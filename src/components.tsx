@@ -244,7 +244,7 @@ export const statusLabel: Record<Match['status'], string> = {
    They see "Hidden" and an incognito avatar; once the wager is accepted both sides are visible. */
 export const isMatchMember = (m: Match, meId?: string | null) => !!meId && (m.creator_id === meId || m.players.some((p) => p.user_id === meId))
 export const identityHidden = (m: Match, me?: { id: string; role?: Role } | null) =>
-  m.status === 'open' && !isMatchMember(m, me?.id) && !isStaff(me?.role)
+  m.revealed === false || (m.status === 'open' && !isMatchMember(m, me?.id) && !isStaff(me?.role))
 
 /** Incognito figure (hat + glasses), drawn for ClutchVS. */
 export function IncognitoIcon({ size = 16 }: { size?: number }) {

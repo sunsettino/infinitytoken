@@ -12,17 +12,23 @@ import { LoginButton } from '../loginModal'
 function Side({ name, players, side, m, teamId, hidden }: { name: string; players: MatchPlayer[]; side: 1 | 2; m: Match; teamId: string | null; hidden?: boolean }) {
   const report = side === 1 ? m.report1 : m.report2
   const won = m.winner_side === side
+  // 1v1: the player row already shows the name, so the heading only appears for teams (or while waiting)
+  const solo = m.team_size === 1 && !teamId
+  const heading = players.length === 0 ? <em className="muted">Waiting for opponent…</em>
+    : solo ? null
+    : hidden ? <HiddenName />
+    : teamId ? <Link to={`/team/${teamId}`}>{name}</Link> : name
   return (
     <div className={`side ${won ? 'won' : ''}`}>
       <div className="side-head">
         <span className="side-label">{side === 1 ? 'Host' : 'Challenger'}</span>
-        <h3>{hidden ? <HiddenName /> : teamId ? <Link to={`/team/${teamId}`}>{name}</Link> : name || <em className="muted">Waiting for opponent…</em>}</h3>
+        {heading && <h3>{heading}</h3>}
         {won && <span className="badge-win">WINNER</span>}
         {report && m.status !== 'completed' && <span className="chip">Reported: {report === 'win' ? 'won' : 'lost'}</span>}
       </div>
       <ul className="players">
-        {hidden ? players.map((p) => (
-          <li key={p.user_id}><AnonAvatar size={32} /><span className="anon-name">Hidden player</span></li>
+        {hidden ? players.map((_, i) => (
+          <li key={`h${i}`}><AnonAvatar size={32} /><span className="anon-name">{solo ? 'Hidden' : 'Hidden player'}</span></li>
         )) : players.map((p) => (
           <li key={p.user_id}>
             <Avatar name={p.username} size={32} avatar={p.avatar} decoration={p.decoration} />
@@ -33,7 +39,7 @@ function Side({ name, players, side, m, teamId, hidden }: { name: string; player
             )}
           </li>
         ))}
-        {Array.from({ length: Math.max(0, m.team_size - players.length) }).map((_, i) => <li key={i} className="muted slot">Open slot</li>)}
+        {Array.from({ length: Math.max(0, m.team_size - players.length) }).map((_, i) => <li key={`s${i}`} className="muted slot">Open slot</li>)}
       </ul>
     </div>
   )
