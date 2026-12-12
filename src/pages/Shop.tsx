@@ -208,12 +208,17 @@ function WheelSvg({ wheel, slots, owned, rotation, spinning, idle }: { wheel: Wh
   )
 }
 
-function WheelModal({ wheel, slots, owned, onClose }: { wheel: WheelDef; slots: WheelSlotRow[]; owned: string[]; onClose: () => void }) {
+function WheelModal({ wheel, slots: liveSlots, owned: liveOwned, onClose }: { wheel: WheelDef; slots: WheelSlotRow[]; owned: string[]; onClose: () => void }) {
   const { me } = useAuth()
   const { busy, run } = useAction()
   const [rotation, setRotation] = useState(0)
   const [spinning, setSpinning] = useState(false)
   const [result, setResult] = useState<{ item: ShopItem; kind: SpinResult['result']; refund: number } | null>(null)
+  // The page refreshes right after the spin request (new item owned, new balance). Freeze what the
+  // wheel shows from the moment you press Spin, so the item you are winning isn't marked OWNED mid-spin.
+  const [frozen, setFrozen] = useState<{ slots: WheelSlotRow[]; owned: string[] } | null>(null)
+  const slots = frozen?.slots ?? liveSlots
+  const owned = frozen?.owned ?? liveOwned
   const won = result?.kind === 'won' ? result.item : null
   const total = slots.reduce((a, s) => a + s.weight, 0)
   const ownedText = wheel.ownedRefund > 0 ? `owned → ${money(wheel.ownedRefund)} back` : 'owned → lose'
@@ -224,9 +229,19 @@ function WheelModal({ wheel, slots, owned, onClose }: { wheel: WheelDef; slots: 
   }, [spinning, onClose])
   const spin = () => run(async () => {
     setResult(null)
-    const res = await api.spinWheel(wheel.id) // the server decides the result
-    const idx = Math.max(0, slots.findIndex((s) => s.item === res.item))
-    const seg = 360 / Math.max(slots.length, 1)
+    const snap = { slots: liveSlots, owned: liveOwned }
+    setFrozen(snap)
+    let res: SpinResult
+    try { res = await api.spinWheel(wheel.id) } // the server decides the result
+    catch (e) { setFrozen(null); throw e }
+    // if the wheels rotated (new UTC day) since the page loaded, show today's slots
+    if (!snap.slots.some((s) => s.item === res.item)) {
+      const today = await api.wheelsToday()
+      snap.slots = today.slots[wheel.id] ?? snap.slots
+      setFrozen({ ...snap })
+    }
+    const idx = Math.max(0, snap.slots.findIndex((s) => s.item === res.item))
+    const seg = 360 / Math.max(snap.slots.length, 1)
     const jitter = (Math.random() - 0.5) * seg * 0.5 // land somewhere inside the slot, not always dead centre
     const target = 360 - (idx * seg + seg / 2) + jitter
     setSpinning(true)
