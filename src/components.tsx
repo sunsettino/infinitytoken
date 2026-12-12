@@ -8,6 +8,7 @@ import { AvatarImg, DecorationLayer } from './shop/art'
 import { isStaff, type Match, type Role } from './types'
 import { Select } from './ui/Select'
 import { LoginButton, useLogin } from './loginModal'
+import { ModeArt } from './modeArt'
 
 export function Logo() {
   return (
@@ -278,7 +279,7 @@ export function MatchCard({ m }: { m: Match }) {
         <span className="chip">{m.region}</span>
         <span className={`status status-${m.status}`}>{statusLabel[m.status]}</span>
       </div>
-      <div className="mc-mode">{m.mode}</div>
+      <div className="mc-mode-row"><div className="mc-mode">{m.mode}</div><ModeArt mode={m.mode} size={46} /></div>
       <div className="mc-meta muted">First to {m.first_to} · {m.platform} · {ago(m.created_at)}</div>
       <div className="mc-teams">
         <span className="team-name">{hidden ? <HiddenName /> : mineOpen ? <span className="you-name">You</span> : m.team1_name}</span>
