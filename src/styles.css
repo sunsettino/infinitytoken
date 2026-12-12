@@ -749,3 +749,22 @@ a.acc-discord:hover { filter: brightness(1.15); box-shadow: 0 0 0 2px #5865f255;
 .gift-pick-row:hover, .gift-pick-row:focus-visible { border-color: var(--line); background: var(--surface); }
 .ctitle-friend { padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
 .glow-price { color: var(--cash); font-weight: 800; font-size: 12px; }
+
+/* ---------- scrollbars (whole site) ---------- */
+/* Chrome / Edge / Safari: slim rounded thumb, no arrow buttons, purple on hover */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #3a4160, #2b3048);
+  border-radius: 999px; border: 3px solid transparent; background-clip: padding-box; min-height: 40px;
+}
+::-webkit-scrollbar-thumb:horizontal { background: linear-gradient(90deg, #3a4160, #2b3048); background-clip: padding-box; min-width: 40px; }
+::-webkit-scrollbar-thumb:hover { background: linear-gradient(180deg, var(--accent-2), var(--accent)); background-clip: padding-box; border-width: 2px; }
+::-webkit-scrollbar-thumb:horizontal:hover { background: linear-gradient(90deg, var(--accent-2), var(--accent)); background-clip: padding-box; }
+::-webkit-scrollbar-thumb:active { background: var(--accent); background-clip: padding-box; }
+::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+::-webkit-scrollbar-corner { background: transparent; }
+/* Firefox (no ::-webkit-scrollbar support) */
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; scrollbar-color: #3a4160 transparent; }
+}
