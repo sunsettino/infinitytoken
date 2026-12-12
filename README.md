@@ -33,7 +33,7 @@ Il sito passa automaticamente alla modalità reale quando trova `VITE_SUPABASE_U
 3. **Project Settings → API**: copia *Project URL* e *anon public key*.
 4. Su GitHub: repo → **Settings → Secrets and variables → Actions → Variables** → crea
    `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` con quei valori → rilancia il workflow (tab Actions).
-5. Supabase → **Authentication → URL Configuration**: Site URL = l'indirizzo del sito (GitHub Pages o dominio).
+5. Supabase → **Authentication → URL Configuration**: Site URL = `https://clutchvs.com/`, Redirect URLs = `https://clutchvs.com/**`.
 6. Registrati sul sito, poi nel SQL Editor: `update profiles set role = 'admin' where username = 'TUO_USERNAME';`
 
 ## Sviluppo locale
