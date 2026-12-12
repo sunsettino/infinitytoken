@@ -8,7 +8,7 @@ export function Privacy() {
     <div className="narrow prose">
       <h1>Privacy Policy</h1>
       <p className="muted">Last updated: {UPDATED}</p>
-      <p>This policy explains what data {BRAND.name} ("we") collects when you use {BRAND.domain} and the site at sunsettino.github.io/infinitytoken, and how we use it.</p>
+      <p>This policy explains what data {BRAND.name} ("we") collects when you use {BRAND.domain}, and how we use it.</p>
 
       <h2>Data we collect</h2>
       <ul>
