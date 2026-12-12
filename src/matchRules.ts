@@ -5,6 +5,7 @@
  */
 export const GENERAL_RULES: string[] = [
   'Play on the map code shown above. Rounds played on any other map do not count.',
+  'Ping pong (+2): you must win by 2 rounds. In a first to 5, at 4-4 you keep playing until someone leads by 2 (e.g. 6-4).',
   'The host creates the private match and shares the lobby in the chat.',
   'Record your games: clips are your proof if there is a dispute.',
   'If you lose, report the loss: it pays out instantly. False reports lead to bans.',
@@ -41,4 +42,4 @@ export const MODE_RULES: Record<string, string[]> = {
 }
 
 export const rulesFor = (mode: string, mapCode: string, firstTo: number) =>
-  (MODE_RULES[mode] ?? ['Use the map code above. {ft} rounds.']).map((r) => r.replace('{map}', mapCode || '—').replace('{ft}', `First to ${firstTo}`))
+  (MODE_RULES[mode] ?? ['Use the map code above. {ft} rounds.']).map((r) => r.replace('{map}', mapCode || '—').replace('{ft}', `First to ${firstTo} (+2)`))

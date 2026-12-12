@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api } from '../api'
-import { AnonAvatar, Avatar, Empty, HiddenName, identityHidden, statusLabel } from '../components'
+import { AnonAvatar, Avatar, Empty, FirstTo, HiddenName, PlusTwo, identityHidden, statusLabel } from '../components'
 import { PLATFORM_FEE, sizeLabel } from '../config'
 import { ago, money, prizeFor, useAction, useAuth, useLive, useToast } from '../lib'
 import { isStaff, type Match, type MatchPlayer } from '../types'
@@ -209,7 +209,7 @@ export default function MatchRoom() {
           <div className="mr-facts">
             <Fact icon={I.globe} label="Region">{m.region}</Fact>
             <Fact icon={I.home} label="Host">{hostLabel}</Fact>
-            <Fact icon={I.flag} label="First to">{m.first_to}</Fact>
+            <Fact icon={I.flag} label="First to"><FirstTo n={m.first_to} label={false} /></Fact>
             <Fact icon={I.pad} label="Platform">{m.platform}</Fact>
           </div>
           <div className="mr-money">
@@ -256,7 +256,7 @@ export default function MatchRoom() {
           <>
             <ol className="howto">
               <li><b>{m.team1_name}</b> (host) opens map <b>{m.map_code}</b> in a private match and shares the lobby in the chat.</li>
-              <li>Add opponents using their Epic names above. Play first to {m.first_to}.</li>
+              <li>Add opponents using their Epic names above. Play first to {m.first_to}<PlusTwo />: you must win by 2 rounds.</li>
               <li>Record your games — clips are your proof if there's a dispute.</li>
               <li>When it's over, report honestly. If you lost, report the loss: it pays out instantly.</li>
             </ol>

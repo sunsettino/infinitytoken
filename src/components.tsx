@@ -265,12 +265,22 @@ export function HiddenName() {
   return <span className="anon-name"><IncognitoIcon size={14} />Hidden</span>
 }
 
+/** Score target with the ping-pong mark: every match is "win by 2" (at 4-4 in a first to 5, play on until someone leads by 2). */
+export function PlusTwo() {
+  return <sup className="ft-plus" title="Ping pong: you must win by 2 rounds" aria-label="win by 2">+2</sup>
+}
+export function FirstTo({ n, label = true }: { n: number; label?: boolean }) {
+  return <span className="ft">{label ? 'First to ' : ''}{n}<PlusTwo /></span>
+}
+
 export function MatchCard({ m }: { m: Match }) {
   const { me } = useAuth()
   const game = gameById(m.game)
   const prize = prizeFor(m.entry_fee, m.team_size, PLATFORM_FEE)
   const hidden = identityHidden(m, me)
   const mineOpen = m.status === 'open' && isMatchMember(m, me?.id)
+  // staff see open hosts anyway: mark that other players see "Hidden"
+  const staffPeek = m.status === 'open' && !mineOpen && !hidden && isStaff(me?.role)
   return (
     <Link to={`/match/${m.id}`} className="match-card" style={{ ['--game' as string]: game.accent }}>
       <div className="mc-top">
@@ -280,9 +290,9 @@ export function MatchCard({ m }: { m: Match }) {
         <span className={`status status-${m.status}`}>{statusLabel[m.status]}</span>
       </div>
       <div className="mc-mode-row"><div className="mc-mode">{m.mode}</div><ModeArt mode={m.mode} size={46} /></div>
-      <div className="mc-meta muted">First to {m.first_to} · {m.platform} · {ago(m.created_at)}</div>
+      <div className="mc-meta muted"><FirstTo n={m.first_to} /> · {m.platform} · {ago(m.created_at)}</div>
       <div className="mc-teams">
-        <span className="team-name">{hidden ? <HiddenName /> : mineOpen ? <span className="you-name">You</span> : m.team1_name}</span>
+        <span className="team-name">{hidden ? <HiddenName /> : mineOpen ? <span className="you-name">You</span> : staffPeek ? <span className="staff-peek" title="Players see Hidden: you see the host because you are staff"><IncognitoIcon size={13} />{m.team1_name}</span> : m.team1_name}</span>
         <span className="vs">VS</span>
         <span className="team-name">{m.team2_name || <em className="muted">waiting…</em>}</span>
       </div>

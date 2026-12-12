@@ -418,7 +418,7 @@ export class LocalBackend implements Backend {
     if (ids.some((x) => side1.has(x))) fail('A player is already on the other side.')
     this.addPlayers(m, ids, 2, me, covers, takeWin)
     m.status = 'in_progress'; m.team2_id = m.team_size > 1 ? teamId : null; m.team2_name = name; m.accepted_at = now()
-    this.sysMsg(m.id, `${name} accepted the match. ${m.team1_name} hosts the lobby: open map ${m.map_code} and share the private match here. First to ${m.first_to}. Good luck!`)
+    this.sysMsg(m.id, `${name} accepted the match. ${m.team1_name} hosts the lobby: open map ${m.map_code} and share the private match here. First to ${m.first_to} (+2: win by 2). Good luck!`)
     for (const p of this.db.match_players.filter((x) => x.match_id === m.id)) {
       this.notify(p.user_id, `Match found: ${m.team1_name} vs ${name} (${m.mode}). Go to the match room.`, `/match/${m.id}`)
     }

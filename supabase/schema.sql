@@ -454,7 +454,7 @@ begin
   if exists(select 1 from match_players where match_id = p_match and user_id = any(v_ids)) then raise exception 'A player is already on the other side.'; end if;
   perform _add_players(p_match, v_ids, 2, me, p_covers, p_take_win);
   update matches set status = 'in_progress', team2_id = case when m.team_size > 1 then p_team end, team2_name = v_name, accepted_at = now() where id = p_match;
-  perform _sysmsg(p_match, v_name || ' accepted the match. ' || m.team1_name || ' hosts the lobby: open map ' || m.map_code || ' and share the private match here. First to ' || m.first_to || '. Good luck!');
+  perform _sysmsg(p_match, v_name || ' accepted the match. ' || m.team1_name || ' hosts the lobby: open map ' || m.map_code || ' and share the private match here. First to ' || m.first_to || ' (+2: win by 2). Good luck!');
   for p in select user_id from match_players where match_id = p_match loop
     perform _notify(p.user_id, 'Match found: ' || m.team1_name || ' vs ' || v_name || ' (' || m.mode || '). Go to the match room.', '/match/' || p_match);
   end loop;
