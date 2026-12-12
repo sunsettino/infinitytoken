@@ -34,3 +34,5 @@ jobs:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: ./dist
           force_orphan: true
+          # custom domain (writes the CNAME file on every deploy; DNS is on Hostinger)
+          cname: clutchvs.com
