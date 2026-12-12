@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api } from '../api'
-import { Avatar, Empty, MatchCard } from '../components'
+import { Avatar, Empty, MatchCard, identityHidden } from '../components'
 import { DEMO_MODE, MIN_WITHDRAW, REGIONS } from '../config'
 import { EpicButton, EpicLogo, startEpicLink } from '../epic'
 import { ago, level, money, useAction, useAuth, useLive } from '../lib'
@@ -73,8 +73,11 @@ export function Wallet() {
 
 export function Profile() {
   const { username = '' } = useParams()
+  const { me } = useAuth()
   const { data: p, loading } = useLive(() => api.getProfile(username), [username], null as P | null)
-  const { data: matches } = useLive(async () => (p ? api.listMatches({ user_id: p.id }) : []), [p?.id], [])
+  const { data: allMatches } = useLive(async () => (p ? api.listMatches({ user_id: p.id }) : []), [p?.id], [])
+  // open matches stay anonymous until someone joins: don't reveal them on the profile
+  const matches = allMatches.filter((x) => !identityHidden(x, me))
   if (loading && !p) return <div className="loading">Loading…</div>
   if (!p) return <Empty title="Player not found" />
   const total = p.wins + p.losses

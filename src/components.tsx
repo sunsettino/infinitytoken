@@ -5,7 +5,7 @@ import { BRAND, DEMO_MODE, GAMES, PLATFORM_FEE, SOCIALS, gameById, sizeLabel } f
 import { ago, money, prizeFor, useAuth, useLive } from './lib'
 import { itemById } from './shop/catalog'
 import { AvatarImg, DecorationLayer } from './shop/art'
-import { isStaff, type Match } from './types'
+import { isStaff, type Match, type Role } from './types'
 import { Select } from './ui/Select'
 import { LoginButton, useLogin } from './loginModal'
 
@@ -132,8 +132,11 @@ function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
         <NavLink to="/leaderboard" className="sb-link"><NavIcon d={Icon.leaderboard} />Leaderboard</NavLink>
         <div className="sb-section">Shop</div>
         <NavLink to="/shop" className="sb-link sb-shop"><NavIcon d={Icon.shop} />Shop<span className="sb-shop-spark" aria-hidden="true" /></NavLink>
-        <div className="sb-section">Info</div>
-        <NavLink to="/rules" className="sb-link"><NavIcon d={Icon.rules} />Rules & FAQ</NavLink>
+        {/* pinned to the bottom of the sidebar */}
+        <div className="sb-bottom">
+          <div className="sb-section">Info</div>
+          <NavLink to="/rules" className="sb-link"><NavIcon d={Icon.rules} />Rules & FAQ</NavLink>
+        </div>
       </aside>
       {open && <button className="sb-backdrop" aria-label="Close menu" onClick={onClose} />}
     </>
@@ -236,9 +239,37 @@ export const statusLabel: Record<Match['status'], string> = {
   open: 'Open', in_progress: 'Live', disputed: 'Disputed', completed: 'Completed', cancelled: 'Cancelled',
 }
 
+/* ---------- hidden opponents ----------
+   While a match is open, players who haven't joined it don't see who created it (no picking/dodging opponents).
+   They see "Hidden" and an incognito avatar; once the wager is accepted both sides are visible. */
+export const isMatchMember = (m: Match, meId?: string | null) => !!meId && (m.creator_id === meId || m.players.some((p) => p.user_id === meId))
+export const identityHidden = (m: Match, me?: { id: string; role?: Role } | null) =>
+  m.status === 'open' && !isMatchMember(m, me?.id) && !isStaff(me?.role)
+
+/** Incognito figure (hat + glasses), drawn for ClutchVS. */
+export function IncognitoIcon({ size = 16 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M7.2 4.6c.3-.9 1.3-1.4 2.2-1.1l1.4.5c.8.3 1.6.3 2.4 0l1.4-.5c.9-.3 1.9.2 2.2 1.1L18.6 9H5.4z" />
+      <path d="M2 10.2c0-.4.3-.7.7-.7h18.6c.4 0 .7.3.7.7s-.3.7-.7.7H2.7c-.4 0-.7-.3-.7-.7z" />
+      <path d="M7 13a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zm10 0a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zM7 14.6a1.9 1.9 0 1 0 0 3.8 1.9 1.9 0 0 0 0-3.8zm10 0a1.9 1.9 0 1 0 0 3.8 1.9 1.9 0 0 0 0-3.8z" fillRule="evenodd" />
+      <path d="M10.4 15.6c1-.6 2.2-.6 3.2 0l-.5 1.2c-.7-.3-1.5-.3-2.2 0z" />
+    </svg>
+  )
+}
+export function AnonAvatar({ size = 32 }: { size?: number }) {
+  return <span className="anon-avatar" style={{ width: size, height: size }} aria-label="Hidden player"><IncognitoIcon size={Math.round(size * 0.62)} /></span>
+}
+export function HiddenName() {
+  return <span className="anon-name"><IncognitoIcon size={14} />Hidden</span>
+}
+
 export function MatchCard({ m }: { m: Match }) {
+  const { me } = useAuth()
   const game = gameById(m.game)
   const prize = prizeFor(m.entry_fee, m.team_size, PLATFORM_FEE)
+  const hidden = identityHidden(m, me)
+  const mineOpen = m.status === 'open' && isMatchMember(m, me?.id)
   return (
     <Link to={`/match/${m.id}`} className="match-card" style={{ ['--game' as string]: game.accent }}>
       <div className="mc-top">
@@ -250,7 +281,7 @@ export function MatchCard({ m }: { m: Match }) {
       <div className="mc-mode">{m.mode}</div>
       <div className="mc-meta muted">First to {m.first_to} · {m.platform} · {ago(m.created_at)}</div>
       <div className="mc-teams">
-        <span className="team-name">{m.team1_name}</span>
+        <span className="team-name">{hidden ? <HiddenName /> : mineOpen ? <span className="you-name">You</span> : m.team1_name}</span>
         <span className="vs">VS</span>
         <span className="team-name">{m.team2_name || <em className="muted">waiting…</em>}</span>
       </div>

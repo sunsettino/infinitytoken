@@ -219,7 +219,6 @@ export function CreateMatch() {
           {[0.5, 1, 2, 5, 10, 25].map((v) => <button type="button" key={v} className={'chip-btn' + (f.entry === String(v) ? ' on' : '')} onClick={() => setF((p) => ({ ...p, entry: String(v) }))}>{money(v * 100)}</button>)}
         </div>
         <RosterPicker size={f.team_size} teamId={teamId} setTeamId={setTeamId} roster={roster} setRoster={setRoster} cover={cover} setCover={setCover} />
-        <div className="map-code"><small className="muted">Map code (set automatically)</small><b>{code}</b></div>
         <label>Extra rules (optional)<textarea value={f.notes} onChange={(e) => { const v = e.target.value; setF((p) => ({ ...p, notes: v })) }} maxLength={300} rows={2} placeholder="e.g. no snipers, full builds" /></label>
         <div className="summary">
           <div><small className="muted">Pot</small><b>{money(entry * f.team_size * 2)}</b></div>

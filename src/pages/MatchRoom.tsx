@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api } from '../api'
-import { Avatar, Empty, statusLabel } from '../components'
+import { AnonAvatar, Avatar, Empty, HiddenName, identityHidden, statusLabel } from '../components'
 import { PLATFORM_FEE, gameById, sizeLabel } from '../config'
 import { ago, money, prizeFor, useAction, useAuth, useLive } from '../lib'
 import { isStaff, type Match, type MatchPlayer } from '../types'
@@ -9,19 +9,21 @@ import { RosterPicker, coverArgs, type CoverMap } from './Matches'
 import { EpicGate, epicReady, syncEpicQuietly } from '../epic'
 import { LoginButton } from '../loginModal'
 
-function Side({ name, players, side, m, teamId }: { name: string; players: MatchPlayer[]; side: 1 | 2; m: Match; teamId: string | null }) {
+function Side({ name, players, side, m, teamId, hidden }: { name: string; players: MatchPlayer[]; side: 1 | 2; m: Match; teamId: string | null; hidden?: boolean }) {
   const report = side === 1 ? m.report1 : m.report2
   const won = m.winner_side === side
   return (
     <div className={`side ${won ? 'won' : ''}`}>
       <div className="side-head">
         <span className="side-label">{side === 1 ? 'Host' : 'Challenger'}</span>
-        <h3>{teamId ? <Link to={`/team/${teamId}`}>{name}</Link> : name || <em className="muted">Waiting for opponent…</em>}</h3>
+        <h3>{hidden ? <HiddenName /> : teamId ? <Link to={`/team/${teamId}`}>{name}</Link> : name || <em className="muted">Waiting for opponent…</em>}</h3>
         {won && <span className="badge-win">WINNER</span>}
         {report && m.status !== 'completed' && <span className="chip">Reported: {report === 'win' ? 'won' : 'lost'}</span>}
       </div>
       <ul className="players">
-        {players.map((p) => (
+        {hidden ? players.map((p) => (
+          <li key={p.user_id}><AnonAvatar size={32} /><span className="anon-name">Hidden player</span></li>
+        )) : players.map((p) => (
           <li key={p.user_id}>
             <Avatar name={p.username} size={32} avatar={p.avatar} decoration={p.decoration} />
             <Link to={`/u/${p.username}`}>{p.username}</Link>
@@ -103,6 +105,8 @@ export default function MatchRoom() {
   const canResolve = isAdmin && (me?.role === 'owner' || !mine)
   const joinCov = coverArgs(cover, m.team_size > 1 ? roster : [])
   const needsEpic = !!me && !epicReady(me)
+  // open match you haven't joined: the host stays hidden until you accept the wager
+  const hideHost = identityHidden(m, me)
 
   return (
     <div className="match-room">
@@ -123,7 +127,7 @@ export default function MatchRoom() {
       {m.notes && <p className="notice">Extra rules: {m.notes}</p>}
 
       <div className="versus">
-        <Side name={m.team1_name} players={side1} side={1} m={m} teamId={m.team1_id} />
+        <Side name={m.team1_name} players={side1} side={1} m={m} teamId={m.team1_id} hidden={hideHost} />
         <div className="vs-big">VS</div>
         <Side name={m.team2_name} players={side2} side={2} m={m} teamId={m.team2_id} />
       </div>

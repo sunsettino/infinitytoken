@@ -773,3 +773,9 @@ a.acc-discord:hover { filter: brightness(1.15); box-shadow: 0 0 0 2px #5865f255;
 @supports not selector(::-webkit-scrollbar) {
   * { scrollbar-width: thin; scrollbar-color: #3a4160 transparent; }
 }
+.sb-bottom { margin-top: auto; display: flex; flex-direction: column; gap: 3px; padding-top: 14px; }
+
+/* ---------- hidden players in open matches ---------- */
+.anon-name { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-style: italic; }
+.you-name { color: var(--accent-2); font-weight: 800; }
+.anon-avatar { flex: none; display: grid; place-items: center; border-radius: 50%; background: #1d2130; border: 1px solid var(--line); color: #c9cede; }

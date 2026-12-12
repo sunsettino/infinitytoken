@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api'
-import { Avatar, Empty, MatchCard } from '../components'
+import { Avatar, Empty, MatchCard, identityHidden } from '../components'
 import { DEMO_MODE, sizeLabel } from '../config'
 import { useAction, useAuth, useLive } from '../lib'
 import type { Team } from '../types'
@@ -76,6 +76,7 @@ export function TeamDetail() {
   const nav = useNavigate()
   const { data: t, loading } = useLive(() => api.getTeam(id), [id], null as Team | null)
   const { data: matches } = useLive(async () => (await api.listMatches({})).filter((m) => m.team1_id === id || m.team2_id === id).slice(0, 12), [id], [])
+  const visibleMatches = matches.filter((x) => !identityHidden(x, me)) // open matches stay anonymous
   const [name, setName] = useState('')
   const { data: suggestions } = useLive(() => api.searchUsers(name), [name], [])
   const { busy, run } = useAction()
@@ -122,7 +123,7 @@ export function TeamDetail() {
         )}
       </div>
       <h2 className="section-title">Recent matches</h2>
-      {matches.length ? <div className="grid-cards">{matches.map((m) => <MatchCard key={m.id} m={m} />)}</div> : <p className="muted">No matches yet.</p>}
+      {visibleMatches.length ? <div className="grid-cards">{visibleMatches.map((m) => <MatchCard key={m.id} m={m} />)}</div> : <p className="muted">No matches yet.</p>}
     </>
   )
 }
