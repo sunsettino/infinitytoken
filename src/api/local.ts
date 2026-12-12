@@ -10,7 +10,7 @@ import type {
 } from '../types'
 import type { Backend } from './backend'
 import { isStaff } from '../types'
-import { CUSTOM_TITLE_PRICE, ITEMS, WEIGHT, WHEELS, itemById, wheelById } from '../shop/catalog'
+import { customTitlePrice, ITEMS, WEIGHT, WHEELS, itemById, wheelById } from '../shop/catalog'
 import { censor, isHexColor, titleProblem } from '../moderation'
 
 interface UserRow extends Me { pass_hash: string; bot?: boolean }
@@ -669,11 +669,24 @@ export class LocalBackend implements Backend {
     const problem = titleProblem(text)
     if (problem) fail(problem)
     if (!isHexColor(color)) fail('Pick a colour like #FF3B3B.')
-    this.tx(me.id, -CUSTOM_TITLE_PRICE, 'shop', null, `Shop: custom title "${text.trim()}"`)
+    this.tx(me.id, -customTitlePrice(glow), 'shop', null, `Shop: custom title "${text.trim()}"${glow ? ' (glow)' : ''}`)
     const row = { id: uid(), user_id: me.id, text: text.trim(), color: color.toUpperCase(), glow }
     ;(this.db.custom_titles ??= []).push(row)
     this.save()
     return row.id
+  }
+  async giftCustomTitle(text: string, color: string, glow: boolean, username: string) {
+    const me = this.requireUser()
+    const problem = titleProblem(text)
+    if (problem) fail(problem)
+    if (!isHexColor(color)) fail('Pick a colour like #FF3B3B.')
+    const to = this.db.users.find((u) => u.username.toLowerCase() === username.trim().toLowerCase()) ?? fail('Player not found.')
+    if (to.id === me.id) fail('You can\'t gift yourself — use "For me".')
+    if ((this.db.custom_titles ??= []).filter((t) => t.user_id === to.id).length >= 20) fail(`${to.username} already has 20 custom titles.`)
+    this.tx(me.id, -customTitlePrice(glow), 'shop', null, `Gift: custom title "${text.trim()}" to ${to.username}`)
+    this.db.custom_titles.push({ id: uid(), user_id: to.id, text: text.trim(), color: color.toUpperCase(), glow })
+    this.notify(to.id, `🎁 ${me.username} gifted you the custom title "${text.trim()}"!`, '/shop?tab=locker')
+    this.save()
   }
   async equipCustomTitle(id: string) {
     const me = this.requireUser()

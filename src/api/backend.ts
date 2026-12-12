@@ -78,6 +78,8 @@ export interface Backend {
   myCustomTitles(): Promise<CustomTitle[]>
   /** pays CUSTOM_TITLE_PRICE; the server checks length, characters and banned words. Returns the new title id. */
   buyCustomTitle(text: string, color: string, glow: boolean): Promise<string>
+  /** you design and pay, the other player gets the title (only they own it) */
+  giftCustomTitle(text: string, color: string, glow: boolean, username: string): Promise<void>
   equipCustomTitle(id: string): Promise<void>
   /** today's wheel contents (they rotate at 00:00 UTC) */
   wheelsToday(): Promise<WheelsToday>

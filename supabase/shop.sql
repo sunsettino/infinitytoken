@@ -307,11 +307,14 @@ create policy "own custom titles" on public.custom_titles for select using (user
 grant select on public.custom_titles to authenticated;
 grant all on public.custom_titles to service_role;
 
--- €5.00 (must match CUSTOM_TITLE_PRICE / titleProblem() in the site)
-drop function if exists public.buy_custom_title(text, text);
-create or replace function public.buy_custom_title(p_text text, p_color text, p_glow boolean default false) returns uuid
-language plpgsql security definer set search_path = public as $$
-declare me uuid := _uid(); v_text text := trim(coalesce(p_text, '')); v_id uuid;
+-- price: €5.00, +€1.00 with glow (must match customTitlePrice() / titleProblem() in the site)
+create or replace function public._custom_title_price(p_glow boolean) returns bigint
+language sql immutable as $$ select 500 + case when coalesce(p_glow, false) then 100 else 0 end; $$;
+
+-- checks a custom title and returns it trimmed (raises a readable error otherwise)
+create or replace function public._custom_title_check(p_text text, p_color text) returns text
+language plpgsql stable security definer set search_path = public as $$
+declare v_text text := trim(coalesce(p_text, ''));
 begin
   if v_text = '' then raise exception 'Write your title.'; end if;
   if char_length(v_text) > 9 then raise exception 'Max 9 characters.'; end if;
@@ -319,11 +322,35 @@ begin
   if coalesce(p_color, '') !~ '^#[0-9A-Fa-f]{6}$' then raise exception 'Pick a colour like #FF3B3B.'; end if;
   if _mod_has_banned(v_text) then raise exception 'That word is not allowed.'; end if;
   if exists(select 1 from banned_words where mode = 'reserved' and word = _mod_norm(v_text)) then raise exception 'That title is reserved.'; end if;
-  if (select count(*) from custom_titles where user_id = me) >= 20 then raise exception 'You can have max 20 custom titles.'; end if;
+  return v_text;
+end $$;
+
+drop function if exists public.buy_custom_title(text, text);
+create or replace function public.buy_custom_title(p_text text, p_color text, p_glow boolean default false) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _uid(); v_text text := _custom_title_check(p_text, p_color); v_id uuid;
+begin
   perform pg_advisory_xact_lock(hashtext('ctitle:' || me::text));
-  perform _tx(me, -500, 'shop', null, 'Shop: custom title "' || v_text || '"');
+  if (select count(*) from custom_titles where user_id = me) >= 20 then raise exception 'You can have max 20 custom titles.'; end if;
+  perform _tx(me, -_custom_title_price(p_glow), 'shop', null, 'Shop: custom title "' || v_text || '"' || case when p_glow then ' (glow)' else '' end);
   insert into custom_titles(user_id, text, color, glow) values (me, v_text, upper(p_color), coalesce(p_glow, false)) returning id into v_id;
   return v_id;
+end $$;
+
+-- you design and pay, your friend gets the title (only they own it)
+create or replace function public.gift_custom_title(p_text text, p_color text, p_glow boolean, p_username text) returns void
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _uid(); v_text text := _custom_title_check(p_text, p_color); v_to uuid; v_to_name text; v_me text;
+begin
+  select id, username into v_to, v_to_name from profiles where lower(username) = lower(trim(coalesce(p_username, '')));
+  if v_to is null then raise exception 'Player not found.'; end if;
+  if v_to = me then raise exception 'You can''t gift yourself — use "For me".'; end if;
+  perform pg_advisory_xact_lock(hashtext('ctitle:' || v_to::text));
+  if (select count(*) from custom_titles where user_id = v_to) >= 20 then raise exception '% already has 20 custom titles.', v_to_name; end if;
+  perform _tx(me, -_custom_title_price(p_glow), 'shop', null, 'Gift: custom title "' || v_text || '" to ' || v_to_name);
+  insert into custom_titles(user_id, text, color, glow) values (v_to, v_text, upper(p_color), coalesce(p_glow, false));
+  select username into v_me from profiles where id = me;
+  perform _notify(v_to, '🎁 ' || v_me || ' gifted you the custom title "' || v_text || '"!', '/shop?tab=locker');
 end $$;
 
 create or replace function public.equip_custom_title(p_id uuid) returns void
@@ -336,8 +363,9 @@ begin
 end $$;
 
 revoke all on function public._mod_word_banned(text), public._mod_has_banned(text), public._mod_censor(text) from public, anon, authenticated;
-revoke all on function public.buy_custom_title(text, text, boolean), public.equip_custom_title(uuid) from public, anon;
-grant execute on function public.buy_custom_title(text, text, boolean), public.equip_custom_title(uuid) to authenticated;
+revoke all on function public._custom_title_check(text, text) from public, anon, authenticated;
+revoke all on function public.buy_custom_title(text, text, boolean), public.gift_custom_title(text, text, boolean, text), public.equip_custom_title(uuid) from public, anon;
+grant execute on function public.buy_custom_title(text, text, boolean), public.gift_custom_title(text, text, boolean, text), public.equip_custom_title(uuid) to authenticated;
 
 do $$ begin
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then

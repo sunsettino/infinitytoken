@@ -96,6 +96,9 @@ export const TITLES: TitleItem[] = [
 ]
 /** Custom title: you choose the text (max 9 characters) and the colour. Only you own it. Must match public.buy_custom_title(). */
 export const CUSTOM_TITLE_PRICE = 500
+/** extra for a glowing custom title. Must match public._custom_title_price(). */
+export const CUSTOM_TITLE_GLOW_PRICE = 100
+export const customTitlePrice = (glow: boolean) => CUSTOM_TITLE_PRICE + (glow ? CUSTOM_TITLE_GLOW_PRICE : 0)
 export const CUSTOM_TITLE_MAX = 9
 
 /** Shown under "All" before "Show all": every legendary, a couple of epics and two free ones. */

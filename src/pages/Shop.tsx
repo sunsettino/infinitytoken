@@ -5,7 +5,7 @@ import { Avatar } from '../components'
 import { errMsg, money, useAction, useAuth, useLive } from '../lib'
 import { Select } from '../ui/Select'
 import {
-  AVATARS, CUSTOM_TITLE_MAX, CUSTOM_TITLE_PRICE, DECORATIONS, FEATURED_AVATARS, FEATURED_DECORATIONS, RARITY_COLOR, TITLES, WHEELS, itemById,
+  AVATARS, CUSTOM_TITLE_GLOW_PRICE, CUSTOM_TITLE_MAX, CUSTOM_TITLE_PRICE, DECORATIONS, customTitlePrice, FEATURED_AVATARS, FEATURED_DECORATIONS, RARITY_COLOR, TITLES, WHEELS, itemById,
   type AvatarItem, type AvatarStyle, type DecoItem, type Rarity, type ShopItem, type TitleItem, type WheelDef,
 } from '../shop/catalog'
 import { TitleText, resolveTitle } from '../shop/title'
@@ -107,27 +107,43 @@ function CreateTitleCard({ onCreate }: { onCreate: () => void }) {
   )
 }
 
-/** Popup: write your title (max 9 characters) and pick its colour. */
+/** Popup: write a title (max 9 characters), pick its colour and glow, for yourself or as a gift. */
 function CustomTitleModal({ onClose }: { onClose: () => void }) {
   const { me } = useAuth()
   const { busy, run } = useAction()
+  const [mode, setMode] = useState<'me' | 'gift'>('me')
   const [text, setText] = useState('')
   const [color, setColor] = useState('#FFD23F')
   const [hex, setHex] = useState('#FFD23F')
   const [glow, setGlow] = useState(false)
+  const [query, setQuery] = useState('')
+  const [results, setResults] = useState<GiftTarget[]>([])
+  const [friend, setFriend] = useState<GiftTarget | null>(null)
   useEffect(() => {
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
     window.addEventListener('keydown', esc)
     return () => window.removeEventListener('keydown', esc)
   }, [onClose])
+  useEffect(() => {
+    if (mode !== 'gift' || query.trim().length < 2) return
+    const t = setTimeout(() => { api.giftSearch('custom_title', query).then(setResults).catch(() => setResults([])) }, 250)
+    return () => clearTimeout(t)
+  }, [query, mode])
   if (!me) return null
+  const price = customTitlePrice(glow)
   const problem = text ? titleProblem(text) : null
   const pick = (c: string) => { setColor(c.toUpperCase()); setHex(c.toUpperCase()) }
-  const canBuy = !!text.trim() && !problem && isHexColor(color) && me.balance >= CUSTOM_TITLE_PRICE
-  const buy = () => run(async () => {
-    const id = await api.buyCustomTitle(text.trim(), color, glow)
-    await api.equipCustomTitle(id)
-  }, 'Custom title created & equipped').then((ok) => { if (ok) onClose() })
+  const valid = !!text.trim() && !problem && isHexColor(color)
+  const canPay = me.balance >= price
+  const who = mode === 'gift' && friend ? friend : me
+  const submit = () => mode === 'me'
+    ? run(async () => { const id = await api.buyCustomTitle(text.trim(), color, glow); await api.equipCustomTitle(id) }, 'Custom title created & equipped')
+      .then((ok) => { if (ok) onClose() })
+    : run(() => api.giftCustomTitle(text.trim(), color, glow, friend!.username), `🎁 Custom title sent to ${friend!.username}`)
+      .then((ok) => { if (ok) onClose() })
+  const label = !canPay ? `Need ${money(price)}`
+    : mode === 'me' ? `Buy · ${money(price)}`
+    : friend ? `Gift to ${friend.username} · ${money(price)}` : 'Choose a friend'
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal ctitle-modal" role="dialog" aria-modal="true" aria-label="Custom title" onClick={(e) => e.stopPropagation()}>
@@ -135,16 +151,48 @@ function CustomTitleModal({ onClose }: { onClose: () => void }) {
           <h2>Custom title</h2>
           <button className="icon-btn" onClick={onClose} aria-label="Close">✕</button>
         </div>
+        <div className="seg ctitle-mode" role="radiogroup" aria-label="Who is it for">
+          <button role="radio" aria-checked={mode === 'me'} className={mode === 'me' ? 'on' : ''} onClick={() => setMode('me')}>For me</button>
+          <button role="radio" aria-checked={mode === 'gift'} className={mode === 'gift' ? 'on' : ''} onClick={() => setMode('gift')}><GiftIcon /> Gift to a friend</button>
+        </div>
+        {mode === 'gift' && (
+          <div className="field">
+            <span>Send to</span>
+            {friend ? (
+              <div className="gift-row ctitle-friend">
+                <Avatar name={friend.username} size={32} avatar={friend.avatar} decoration={friend.decoration} />
+                <b className="grow">{friend.username}</b>
+                <button className="btn btn-ghost btn-sm" onClick={() => { setFriend(null); setQuery('') }}>Change</button>
+              </div>
+            ) : (
+              <>
+                <input className="gift-search" type="search" placeholder="Search for player" value={query} autoFocus
+                  onChange={(e) => { setQuery(e.target.value); if (e.target.value.trim().length < 2) setResults([]) }} aria-label="Search for player" />
+                <div className="gift-results ctitle-results">
+                  {query.trim().length < 2 ? <p className="muted small">Type at least 2 letters of a username.</p>
+                    : results.length === 0 ? <p className="muted small">No players found.</p>
+                    : results.map((p) => (
+                      <button key={p.id} className="gift-row gift-pick-row" onClick={() => setFriend(p)}>
+                        <Avatar name={p.username} size={32} avatar={p.avatar} decoration={p.decoration} />
+                        <b className="grow">{p.username}</b>
+                        <span className="muted small">Select</span>
+                      </button>
+                    ))}
+                </div>
+              </>
+            )}
+          </div>
+        )}
         <div className="ctitle-preview">
-          <Avatar name={me.username} size={52} avatar={me.avatar} decoration={me.decoration} />
+          <Avatar name={who.username} size={52} avatar={who.avatar} decoration={who.decoration} />
           <div className="ctitle-preview-id">
-            <b>{me.username}</b>
+            <b>{who.username}</b>
             <TitleText look={{ text: text.trim() || 'Your tag', color: isHexColor(color) ? color : '#FFFFFF', glow }} size={14} />
           </div>
         </div>
         <label className="field">
           <span className="row field-head"><span>Title</span><small className="muted">{text.length}/{CUSTOM_TITLE_MAX}</small></span>
-          <input value={text} maxLength={CUSTOM_TITLE_MAX} autoFocus placeholder="e.g. GOAT" onChange={(e) => setText(e.target.value)}
+          <input className="ctitle-input" value={text} maxLength={CUSTOM_TITLE_MAX} autoFocus={mode === 'me'} placeholder="e.g. GOAT" onChange={(e) => setText(e.target.value)}
             aria-invalid={!!problem} aria-describedby={problem ? 'ctitle-err' : undefined} />
         </label>
         {problem && <p id="ctitle-err" className="form-error" role="alert">{problem}</p>}
@@ -165,12 +213,14 @@ function CustomTitleModal({ onClose }: { onClose: () => void }) {
         <label className="glow-toggle">
           <input type="checkbox" checked={glow} onChange={(e) => setGlow(e.target.checked)} />
           <span className="glow-switch" aria-hidden="true" />
-          <span><b>Glow</b> <small className="muted">— your title shines like the legendary ones</small></span>
+          <span><b>Glow</b> <span className="glow-price">+{money(CUSTOM_TITLE_GLOW_PRICE)}</span> <small className="muted">— shines like the legendary ones</small></span>
         </label>
-        <p className="muted small">Only you will own it: it goes to your Locker and is equipped right away. Offensive words are not allowed.</p>
-        <button className="btn btn-primary btn-block btn-lg" disabled={busy || !canBuy} onClick={buy}>
-          {me.balance < CUSTOM_TITLE_PRICE ? `Need ${money(CUSTOM_TITLE_PRICE)}` : `Buy · ${money(CUSTOM_TITLE_PRICE)}`}
-        </button>
+        <p className="muted small">
+          {mode === 'me'
+            ? 'Only you will own it: it goes to your Locker and is equipped right away.'
+            : 'Only your friend will own it: it goes to their Locker and they get a notification.'} Offensive words are not allowed.
+        </p>
+        <button className="btn btn-primary btn-block btn-lg" disabled={busy || !valid || !canPay || (mode === 'gift' && !friend)} onClick={submit}>{label}</button>
       </div>
     </div>
   )
