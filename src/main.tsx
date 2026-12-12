@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { Empty, Layout, RequireAuth } from './components'
 import { AuthProvider, ToastProvider, useAuth } from './lib'
-import { Profile, Wallet } from './pages/Account'
+import { Profile } from './pages/Account'
 import Dashboard from './pages/Dashboard'
 import Leaderboard from './pages/Leaderboard'
 import Admin from './pages/Admin'
@@ -16,7 +16,7 @@ import Shop from './pages/Shop'
 import { EpicCallback, useEpicAutoSync } from './epic'
 import { LoginModalProvider, peekNext, takeNext } from './loginModal'
 import { Privacy, Terms } from './pages/Legal'
-import { TeamDetail, Teams } from './pages/Teams'
+import { TeamDetail } from './pages/Teams'
 import './styles.css'
 
 /** Sends users who logged in with Discord (no username / Epic name yet) to the profile step. */
@@ -43,9 +43,9 @@ createRoot(document.getElementById('root')!).render(
               <Route path="/matches" element={<Lobby />} />
               <Route path="/match/:id" element={<MatchRoom />} />
               <Route path="/create" element={<RequireAuth><CreateMatch /></RequireAuth>} />
-              <Route path="/teams" element={<RequireAuth><Teams /></RequireAuth>} />
+              <Route path="/teams" element={<Navigate to="/dashboard?tab=teams" replace />} />
               <Route path="/team/:id" element={<TeamDetail />} />
-              <Route path="/wallet" element={<RequireAuth><Wallet /></RequireAuth>} />
+              <Route path="/wallet" element={<Navigate to="/dashboard?tab=wallet" replace />} />
               <Route path="/dashboard" element={<RequireAuth><Dashboard /></RequireAuth>} />
               <Route path="/settings" element={<Navigate to="/dashboard" replace />} />
               <Route path="/admin" element={<RequireAuth><Admin /></RequireAuth>} />

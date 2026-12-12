@@ -93,8 +93,8 @@ function UserMenu() {
       {open && (
         <div className="dropdown menu" onClick={() => setOpen(false)}>
           <Link to={`/u/${me.username}`}>Profile</Link>
-          <Link to="/teams">Teams</Link>
-          <Link to="/wallet">Wallet</Link>
+          <Link to="/dashboard?tab=teams">Teams</Link>
+          <Link to="/dashboard?tab=wallet">Wallet</Link>
           <Link to="/dashboard">Dashboard</Link>
           {isStaff(me.role) && <Link to="/admin">Admin panel</Link>}
           <button onClick={async () => { await api.logout(); nav('/') }}>Log out</button>
@@ -132,6 +132,13 @@ function LiveMatchLink({ onNavigate }: { onNavigate: () => void }) {
   )
 }
 
+/** Teams lives in the Dashboard: highlight it only on that tab (or a team page). */
+function TeamsNavLink() {
+  const loc = useLocation()
+  const on = (loc.pathname === '/dashboard' && new URLSearchParams(loc.search).get('tab') === 'teams') || loc.pathname.startsWith('/team/')
+  return <Link to="/dashboard?tab=teams" className={`sb-link ${on ? 'active' : ''}`} aria-current={on ? 'page' : undefined}><NavIcon d={Icon.teams} />Teams</Link>
+}
+
 function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [game, setGame] = useState('fortnite')
   return (
@@ -145,7 +152,7 @@ function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
         <LiveMatchLink onNavigate={onClose} />
         <div className="sb-section">Compete</div>
         <NavLink to="/matches" className="sb-link"><NavIcon d={Icon.matches} />Matches</NavLink>
-        <NavLink to="/teams" className="sb-link"><NavIcon d={Icon.teams} />Teams</NavLink>
+        <TeamsNavLink />
         <NavLink to="/leaderboard" className="sb-link"><NavIcon d={Icon.leaderboard} />Leaderboard</NavLink>
         <div className="sb-section">Shop</div>
         <NavLink to="/shop" className="sb-link sb-shop"><NavIcon d={Icon.shop} />Shop<span className="sb-shop-spark" aria-hidden="true" /></NavLink>
@@ -196,7 +203,7 @@ export function Layout({ children }: { children: ReactNode }) {
               )}
               {me ? (
                 <>
-                  <Link to="/wallet" className="balance-pill" title="Wallet">{money(me.balance)}</Link>
+                  <Link to="/dashboard?tab=wallet" className="balance-pill" title="Wallet">{money(me.balance)}</Link>
                   <Bell />
                   <UserMenu />
                 </>

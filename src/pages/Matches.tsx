@@ -96,7 +96,7 @@ export function RosterPicker({ size, teamId, setTeamId, roster, setRoster, exclu
   if (!eligible.length) {
     return (
       <div className="notice">
-        A {sizeLabel(size)} needs a team with at least {size} members. <Link to="/teams" className="link">Create a team and invite friends →</Link>
+        A {sizeLabel(size)} needs a team with at least {size} members. <Link to="/dashboard?tab=teams" className="link">Create a team and invite friends →</Link>
       </div>
     )
   }

@@ -257,7 +257,8 @@ input:disabled, select:disabled { opacity: .6; }
 .list li:last-child { border-bottom: 0; }
 
 /* wallet / tables */
-.wallet-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.wallet-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 16px; }
+.wallet-grid > * { min-width: 0; }
 .wallet-grid .card + .card { margin-top: 0; }
 .balance-card { display: flex; flex-direction: column; justify-content: center; }
 .balance-big { font-family: var(--head); font-size: 44px; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -957,3 +958,5 @@ a.acc-discord:hover { filter: brightness(1.15); box-shadow: 0 0 0 2px #5865f255;
   .dash-hero { gap: 18px; }
   .dash-hero-btn { width: 100%; justify-content: center; }
 }
+.dash-main > .page-head { margin-bottom: 0; }
+.dash-main > .page-head + * { margin-top: 0; }

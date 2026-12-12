@@ -8,8 +8,11 @@ import { level, money, useAction, useAuth, useLive, useToast } from '../lib'
 import { Select, opts } from '../ui/Select'
 import { TitleText, resolveTitle } from '../shop/title'
 import { Locker } from './Shop'
+import { Wallet } from './Account'
+import { Teams } from './Teams'
 
-type Tab = 'profile' | 'locker'
+type Tab = 'profile' | 'locker' | 'wallet' | 'teams'
+const TABS: Tab[] = ['profile', 'locker', 'wallet', 'teams']
 
 const I = {
   user: 'M20 21a8 8 0 0 0-16 0M12 13a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
@@ -256,7 +259,7 @@ function DemoTools() {
 export default function Dashboard() {
   const { me } = useAuth()
   const [sp, setSp] = useSearchParams()
-  const tab: Tab = sp.get('tab') === 'locker' ? 'locker' : 'profile'
+  const tab: Tab = TABS.find((t) => t === sp.get('tab')) ?? 'profile'
   const setTab = (t: Tab) => { const n = new URLSearchParams(sp); if (t === 'profile') n.delete('tab'); else n.set('tab', t); setSp(n, { replace: true }); window.scrollTo({ top: 0 }) }
   if (!me) return null
   const NavBtn = ({ t, icon, label }: { t: Tab; icon: string; label: string }) => (
@@ -272,14 +275,14 @@ export default function Dashboard() {
         <nav className="dash-nav" aria-label="Dashboard">
           <NavBtn t="profile" icon={I.user} label="Profile" />
           <NavBtn t="locker" icon={I.box} label="Locker" />
-          <Link className="dash-nav-item" to="/wallet"><Ico d={I.wallet} /> Wallet</Link>
-          <Link className="dash-nav-item" to="/teams"><Ico d={I.teams} /> Teams</Link>
+          <NavBtn t="wallet" icon={I.wallet} label="Wallet" />
+          <NavBtn t="teams" icon={I.teams} label="Teams" />
           <Link className="dash-nav-item" to={`/u/${me.username}`}><Ico d={I.history} /> Match history</Link>
         </nav>
       </aside>
 
       <div className="dash-main">
-        {tab === 'profile' ? (
+        {tab === 'wallet' ? <Wallet /> : tab === 'teams' ? <Teams /> : tab === 'profile' ? (
           <>
             <div className="dash-head"><h1>Profile</h1><p className="muted">Manage your account details and linked services.</p></div>
             <ProfileHero onLocker={() => setTab('locker')} />

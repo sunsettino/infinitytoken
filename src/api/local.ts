@@ -231,7 +231,7 @@ export class LocalBackend implements Backend {
     }
     this.db.users.push(u)
     this.tx(u.id, 2500, 'deposit', null, 'Demo welcome bonus')
-    this.notify(u.id, `Welcome to the arena, ${username}! You got demo credits to try matches.`, '/wallet')
+    this.notify(u.id, `Welcome to the arena, ${username}! You got demo credits to try matches.`, '/dashboard?tab=wallet')
     localStorage.setItem(SESSION, u.id)
     this.save()
   }
@@ -577,7 +577,7 @@ export class LocalBackend implements Backend {
     if (this.db.invites.some((x) => x.team_id === t.id && x.to_user === target.id && x.status === 'pending')) fail('Invite already sent.')
     const inv: InviteRow = { id: uid(), team_id: t.id, from_user: me.id, to_user: target.id, status: 'pending', created_at: now() }
     this.db.invites.push(inv)
-    this.notify(target.id, `${me.username} invited you to join ${t.name}.`, '/teams')
+    this.notify(target.id, `${me.username} invited you to join ${t.name}.`, '/dashboard?tab=teams')
     if (target.bot) {
       // demo: bots accept instantly
       inv.status = 'accepted'
@@ -624,7 +624,7 @@ export class LocalBackend implements Backend {
     if (userId === me.id) fail("You can't kick yourself.")
     if (this.teamBusy(teamId)) fail('Team has an active match.')
     this.db.members = this.db.members.filter((x) => !(x.team_id === teamId && x.user_id === userId))
-    this.notify(userId, `You were removed from ${t.name}.`, '/teams')
+    this.notify(userId, `You were removed from ${t.name}.`, '/dashboard?tab=teams')
     this.save()
   }
   async disbandTeam(teamId: string) {

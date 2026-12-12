@@ -81,7 +81,7 @@ export function TeamDetail() {
   const { data: suggestions } = useLive(() => api.searchUsers(name), [name], [])
   const { busy, run } = useAction()
   if (loading && !t) return <div className="loading">Loading…</div>
-  if (!t) return <Empty title="Team not found"><Link to="/teams" className="btn btn-primary">My teams</Link></Empty>
+  if (!t) return <Empty title="Team not found"><Link to="/dashboard?tab=teams" className="btn btn-primary">My teams</Link></Empty>
   const captain = me?.id === t.captain_id
   const member = t.members.some((m) => m.user_id === me?.id)
   const invite = async (e: FormEvent) => {
@@ -93,8 +93,8 @@ export function TeamDetail() {
       <div className="page-head">
         <div className="row gap"><span className="team-tag big">{t.tag}</span><div><h1>{t.name}</h1><p className="muted">{t.members.length}/{t.max_size} players · {t.wins}W {t.losses}L</p></div></div>
         <div className="row gap">
-          {member && !captain && <button className="btn btn-ghost" disabled={busy} onClick={async () => { if (await run(() => api.leaveTeam(t.id), 'You left the team')) nav('/teams') }}>Leave team</button>}
-          {captain && <button className="btn btn-danger" disabled={busy} onClick={async () => { if (confirm(`Disband ${t.name}? This can't be undone.`) && await run(() => api.disbandTeam(t.id), 'Team disbanded')) nav('/teams') }}>Disband</button>}
+          {member && !captain && <button className="btn btn-ghost" disabled={busy} onClick={async () => { if (await run(() => api.leaveTeam(t.id), 'You left the team')) nav('/dashboard?tab=teams') }}>Leave team</button>}
+          {captain && <button className="btn btn-danger" disabled={busy} onClick={async () => { if (confirm(`Disband ${t.name}? This can't be undone.`) && await run(() => api.disbandTeam(t.id), 'Team disbanded')) nav('/dashboard?tab=teams') }}>Disband</button>}
         </div>
       </div>
       <div className="two-col">

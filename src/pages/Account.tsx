@@ -18,7 +18,7 @@ export function Wallet() {
   if (!me) return null
   return (
     <>
-      <div className="page-head"><h1>Wallet</h1></div>
+      <div className="page-head"><div><h1>Wallet</h1><p className="muted">Your balance, deposits, withdrawals and every transaction.</p></div></div>
       <div className="wallet-grid">
         <div className="card balance-card">
           <small className="muted">Available balance</small>
