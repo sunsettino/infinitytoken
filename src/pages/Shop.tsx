@@ -315,40 +315,52 @@ function GiftModal({ items, initial, onClose }: { items: ShopItem[]; initial: Sh
 
 /* ---------------- wheel of fortune ---------------- */
 const BULBS = 24
+const VIEWBOX = '-2 -4 104 106'
+/**
+ * Three stacked layers: back (rim), spinning slots, front (bulbs, hub, pointer).
+ * Only the slots layer rotates, and it is an HTML element so the browser spins it on the GPU:
+ * smooth even when every slot is dimmed as OWNED (the old SVG-group rotation repainted everything each frame).
+ */
 function WheelSvg({ wheel, slots, owned, rotation, spinning, idle }: { wheel: WheelDef; slots: WheelSlotRow[]; owned: string[]; rotation: number; spinning?: boolean; idle?: boolean }) {
   const uid = useId().replace(/:/g, '')
   const n = Math.max(slots.length, 1)
   const seg = 360 / n
   const pt = (deg: number, r: number) => [50 + r * Math.sin((deg * Math.PI) / 180), 50 - r * Math.cos((deg * Math.PI) / 180)]
   return (
-    <svg viewBox="-2 -4 104 106" className={`wheel-svg ${spinning ? 'is-spinning' : ''}`} role="img" aria-label={wheel.name}>
-      <defs>
-        <radialGradient id={`rim${uid}`}><stop offset=".85" stopColor={wheel.color} stopOpacity=".15" /><stop offset="1" stopColor={wheel.color} stopOpacity=".6" /></radialGradient>
-        <radialGradient id={`hub${uid}`} cx=".35" cy=".3"><stop offset="0" stopColor="#fff" stopOpacity=".9" /><stop offset=".35" stopColor={wheel.color} /><stop offset="1" stopColor="#0a0b10" /></radialGradient>
-        {RARITIES.map((r) => (
-          <radialGradient key={r} id={`seg${uid}${r}`} cx="50" cy="50" r="44" gradientUnits="userSpaceOnUse">
-            <stop offset=".15" stopColor="#0d0f17" /><stop offset=".7" stopColor={RARITY_COLOR[r]} stopOpacity=".22" /><stop offset="1" stopColor={RARITY_COLOR[r]} stopOpacity=".55" />
-          </radialGradient>
-        ))}
-        <filter id={`glow${uid}`} x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.4" /></filter>
-      </defs>
-      {/* outer glow + rim */}
-      <circle cx="50" cy="50" r="49" fill="none" stroke={wheel.color} strokeWidth="2.5" filter={`url(#glow${uid})`} opacity=".8" />
-      <circle cx="50" cy="50" r="49" fill={`url(#rim${uid})`} stroke={wheel.color} strokeWidth="1.2" />
-      <g className={idle ? 'wheel-idle' : undefined}>
-        <g style={{ transform: `rotate(${rotation}deg)`, transformOrigin: '50px 50px' }} className="wheel-rot">
+    <div className={`wheel-svg ${spinning ? 'is-spinning' : ''}`} role="img" aria-label={wheel.name}>
+      {/* back: outer glow + rim */}
+      <svg viewBox={VIEWBOX} className="wheel-layer" aria-hidden="true">
+        <defs>
+          <radialGradient id={`rim${uid}`}><stop offset=".85" stopColor={wheel.color} stopOpacity=".15" /><stop offset="1" stopColor={wheel.color} stopOpacity=".6" /></radialGradient>
+          <filter id={`glow${uid}`} x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.4" /></filter>
+        </defs>
+        <circle cx="50" cy="50" r="49" fill="none" stroke={wheel.color} strokeWidth="2.5" filter={`url(#glow${uid})`} opacity=".8" />
+        <circle cx="50" cy="50" r="49" fill={`url(#rim${uid})`} stroke={wheel.color} strokeWidth="1.2" />
+      </svg>
+      {/* spinning slots */}
+      <div className={`wheel-spin ${idle ? 'wheel-idle' : ''}`} style={idle ? undefined : { transform: `rotate(${rotation}deg)` }}>
+        <svg viewBox={VIEWBOX} className="wheel-layer" aria-hidden="true">
+          <defs>
+            {RARITIES.map((r) => (
+              <radialGradient key={r} id={`seg${uid}${r}`} cx="50" cy="50" r="44" gradientUnits="userSpaceOnUse">
+                <stop offset=".15" stopColor="#0d0f17" /><stop offset=".7" stopColor={RARITY_COLOR[r]} stopOpacity=".22" /><stop offset="1" stopColor={RARITY_COLOR[r]} stopOpacity=".55" />
+              </radialGradient>
+            ))}
+          </defs>
           {slots.map((s, i) => {
             const it = itemById(s.item)
             if (!it) return null
             const [x1, y1] = pt(i * seg, 44), [x2, y2] = pt((i + 1) * seg, 44)
+            const wedge = `M50 50 L${x1} ${y1} A44 44 0 0 1 ${x2} ${y2} Z`
             const mid = i * seg + seg / 2
             const have = owned.includes(s.item)
             const isDeco = it.kind === 'decoration'
             const [ix, iy] = pt(mid, isDeco ? 28 : 29)
             const w = isDeco ? 22 : 17
+            const [tx, ty] = pt(mid, 38)
             return (
               <g key={s.item} className={have ? 'slot-owned' : undefined}>
-                <path d={`M50 50 L${x1} ${y1} A44 44 0 0 1 ${x2} ${y2} Z`} fill={`url(#seg${uid}${it.rarity})`} />
+                <path d={wedge} fill={`url(#seg${uid}${it.rarity})`} />
                 <path d={`M${pt(i * seg + 2, 43)[0]} ${pt(i * seg + 2, 43)[1]} A43 43 0 0 1 ${pt((i + 1) * seg - 2, 43)[0]} ${pt((i + 1) * seg - 2, 43)[1]}`} fill="none" stroke={RARITY_COLOR[it.rarity]} strokeWidth="1.8" strokeLinecap="round" />
                 <line x1="50" y1="50" x2={x1} y2={y1} stroke="#ffffff" strokeOpacity=".14" strokeWidth=".5" />
                 <g transform={`rotate(${mid} ${ix} ${iy})`}>
@@ -356,26 +368,31 @@ function WheelSvg({ wheel, slots, owned, rotation, spinning, idle }: { wheel: Wh
                     ? <image href={decorationUrl((it as DecoItem).file)} x={ix - w / 2} y={iy - w / 2} width={w} height={w} />
                     : <><circle cx={ix} cy={iy} r={w / 2 + 0.8} fill="#0a0b10" stroke={RARITY_COLOR[it.rarity]} strokeWidth=".7" /><AvatarSvgImage item={it as AvatarItem} x={ix - w / 2} y={iy - w / 2} w={w} /></>}
                 </g>
-                {have && <text x={pt(mid, 38)[0]} y={pt(mid, 38)[1] + 1.2} textAnchor="middle" fontSize="3.4" fontWeight="800" fill="#c6ff3d" transform={`rotate(${mid} ${pt(mid, 38)[0]} ${pt(mid, 38)[1]})`}>OWNED</text>}
+                {/* owned: dark veil drawn on top (cheap) instead of group opacity (forces a repaint per slot per frame) */}
+                {have && <path d={wedge} fill="#0a0b10" fillOpacity=".58" />}
+                {have && <text x={tx} y={ty + 1.2} textAnchor="middle" fontSize="3.4" fontWeight="800" fill="#c6ff3d" transform={`rotate(${mid} ${tx} ${ty})`}>OWNED</text>}
               </g>
             )
           })}
+        </svg>
+      </div>
+      {/* front: light bulbs, hub, pointer */}
+      <svg viewBox={VIEWBOX} className="wheel-layer" aria-hidden="true">
+        <defs>
+          <radialGradient id={`hub${uid}`} cx=".35" cy=".3"><stop offset="0" stopColor="#fff" stopOpacity=".9" /><stop offset=".35" stopColor={wheel.color} /><stop offset="1" stopColor="#0a0b10" /></radialGradient>
+        </defs>
+        {Array.from({ length: BULBS }, (_, i) => {
+          const [bx, by] = pt((i * 360) / BULBS, 46.6)
+          return <circle key={i} className={`bulb ${i % 2 ? 'b-odd' : 'b-even'}`} cx={bx} cy={by} r="1.15" fill="#fff6d6" />
+        })}
+        <circle cx="50" cy="50" r="9.5" fill={`url(#hub${uid})`} stroke="#0a0b10" strokeWidth="1.2" />
+        <path d="M50 45.2 l1.4 3 3.2.4-2.3 2.2.6 3.2-2.9-1.6-2.9 1.6.6-3.2-2.3-2.2 3.2-.4z" fill="#fff" opacity=".9" />
+        <g className="wheel-ptr">
+          <path d="M50 12 L44 -1 Q50 -4 56 -1 Z" fill={wheel.color} stroke="#0a0b10" strokeWidth="1" />
+          <circle cx="50" cy="1.2" r="1.6" fill="#fff" />
         </g>
-      </g>
-      {/* light bulbs on the rim */}
-      {Array.from({ length: BULBS }, (_, i) => {
-        const [bx, by] = pt((i * 360) / BULBS, 46.6)
-        return <circle key={i} className={`bulb ${i % 2 ? 'b-odd' : 'b-even'}`} cx={bx} cy={by} r="1.15" fill="#fff6d6" />
-      })}
-      {/* hub */}
-      <circle cx="50" cy="50" r="9.5" fill={`url(#hub${uid})`} stroke="#0a0b10" strokeWidth="1.2" />
-      <path d="M50 45.2 l1.4 3 3.2.4-2.3 2.2.6 3.2-2.9-1.6-2.9 1.6.6-3.2-2.3-2.2 3.2-.4z" fill="#fff" opacity=".9" />
-      {/* pointer */}
-      <g className="wheel-ptr">
-        <path d="M50 12 L44 -1 Q50 -4 56 -1 Z" fill={wheel.color} stroke="#0a0b10" strokeWidth="1" />
-        <circle cx="50" cy="1.2" r="1.6" fill="#fff" />
-      </g>
-    </svg>
+      </svg>
+    </div>
   )
 }
 
