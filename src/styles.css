@@ -913,7 +913,10 @@ a.acc-discord:hover { filter: brightness(1.15); box-shadow: 0 0 0 2px #5865f255;
 .dash-since { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; }
 .dash-hero-btn { flex: none; }
 .dash-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: 22px; align-items: start; }
-.dash-rows { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.dash-rows { border: 1px solid var(--line); border-radius: 12px; }
+/* no overflow:hidden here: it clipped the Region dropdown. Round the inner corners instead. */
+.dash-rows > :first-child { border-top-left-radius: 11px; border-top-right-radius: 11px; }
+.dash-rows > :last-child { border-bottom-left-radius: 11px; border-bottom-right-radius: 11px; }
 .dash-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 15px 18px; border-top: 1px solid var(--line); flex-wrap: wrap; }
 .dash-row:first-child { border-top: 0; }
 .dash-row small { display: block; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }

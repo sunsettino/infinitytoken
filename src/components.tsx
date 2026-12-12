@@ -92,10 +92,8 @@ function UserMenu() {
       </button>
       {open && (
         <div className="dropdown menu" onClick={() => setOpen(false)}>
-          <Link to={`/u/${me.username}`}>Profile</Link>
-          <Link to="/dashboard?tab=teams">Teams</Link>
-          <Link to="/dashboard?tab=wallet">Wallet</Link>
           <Link to="/dashboard">Dashboard</Link>
+          <Link to={`/u/${me.username}`}>Profile</Link>
           {isStaff(me.role) && <Link to="/admin">Admin panel</Link>}
           <button onClick={async () => { await api.logout(); nav('/') }}>Log out</button>
         </div>
