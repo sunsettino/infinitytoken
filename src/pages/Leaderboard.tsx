@@ -44,11 +44,7 @@ function PodiumSpot({ row, place, board, unit, onOpen }: { row: LeaderRow | unde
       {row ? (
         <Openable row={row} board={board} onOpen={onOpen} className="podium-player">
           {place === 1 && (
-            <svg className="podium-crown" width="34" height="26" viewBox="0 0 34 26" aria-hidden="true">
-              <path d="M3 22 L1 6 L10 13 L17 2 L24 13 L33 6 L31 22 Z" fill="#ffcf5a" stroke="#a87400" strokeWidth="1.2" />
-              <rect x="3" y="21" width="28" height="4" rx="1.5" fill="#e0a800" />
-              <circle cx="17" cy="14" r="2.2" fill="#ef476f" /><circle cx="9" cy="17" r="1.5" fill="#3a86ff" /><circle cx="25" cy="17" r="1.5" fill="#3a86ff" />
-            </svg>
+            <span className="podium-crown" aria-hidden="true">👑</span>
           )}
           <span className="podium-pic">
             <Pic row={row} board={board} size={place === 1 ? 104 : 78} />
