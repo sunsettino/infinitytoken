@@ -1,6 +1,6 @@
 import type {
   GiftTarget, LeaderBoard, LeaderPeriod, LeaderRow, PlayerStats, SpinResult, WheelsToday, CreateMatchInput, Match, MatchFilter, MatchMessage, Me, Notification, Profile,
-  RegisterInput, Report, Team, TeamInvite, Transaction,
+  RegisterInput, Report, Team, TeamInvite, Transaction, CustomTitle,
 } from '../types'
 
 /**
@@ -73,7 +73,12 @@ export interface Backend {
   myItems(): Promise<string[]>
   buyItem(itemId: string): Promise<void>
   /** equip an owned item, or null to go back to the default */
-  equipItem(kind: 'avatar' | 'decoration', itemId: string | null): Promise<void>
+  equipItem(kind: 'avatar' | 'decoration' | 'title', itemId: string | null): Promise<void>
+  /** titles you designed yourself */
+  myCustomTitles(): Promise<CustomTitle[]>
+  /** pays CUSTOM_TITLE_PRICE; the server checks length, characters and banned words. Returns the new title id. */
+  buyCustomTitle(text: string, color: string): Promise<string>
+  equipCustomTitle(id: string): Promise<void>
   /** today's wheel contents (they rotate at 00:00 UTC) */
   wheelsToday(): Promise<WheelsToday>
   /** spins a wheel; the server decides the item and whether it was new, owned (lost) or refunded */

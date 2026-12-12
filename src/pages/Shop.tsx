@@ -5,11 +5,13 @@ import { Avatar } from '../components'
 import { errMsg, money, useAction, useAuth, useLive } from '../lib'
 import { Select } from '../ui/Select'
 import {
-  AVATARS, DECORATIONS, FEATURED_AVATARS, FEATURED_DECORATIONS, RARITY_COLOR, WHEELS, itemById,
-  type AvatarItem, type AvatarStyle, type DecoItem, type Rarity, type ShopItem, type WheelDef,
+  AVATARS, CUSTOM_TITLE_MAX, CUSTOM_TITLE_PRICE, DECORATIONS, FEATURED_AVATARS, FEATURED_DECORATIONS, RARITY_COLOR, TITLES, WHEELS, itemById,
+  type AvatarItem, type AvatarStyle, type DecoItem, type Rarity, type ShopItem, type TitleItem, type WheelDef,
 } from '../shop/catalog'
+import { TitleText, resolveTitle } from '../shop/title'
+import { isHexColor, titleProblem } from '../moderation'
 import { AvatarImg, AvatarSvgImage, decorationUrl } from '../shop/art'
-import type { GiftTarget, SpinResult, WheelSlotRow, WheelsToday } from '../types'
+import type { CustomTitle, GiftTarget, SpinResult, WheelSlotRow, WheelsToday } from '../types'
 import { LoginButton } from '../loginModal'
 
 const STYLE_LABEL: Record<AvatarStyle, string> = { thumbs: 'Thumbs', pixelArt: 'Pixel', bottts: 'Bots', lorelei: 'Lorelei', notionists: 'Sketch', openPeeps: 'Peeps' }
@@ -24,6 +26,13 @@ const GiftIcon = () => (
 /** Small artwork of any item: avatar image, or a sample avatar wearing the decoration. */
 function ItemArt({ item, size, baseAvatar }: { item: ShopItem; size: number; baseAvatar?: string | null }) {
   if (item.kind === 'avatar') return <AvatarImg item={item} size={size} className="item-img" />
+  if (item.kind === 'title') {
+    return (
+      <span className="title-art" style={{ width: size, height: size }}>
+        <TitleText look={{ text: item.name, color: item.color, glow: item.glow }} size={Math.max(8, Math.round(size * 0.21))} />
+      </span>
+    )
+  }
   return <Avatar name="CV" size={size} avatar={baseAvatar ?? 'av_thumbs_1'} decoration={item.id} />
 }
 
@@ -37,8 +46,8 @@ function ItemAction({ item, owned, equipped }: { item: ShopItem; owned: boolean;
   const { busy, run } = useAction()
   if (!me) return <LoginButton next="/shop" className="btn btn-primary btn-sm btn-block">{item.price === 0 ? 'Claim free' : `Buy · ${money(item.price)}`}</LoginButton>
   if (equipped) {
-    return item.kind === 'decoration'
-      ? <button className="btn btn-ghost btn-sm btn-block" disabled={busy} onClick={() => run(() => api.equipItem('decoration', null), 'Decoration removed')}>Unequip</button>
+    return item.kind !== 'avatar'
+      ? <button className="btn btn-ghost btn-sm btn-block" disabled={busy} onClick={() => run(() => api.equipItem(item.kind, null), item.kind === 'title' ? 'Title removed' : 'Decoration removed')}>Unequip</button>
       : <button className="btn btn-ghost btn-sm btn-block" disabled>Equipped</button>
   }
   if (owned) return <button className="btn btn-ghost btn-sm btn-block" disabled={busy} onClick={() => run(() => api.equipItem(item.kind, item.id), `${item.name} equipped`)}>Equip</button>
@@ -50,9 +59,13 @@ function ItemAction({ item, owned, equipped }: { item: ShopItem; owned: boolean;
   )
 }
 
+const saleOf = (item: ShopItem) => (item.kind === 'title' && item.listPrice ? Math.round((1 - item.price / item.listPrice) * 100) : 0)
+
 function ItemCard({ item, owned, equipped, baseAvatar, onGift }: { item: ShopItem; owned: boolean; equipped: boolean; baseAvatar?: string | null; onGift?: (i: ShopItem) => void }) {
+  const sale = saleOf(item)
   return (
-    <div className={`item-card ${equipped ? 'equipped' : ''}`} style={{ ['--rar' as string]: RARITY_COLOR[item.rarity] }}>
+    <div className={`item-card ${item.kind === 'title' ? 'title-card' : ''} ${sale ? 'on-sale' : ''} ${equipped ? 'equipped' : ''}`} style={{ ['--rar' as string]: RARITY_COLOR[item.rarity] }}>
+      {sale > 0 && <span className="sale-badge">{sale}% OFF</span>}
       <div className="item-top">
         <RarityTag r={item.rarity} />
         <span className="row gap-sm">
@@ -61,11 +74,113 @@ function ItemCard({ item, owned, equipped, baseAvatar, onGift }: { item: ShopIte
           )}
         </span>
       </div>
-      <div className="item-art"><ItemArt item={item} size={item.kind === 'avatar' ? 96 : 76} baseAvatar={baseAvatar} /></div>
-      <div className="item-name">{item.name}</div>
-      <div className="item-price">{item.price === 0 ? <b className="cash">FREE</b> : <b>{money(item.price)}</b>}</div>
+      {item.kind === 'title'
+        ? <div className="item-art title-big"><TitleText look={{ text: item.name, color: item.color, glow: item.glow }} size={22} /></div>
+        : <><div className="item-art"><ItemArt item={item} size={item.kind === 'avatar' ? 96 : 76} baseAvatar={baseAvatar} /></div><div className="item-name">{item.name}</div></>}
+      <div className="item-price">
+        {item.price === 0 ? <b className="cash">FREE</b> : <>
+          {item.kind === 'title' && item.listPrice ? <s className="list-price">{money(item.listPrice)}</s> : null}
+          <b className={sale ? 'sale-price' : undefined}>{money(item.price)}</b>
+        </>}
+      </div>
       {owned && <span className={`owned-tag ${equipped ? 'is-equipped' : ''}`}>{equipped ? '✓ Equipped' : 'Owned'}</span>}
       <ItemAction item={item} owned={owned} equipped={equipped} />
+    </div>
+  )
+}
+
+/* ---------------- custom titles ---------------- */
+const PRESET_COLORS = ['#FFFFFF', '#FFD23F', '#FF8A1F', '#FF3B3B', '#FF4FD8', '#B06BFF', '#35A2FF', '#2EE6D6', '#4ADE80']
+
+/** Shop card that opens the custom title editor. */
+function CreateTitleCard({ onCreate }: { onCreate: () => void }) {
+  const { me } = useAuth()
+  return (
+    <div className="item-card title-card create-title">
+      <div className="item-top"><span className="rarity rarity-custom">custom</span></div>
+      <div className="item-art title-big"><span className="ptitle create-text" style={{ fontSize: 20 }}>Your tag</span></div>
+      <div className="item-price"><b>{money(CUSTOM_TITLE_PRICE)}</b></div>
+      {me
+        ? <button className="btn btn-primary btn-sm btn-block" onClick={onCreate}>Create</button>
+        : <LoginButton next="/shop" className="btn btn-primary btn-sm btn-block">Create</LoginButton>}
+    </div>
+  )
+}
+
+/** Popup: write your title (max 9 characters) and pick its colour. */
+function CustomTitleModal({ onClose }: { onClose: () => void }) {
+  const { me } = useAuth()
+  const { busy, run } = useAction()
+  const [text, setText] = useState('')
+  const [color, setColor] = useState('#FFD23F')
+  const [hex, setHex] = useState('#FFD23F')
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', esc)
+    return () => window.removeEventListener('keydown', esc)
+  }, [onClose])
+  if (!me) return null
+  const problem = text ? titleProblem(text) : null
+  const pick = (c: string) => { setColor(c.toUpperCase()); setHex(c.toUpperCase()) }
+  const canBuy = !!text.trim() && !problem && isHexColor(color) && me.balance >= CUSTOM_TITLE_PRICE
+  const buy = () => run(async () => {
+    const id = await api.buyCustomTitle(text.trim(), color)
+    await api.equipCustomTitle(id)
+  }, 'Custom title created & equipped').then((ok) => { if (ok) onClose() })
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal ctitle-modal" role="dialog" aria-modal="true" aria-label="Custom title" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-head">
+          <h2>Custom title</h2>
+          <button className="icon-btn" onClick={onClose} aria-label="Close">✕</button>
+        </div>
+        <div className="ctitle-preview">
+          <Avatar name={me.username} size={52} avatar={me.avatar} decoration={me.decoration} />
+          <div className="ctitle-preview-id">
+            <b>{me.username}</b>
+            <TitleText look={{ text: text.trim() || 'Your tag', color: isHexColor(color) ? color : '#FFFFFF', glow: false }} size={14} />
+          </div>
+        </div>
+        <label className="field">
+          <span className="row field-head"><span>Title</span><small className="muted">{text.length}/{CUSTOM_TITLE_MAX}</small></span>
+          <input value={text} maxLength={CUSTOM_TITLE_MAX} autoFocus placeholder="e.g. GOAT" onChange={(e) => setText(e.target.value)}
+            aria-invalid={!!problem} aria-describedby={problem ? 'ctitle-err' : undefined} />
+        </label>
+        {problem && <p id="ctitle-err" className="form-error" role="alert">{problem}</p>}
+        <div className="field">
+          <span>Colour</span>
+          <div className="swatches" role="radiogroup" aria-label="Colour">
+            {PRESET_COLORS.map((c) => (
+              <button key={c} type="button" role="radio" aria-checked={color === c} aria-label={c} className={`swatch ${color === c ? 'on' : ''}`} style={{ background: c }} onClick={() => pick(c)} />
+            ))}
+            <label className="swatch swatch-picker" title="Any colour">
+              <input type="color" value={isHexColor(color) ? color.toLowerCase() : '#ffffff'} onChange={(e) => pick(e.target.value)} aria-label="Pick any colour" />
+            </label>
+            <input className="hex-input" value={hex} maxLength={7} spellCheck={false} aria-label="Colour code"
+              onChange={(e) => { const v = e.target.value.startsWith('#') ? e.target.value : '#' + e.target.value; setHex(v.toUpperCase()); if (isHexColor(v)) setColor(v.toUpperCase()) }} />
+          </div>
+          {!isHexColor(hex) && <small className="form-error">Use a code like #FF3B3B.</small>}
+        </div>
+        <p className="muted small">Only you will own it: it goes to your Locker and is equipped right away. Offensive words are not allowed.</p>
+        <button className="btn btn-primary btn-block btn-lg" disabled={busy || !canBuy} onClick={buy}>
+          {me.balance < CUSTOM_TITLE_PRICE ? `Need ${money(CUSTOM_TITLE_PRICE)}` : `Buy · ${money(CUSTOM_TITLE_PRICE)}`}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/** A custom title in your Locker. */
+function OwnedCustomTitle({ t, equipped }: { t: CustomTitle; equipped: boolean }) {
+  const { busy, run } = useAction()
+  return (
+    <div className={`item-card title-card ${equipped ? 'equipped' : ''}`} style={{ ['--rar' as string]: t.color }}>
+      <div className="item-top"><span className="rarity rarity-custom">custom</span></div>
+      <div className="item-art title-big"><TitleText look={{ text: t.text, color: t.color, glow: false }} size={22} /></div>
+      <span className={`owned-tag ${equipped ? 'is-equipped' : ''}`}>{equipped ? '✓ Equipped' : 'Only yours'}</span>
+      {equipped
+        ? <button className="btn btn-ghost btn-sm btn-block" disabled={busy} onClick={() => run(() => api.equipItem('title', null), 'Title removed')}>Unequip</button>
+        : <button className="btn btn-ghost btn-sm btn-block" disabled={busy} onClick={() => run(() => api.equipCustomTitle(t.id), 'Title equipped')}>Equip</button>}
     </div>
   )
 }
@@ -322,6 +437,11 @@ function ResetTimer({ onReset }: { onReset: () => void }) {
 }
 
 /* ---------------- page ---------------- */
+const equippedId = (me: { avatar?: string | null; decoration?: string | null; title?: string | null } | null, kind: ShopItem['kind']) =>
+  kind === 'avatar' ? me?.avatar : kind === 'decoration' ? me?.decoration : me?.title
+const isCustomEquipped = (me: { title?: string | null; title_text?: string | null; title_color?: string | null } | null, t: CustomTitle) =>
+  me?.title === 'custom' && me.title_text === t.text && me.title_color === t.color
+
 export default function Shop() {
   const { me } = useAuth()
   const [sp, setSp] = useSearchParams()
@@ -342,8 +462,10 @@ export default function Shop() {
     () => (featuredMode ? FEATURED_AVATARS : AVATARS.filter((a) => (style === 'all' || a.style === style) && (rarity === 'all' || a.rarity === rarity))),
     [featuredMode, style, rarity],
   )
+  const { data: customs } = useLive(() => api.myCustomTitles(), [me?.id], [] as CustomTitle[])
+  const [customOpen, setCustomOpen] = useState(false)
   const isOwned = (i: ShopItem) => owned.includes(i.id)
-  const isEquipped = (i: ShopItem) => (i.kind === 'avatar' ? me?.avatar : me?.decoration) === i.id
+  const isEquipped = (i: ShopItem) => equippedId(me, i.kind) === i.id
   const setTab = (t: string) => { const n = new URLSearchParams(sp); if (t === 'cosmetics') n.delete('tab'); else n.set('tab', t); setSp(n, { replace: true }) }
   const giftAvatar = (i: ShopItem) => setGift({ items: AVATARS, initial: i })
   const giftDeco = (i: ShopItem) => setGift({ items: DECORATIONS, initial: i })
@@ -368,7 +490,7 @@ export default function Shop() {
 
       <div className="shop-tabs" role="tablist">
         <button role="tab" aria-selected={tab === 'cosmetics'} className={tab === 'cosmetics' ? 'on' : ''} onClick={() => setTab('cosmetics')}>✦ Cosmetics</button>
-        <button role="tab" aria-selected={tab === 'locker'} className={tab === 'locker' ? 'on' : ''} onClick={() => setTab('locker')}>Locker{owned.length ? ` (${owned.length})` : ''}</button>
+        <button role="tab" aria-selected={tab === 'locker'} className={tab === 'locker' ? 'on' : ''} onClick={() => setTab('locker')}>Locker{owned.length + customs.length ? ` (${owned.length + customs.length})` : ''}</button>
       </div>
 
       {tab === 'cosmetics' ? (
@@ -414,6 +536,18 @@ export default function Shop() {
 
           <div className="section-head">
             <div className="title-row">
+              <h2 className="section-title">Titles</h2>
+              <button className="gift-btn" onClick={() => setGift({ items: TITLES, initial: null })}><GiftIcon /> Gift to Friend</button>
+            </div>
+            <small className="muted">Shown under your name on your profile and player card</small>
+          </div>
+          <div className="item-grid">
+            {TITLES.map((t: TitleItem) => <ItemCard key={t.id} item={t} owned={isOwned(t)} equipped={isEquipped(t)} onGift={(i) => setGift({ items: TITLES, initial: i })} />)}
+            <CreateTitleCard onCreate={() => setCustomOpen(true)} />
+          </div>
+
+          <div className="section-head">
+            <div className="title-row">
               <h2 className="section-title">Decorations</h2>
               <button className="gift-btn" onClick={() => setGift({ items: DECORATIONS, initial: null })}><GiftIcon /> Gift to Friend</button>
             </div>
@@ -434,23 +568,26 @@ export default function Shop() {
           )}
         </>
       ) : (
-        <Locker owned={owned} />
+        <Locker owned={owned} customs={customs} />
       )}
 
+      {customOpen && <CustomTitleModal onClose={() => setCustomOpen(false)} />}
       {openWheel && <WheelModal wheel={openWheel} slots={today.slots[openWheel.id] ?? []} owned={owned} onClose={() => setOpenWheel(null)} />}
       {gift && <GiftModal items={gift.items} initial={gift.initial} onClose={() => setGift(null)} />}
     </>
   )
 }
 
-function Locker({ owned }: { owned: string[] }) {
+function Locker({ owned, customs }: { owned: string[]; customs: CustomTitle[] }) {
   const { me } = useAuth()
   const { busy, run } = useAction()
   if (!me) return <p className="muted"><LoginButton next="/shop?tab=locker" className="linklike">Log in</LoginButton> to see your items.</p>
   const avs = AVATARS.filter((a) => owned.includes(a.id))
   const decs = DECORATIONS.filter((d) => owned.includes(d.id))
-  const Grid = ({ items }: { items: (AvatarItem | DecoItem)[] }) => (
-    <div className="item-grid">{items.map((i) => <ItemCard key={i.id} item={i} owned equipped={(i.kind === 'avatar' ? me.avatar : me.decoration) === i.id} baseAvatar={me.avatar} />)}</div>
+  const tits = TITLES.filter((t) => owned.includes(t.id))
+  const myTitle = resolveTitle(me)
+  const Grid = ({ items }: { items: (AvatarItem | DecoItem | TitleItem)[] }) => (
+    <div className="item-grid">{items.map((i) => <ItemCard key={i.id} item={i} owned equipped={equippedId(me, i.kind) === i.id} baseAvatar={me.avatar} />)}</div>
   )
   return (
     <>
@@ -458,15 +595,24 @@ function Locker({ owned }: { owned: string[] }) {
         <Avatar name={me.username} size={110} avatar={me.avatar} decoration={me.decoration} />
         <div>
           <h2>{me.username}</h2>
-          <p className="muted">Avatar: <b>{itemById(me.avatar)?.name ?? 'Default'}</b> · Decoration: <b>{itemById(me.decoration)?.name ?? 'None'}</b></p>
+          <TitleText look={myTitle} size={14} className="locker-title" />
+          <p className="muted">Avatar: <b>{itemById(me.avatar)?.name ?? 'Default'}</b> · Decoration: <b>{itemById(me.decoration)?.name ?? 'None'}</b> · Title: <b>{myTitle?.text ?? 'None'}</b></p>
           <div className="row gap wrap-row">
             {me.avatar && <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => run(() => api.equipItem('avatar', null), 'Back to default avatar')}>Use default avatar</button>}
             {me.decoration && <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => run(() => api.equipItem('decoration', null), 'Decoration removed')}>Remove decoration</button>}
+            {me.title && <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => run(() => api.equipItem('title', null), 'Title removed')}>Remove title</button>}
           </div>
         </div>
       </div>
       <h2 className="section-title">My avatars ({avs.length})</h2>
       {avs.length ? <Grid items={avs} /> : <p className="muted">No avatars yet — there are free ones in the shop.</p>}
+      <h2 className="section-title">My titles ({tits.length + customs.length})</h2>
+      {tits.length + customs.length ? (
+        <div className="item-grid">
+          {tits.map((i) => <ItemCard key={i.id} item={i} owned equipped={me.title === i.id} />)}
+          {customs.map((t) => <OwnedCustomTitle key={t.id} t={t} equipped={isCustomEquipped(me, t)} />)}
+        </div>
+      ) : <p className="muted">No titles yet.</p>}
       <h2 className="section-title">My decorations ({decs.length})</h2>
       {decs.length ? <Grid items={decs} /> : <p className="muted">No decorations yet.</p>}
     </>

@@ -106,7 +106,7 @@ begin
   exception when others then v_discord := false; v_discord_id := null; v_discord_name := null; v_discord_user := null;
   end;
   return jsonb_build_object(
-    'id', p.id, 'username', p.username, 'role', p.role, 'avatar', p.avatar, 'decoration', p.decoration,
+    'id', p.id, 'username', p.username, 'role', p.role, 'avatar', p.avatar, 'decoration', p.decoration, 'title', p.title, 'title_text', p.title_text, 'title_color', p.title_color,
     'epic_name', case when p.epic_account_id is not null then p.epic_name end, 'discord', v_discord, 'discord_id', v_discord_id, 'discord_name', v_discord_name, 'discord_username', regexp_replace(coalesce(v_discord_user, ''), '#0$', ''),
     'xp', p.xp, 'joined', p.created_at,
     'wins', v_wins, 'losses', v_losses, 'best_streak', v_best, 'current_streak', v_run,

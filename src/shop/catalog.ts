@@ -13,10 +13,12 @@ export type AvatarStyle = 'lorelei' | 'notionists' | 'openPeeps' | 'pixelArt' | 
 export interface AvatarItem { id: string; kind: 'avatar'; name: string; price: number; rarity: Rarity; style: AvatarStyle; seed: string; bg: string }
 /** file = animated image in public/decorations, square, drawn at 120% of the avatar and centred on it */
 export interface DecoItem { id: string; kind: 'decoration'; name: string; price: number; rarity: Rarity; file: string }
-export type ShopItem = AvatarItem | DecoItem
+/** Profile title (tag) shown under the username. listPrice = original price when on sale. */
+export interface TitleItem { id: string; kind: 'title'; name: string; price: number; rarity: Rarity; color: string; glow: boolean; listPrice?: number }
+export type ShopItem = AvatarItem | DecoItem | TitleItem
 export interface WheelSlot { item: string; weight: number }
 /**
- * A wheel's contents change every day at 00:00 UTC: the server draws `rules[rarity]` random paid items of each rarity.
+ * A wheel's contents change every day at 00:00 UTC: the server draws `rules[rarity]` random paid avatars/decorations of each rarity (titles are never in wheels).
  * Landing on an item you already own: you get `ownedRefund` cents back (0 = you just lose the spin).
  */
 export interface WheelDef { id: string; name: string; price: number; tagline: string; color: string; rules: Partial<Record<Rarity, number>>; ownedRefund: number }
@@ -75,6 +77,27 @@ export const DECORATIONS: DecoItem[] = [
   deco('dec_clown_fiesta', 'Clown Fiesta', 'legendary', 'clown-fiesta.gif'),
 ]
 
+/** title prices: common 0.50 · rare 1.50 · legendary 2.50 */
+const TITLE_PRICE: Partial<Record<Rarity, number>> = { common: 50, rare: 150, legendary: 250 }
+const title = (id: string, name: string, rarity: Rarity, color: string, glow = false, salePrice?: number): TitleItem => {
+  const list = TITLE_PRICE[rarity]!
+  return { id, kind: 'title', name, rarity, color, glow, price: salePrice ?? list, ...(salePrice ? { listPrice: list } : {}) }
+}
+export const TITLES: TitleItem[] = [
+  title('title_apple_pie', 'Apple Pie', 'common', '#4ade80'),
+  title('title_clutch', 'Clutch', 'common', '#f4f6fb'),
+  title('title_wager', 'Wager', 'common', '#ffd23f'),
+  title('title_easy', 'Easy', 'rare', '#ffd23f'),
+  title('title_esp', 'ESP', 'rare', '#b06bff'),
+  title('title_clown', 'Clown', 'rare', '#ff8a1f'),
+  title('title_ez', 'EZ', 'legendary', '#ffd23f', true, 175),
+  title('title_dma', 'DMA', 'legendary', '#ff3b3b', true),
+  title('title_aimbot', 'Aimbot', 'legendary', '#ffffff', true),
+]
+/** Custom title: you choose the text (max 9 characters) and the colour. Only you own it. Must match public.buy_custom_title(). */
+export const CUSTOM_TITLE_PRICE = 500
+export const CUSTOM_TITLE_MAX = 9
+
 /** Shown under "All" before "Show all": every legendary, a couple of epics and two free ones. */
 export const FEATURED_AVATARS: AvatarItem[] = [
   ...AVATARS.filter((a) => a.rarity === 'legendary'),
@@ -86,7 +109,7 @@ export const FEATURED_AVATARS: AvatarItem[] = [
 export const FEATURED_DECORATIONS: DecoItem[] = ['dec_sakura_tree', 'dec_clown_fiesta', 'dec_ink_blossom', 'dec_royal_throne', 'dec_frostbite', 'dec_kitsune']
   .map((id) => DECORATIONS.find((d) => d.id === id)!)
 
-export const ITEMS: ShopItem[] = [...AVATARS, ...DECORATIONS]
+export const ITEMS: ShopItem[] = [...AVATARS, ...DECORATIONS, ...TITLES]
 export const itemById = (id: string | null | undefined): ShopItem | undefined => (id ? ITEMS.find((i) => i.id === id) : undefined)
 
 /** Chance weight of a wheel slot by rarity. Must match public._rarity_weight() in supabase/shop.sql. */

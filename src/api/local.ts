@@ -6,11 +6,12 @@
 import { MAX_ENTRY, MIN_ENTRY, MIN_WITHDRAW, PLATFORM_FEE, XP_PLAY, XP_WIN, gameById, mapCode } from '../config'
 import type {
   CreateMatchInput, Match, MatchFilter, MatchMessage, MatchPlayer, Me, Notification, Profile,
-  RegisterInput, Report, Team, TeamInvite, Transaction, TxType,
+  RegisterInput, Report, Team, TeamInvite, Transaction, TxType, CustomTitle,
 } from '../types'
 import type { Backend } from './backend'
 import { isStaff } from '../types'
-import { ITEMS, WEIGHT, WHEELS, itemById, wheelById } from '../shop/catalog'
+import { CUSTOM_TITLE_PRICE, ITEMS, WEIGHT, WHEELS, itemById, wheelById } from '../shop/catalog'
+import { censor, isHexColor, titleProblem } from '../moderation'
 
 interface UserRow extends Me { pass_hash: string; bot?: boolean }
 interface TeamRow { id: string; name: string; tag: string; game: string; max_size: number; captain_id: string; created_at: string; wins: number; losses: number }
@@ -31,6 +32,7 @@ interface DB {
   transactions: Transaction[]
   notifications: Notification[]
   user_items?: { user_id: string; item_id: string; source: 'shop' | 'wheel' }[]
+  custom_titles?: (CustomTitle & { user_id: string })[]
 }
 
 const KEY = 'clutchvs_demo_db_v1'
@@ -138,8 +140,9 @@ export class LocalBackend implements Backend {
   }
   private user(id: string) { return this.db.users.find((u) => u.id === id) ?? fail('User not found') }
   private publicProfile(u: UserRow): Profile {
-    const { id, username, epic_name, region, xp, wins, losses, earnings, role, created_at, avatar, decoration } = u
-    return { id, username, epic_name, region, xp, wins, losses, earnings, role, created_at, avatar: avatar ?? null, decoration: decoration ?? null }
+    const { id, username, epic_name, region, xp, wins, losses, earnings, role, created_at, avatar, decoration, title, title_text, title_color } = u
+    return { id, username, epic_name, region, xp, wins, losses, earnings, role, created_at, avatar: avatar ?? null, decoration: decoration ?? null,
+      title: title ?? null, title_text: title_text ?? null, title_color: title_color ?? null }
   }
   private tx(userId: string, amount: number, type: TxType, matchId: string | null, note: string) {
     const u = this.user(userId)
@@ -307,6 +310,7 @@ export class LocalBackend implements Backend {
       h2h = { wins: w, losses: l, profit: hp }
     }
     return { id: u.id, username: u.username, role: u.role, avatar: u.avatar ?? null, decoration: u.decoration ?? null, epic_name: u.epic_name || null,
+      title: u.title ?? null, title_text: u.title_text ?? null, title_color: u.title_color ?? null,
       // demo: bots pretend to have Discord so the player card can be previewed
       discord: !!u.bot, discord_id: null, discord_name: u.bot ? u.username : null, discord_username: u.bot ? u.username.toLowerCase() : null, xp: u.xp, joined: u.created_at, wins, losses, best_streak: best, current_streak: run, earned, wagered, profit, h2h }
   }
@@ -519,7 +523,7 @@ export class LocalBackend implements Backend {
     if (!text) return
     // OWNER tag always for owners; MOD tag for admins writing in a match they don't play in
     const tag = me.role === 'owner' ? 'owner' : me.role === 'admin' && !player ? 'mod' : null
-    this.db.messages.push({ id: uid(), match_id: matchId, user_id: me.id, username: me.username, body: text, created_at: now(), tag })
+    this.db.messages.push({ id: uid(), match_id: matchId, user_id: me.id, username: me.username, body: censor(text), created_at: now(), tag })
     this.save()
   }
 
@@ -648,10 +652,33 @@ export class LocalBackend implements Backend {
     this.db.user_items!.push({ user_id: me.id, item_id: itemId, source: 'shop' })
     this.save()
   }
-  async equipItem(kind: 'avatar' | 'decoration', itemId: string | null) {
+  async equipItem(kind: 'avatar' | 'decoration' | 'title', itemId: string | null) {
     const me = this.requireUser()
     if (itemId && (!this.owned(me.id).includes(itemId) || itemById(itemId)?.kind !== kind)) fail("You don't own this item.")
-    if (kind === 'avatar') me.avatar = itemId; else me.decoration = itemId
+    if (kind === 'avatar') me.avatar = itemId
+    else if (kind === 'title') { me.title = itemId; me.title_text = null; me.title_color = null }
+    else me.decoration = itemId
+    this.save()
+  }
+  async myCustomTitles() {
+    const id = this.sessionId()
+    return id ? (this.db.custom_titles ??= []).filter((t) => t.user_id === id).map(({ id, text, color }) => ({ id, text, color })) : []
+  }
+  async buyCustomTitle(text: string, color: string) {
+    const me = this.requireUser()
+    const problem = titleProblem(text)
+    if (problem) fail(problem)
+    if (!isHexColor(color)) fail('Pick a colour like #FF3B3B.')
+    this.tx(me.id, -CUSTOM_TITLE_PRICE, 'shop', null, `Shop: custom title "${text.trim()}"`)
+    const row = { id: uid(), user_id: me.id, text: text.trim(), color: color.toUpperCase() }
+    ;(this.db.custom_titles ??= []).push(row)
+    this.save()
+    return row.id
+  }
+  async equipCustomTitle(id: string) {
+    const me = this.requireUser()
+    const t = (this.db.custom_titles ??= []).find((x) => x.id === id && x.user_id === me.id) ?? fail("You don't own this title.")
+    me.title = 'custom'; me.title_text = t.text; me.title_color = t.color
     this.save()
   }
   /** Demo: same daily recipe as the server, drawn with a seeded RNG so it is stable for the whole UTC day. */
@@ -662,7 +689,7 @@ export class LocalBackend implements Backend {
     for (const w of WHEELS) {
       let seed = [...(day + w.id)].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) | 0, 7)
       const rnd = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
-      slots[w.id] = Object.entries(w.rules).flatMap(([r, n]) => ITEMS.filter((i) => i.price > 0 && i.rarity === r)
+      slots[w.id] = Object.entries(w.rules).flatMap(([r, n]) => ITEMS.filter((i) => i.kind !== 'title' && i.price > 0 && i.rarity === r)
         .map((i) => ({ i, k: rnd() })).sort((a, b) => a.k - b.k).slice(0, n).map(({ i }) => ({ item: i.id, weight: WEIGHT[i.rarity] })))
         .sort((a, b) => rank[itemById(a.item)!.rarity] - rank[itemById(b.item)!.rarity] || a.item.localeCompare(b.item))
     }

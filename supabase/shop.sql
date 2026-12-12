@@ -5,6 +5,10 @@
 
 alter table public.profiles add column if not exists avatar text;
 alter table public.profiles add column if not exists decoration text;
+-- equipped title: a shop item id, or 'custom' (then title_text/title_color hold the player's own title)
+alter table public.profiles add column if not exists title text;
+alter table public.profiles add column if not exists title_text text;
+alter table public.profiles add column if not exists title_color text;
 
 -- allow shop purchases in the transaction log
 alter table public.transactions drop constraint if exists transactions_type_check;
@@ -20,6 +24,8 @@ create table if not exists public.shop_items (
   active boolean not null default true
 );
 
+alter table public.shop_items drop constraint if exists shop_items_kind_check;
+alter table public.shop_items add constraint shop_items_kind_check check (kind in ('avatar','decoration','title'));
 alter table public.shop_items drop constraint if exists shop_items_rarity_check;
 alter table public.shop_items add constraint shop_items_rarity_check check (rarity in ('common','rare','epic','mythic','legendary'));
 
@@ -77,11 +83,12 @@ create or replace function public.equip_item(p_kind text, p_item text) returns v
 language plpgsql security definer set search_path = public as $$
 declare me uuid := _uid();
 begin
-  if p_kind not in ('avatar','decoration') then raise exception 'Invalid slot.'; end if;
+  if p_kind not in ('avatar','decoration','title') then raise exception 'Invalid slot.'; end if;
   if p_item is not null and not exists(
     select 1 from user_items u join shop_items s on s.id = u.item_id where u.user_id = me and u.item_id = p_item and s.kind = p_kind
   ) then raise exception 'You don''t own this item.'; end if;
   if p_kind = 'avatar' then update profiles set avatar = p_item where id = me;
+  elsif p_kind = 'title' then update profiles set title = p_item, title_text = null, title_color = null where id = me;
   else update profiles set decoration = p_item where id = me; end if;
 end $$;
 
@@ -131,7 +138,7 @@ begin
     join wheels w on w.id = r.wheel_id and w.active
     cross join lateral (
       select s.id from shop_items s
-      where s.active and s.price > 0 and s.rarity = r.rarity
+      where s.active and s.price > 0 and s.rarity = r.rarity and s.kind <> 'title'   -- titles are never in wheels
       order by random() limit r.slots
     ) x;
   insert into wheel_state(id, day) values (1, v_today) on conflict (id) do update set day = excluded.day;
@@ -225,6 +232,109 @@ revoke all on function public.buy_item(text), public.equip_item(text, text), pub
 revoke all on function public._rotate_wheels(boolean) from public, anon, authenticated;
 grant execute on function public.wheels_today() to anon, authenticated;
 grant execute on function public.buy_item(text), public.equip_item(text, text), public.spin_wheel(text), public.gift_search(text, text), public.gift_item(text, text) to authenticated;
+
+-- ---------- word filter (custom titles + match chat) ----------
+-- The lists live in src/moderation.ts; `npm run gen:shop` copies them here (shop_seed.sql).
+-- Owners can also add words directly: insert into public.banned_words values ('word', 'contains'|'exact');
+create table if not exists public.banned_words (
+  word text primary key,
+  mode text not null check (mode in ('contains','exact','reserved'))
+);
+alter table public.banned_words enable row level security;   -- no policies: only server functions read it
+grant all on public.banned_words to service_role;
+
+-- must match normalize() in src/moderation.ts
+create or replace function public._mod_norm(p text) returns text
+language sql immutable as $$
+  select regexp_replace(translate(lower(coalesce(p, '')), '013457@$!|', 'oieastasii'), '[^a-z]', '', 'g');
+$$;
+create or replace function public._mod_collapse(p text) returns text
+language sql immutable as $$ select regexp_replace(p, '(.)\1+', '\1', 'g'); $$;
+
+create or replace function public._mod_word_banned(p_norm text) returns boolean
+language plpgsql stable security definer set search_path = public as $$
+declare c text := _mod_collapse(p_norm);
+begin
+  if coalesce(p_norm, '') = '' then return false; end if;
+  return exists(
+    select 1 from banned_words b
+    where (b.mode = 'contains' and (position(b.word in p_norm) > 0 or position(_mod_collapse(b.word) in c) > 0))
+       or (b.mode = 'exact' and (p_norm = b.word or (length(_mod_collapse(b.word)) >= 3 and c = _mod_collapse(b.word)))));
+end $$;
+
+create or replace function public._mod_has_banned(p text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select _mod_word_banned(_mod_norm(p)) or exists(select 1 from regexp_split_to_table(coalesce(p, ''), '\s+') t where _mod_word_banned(_mod_norm(t)));
+$$;
+
+-- replaces banned words with asterisks, also when spelled across words ("porco dio"); must match censor() in src/moderation.ts
+create or replace function public._mod_censor(p text) returns text
+language plpgsql stable security definer set search_path = public as $$
+declare toks text[] := string_to_array(coalesce(p, ''), ' '); n int; hit boolean[]; i int; j int; k int; out text[] := '{}';
+begin
+  n := coalesce(array_length(toks, 1), 0);
+  if n = 0 then return p; end if;
+  hit := array_fill(false, array[n]);
+  for i in 1..n loop
+    for j in i..least(i + 7, n) loop
+      -- only the smallest run of words that spells it, so "you n1gg3r" hides one word, not two
+      if _mod_word_banned(_mod_norm(array_to_string(toks[i:j], '')))
+         and not (j > i and _mod_word_banned(_mod_norm(array_to_string(toks[i+1:j], ''))))
+         and not (j > i and _mod_word_banned(_mod_norm(array_to_string(toks[i:j-1], '')))) then
+        for k in i..j loop hit[k] := true; end loop;
+      end if;
+    end loop;
+  end loop;
+  for i in 1..n loop
+    out := out || case when hit[i] then repeat('*', char_length(toks[i])) else toks[i] end;
+  end loop;
+  return array_to_string(out, ' ');
+end $$;
+
+-- ---------- custom titles (only the buyer owns them) ----------
+create table if not exists public.custom_titles (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  text text not null,
+  color text not null,
+  created_at timestamptz not null default now()
+);
+alter table public.custom_titles enable row level security;
+drop policy if exists "own custom titles" on public.custom_titles;
+create policy "own custom titles" on public.custom_titles for select using (user_id = auth.uid());
+grant select on public.custom_titles to authenticated;
+grant all on public.custom_titles to service_role;
+
+-- €5.00 (must match CUSTOM_TITLE_PRICE / titleProblem() in the site)
+create or replace function public.buy_custom_title(p_text text, p_color text) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _uid(); v_text text := trim(coalesce(p_text, '')); v_id uuid;
+begin
+  if v_text = '' then raise exception 'Write your title.'; end if;
+  if char_length(v_text) > 9 then raise exception 'Max 9 characters.'; end if;
+  if v_text !~ '^[A-Za-z0-9 #!?._-]+$' then raise exception 'Use letters, numbers, spaces and # ! ? . _ - only.'; end if;
+  if coalesce(p_color, '') !~ '^#[0-9A-Fa-f]{6}$' then raise exception 'Pick a colour like #FF3B3B.'; end if;
+  if _mod_has_banned(v_text) then raise exception 'That word is not allowed.'; end if;
+  if exists(select 1 from banned_words where mode = 'reserved' and word = _mod_norm(v_text)) then raise exception 'That title is reserved.'; end if;
+  if (select count(*) from custom_titles where user_id = me) >= 20 then raise exception 'You can have max 20 custom titles.'; end if;
+  perform pg_advisory_xact_lock(hashtext('ctitle:' || me::text));
+  perform _tx(me, -500, 'shop', null, 'Shop: custom title "' || v_text || '"');
+  insert into custom_titles(user_id, text, color) values (me, v_text, upper(p_color)) returning id into v_id;
+  return v_id;
+end $$;
+
+create or replace function public.equip_custom_title(p_id uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _uid(); ct custom_titles;
+begin
+  select * into ct from custom_titles where id = p_id and user_id = me;
+  if ct.id is null then raise exception 'You don''t own this title.'; end if;
+  update profiles set title = 'custom', title_text = ct.text, title_color = ct.color where id = me;
+end $$;
+
+revoke all on function public._mod_word_banned(text), public._mod_has_banned(text), public._mod_censor(text) from public, anon, authenticated;
+revoke all on function public.buy_custom_title(text, text), public.equip_custom_title(uuid) from public, anon;
+grant execute on function public.buy_custom_title(text, text), public.equip_custom_title(uuid) to authenticated;
 
 do $$ begin
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then

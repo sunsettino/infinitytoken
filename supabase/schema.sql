@@ -522,7 +522,7 @@ begin
   v_player := exists(select 1 from match_players where match_id = p_match and user_id = me);
   if not v_player and v_role not in ('admin','owner') then raise exception 'You are not in this match.'; end if;
   v_tag := case when v_role = 'owner' then 'owner' when v_role = 'admin' and not v_player then 'mod' end;
-  insert into match_messages(match_id, user_id, username, body, tag) values (p_match, me, v_name, v_body, v_tag);
+  insert into match_messages(match_id, user_id, username, body, tag) values (p_match, me, v_name, _mod_censor(v_body), v_tag);  -- banned words -> *** (shop.sql)
 end $$;
 
 -- teams

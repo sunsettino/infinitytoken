@@ -7,6 +7,7 @@ import { EpicButton, EpicLogo, startEpicLink } from '../epic'
 import { ago, level, money, useAction, useAuth, useLive } from '../lib'
 import type { Profile as P } from '../types'
 import { Select, opts } from '../ui/Select'
+import { TitleText, resolveTitle } from '../shop/title'
 
 const TX_LABEL: Record<string, string> = { deposit: 'Deposit', withdraw: 'Withdrawal', entry: 'Match entry', refund: 'Refund', payout: 'Winnings', admin: 'Adjustment' }
 
@@ -83,6 +84,7 @@ export function Profile() {
         <Avatar name={p.username} size={84} avatar={p.avatar} decoration={p.decoration} />
         <div className="grow">
           <h1>{p.username} {p.role === 'owner' ? <span className="chip chip-owner">Owner</span> : p.role === 'admin' && <span className="chip">Staff</span>}</h1>
+          <TitleText look={resolveTitle(p)} size={15} className="profile-title" />
           <p className="muted">Epic: {p.epic_name || '—'} · {p.region} · joined {ago(p.created_at)}</p>
         </div>
         <div className="lvl"><small className="muted">Level</small><b>{level(p.xp)}</b><small className="muted">{p.xp} XP</small></div>

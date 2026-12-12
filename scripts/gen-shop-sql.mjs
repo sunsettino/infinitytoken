@@ -8,6 +8,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const { ITEMS, WHEELS } = await import(pathToFileURL(path.join(root, 'src/shop/catalog.ts')).href)
+const { BANNED_CONTAINS, BANNED_EXACT, RESERVED_TITLES } = await import(pathToFileURL(path.join(root, 'src/moderation.ts')).href)
 const q = (s) => `'${String(s).replace(/'/g, "''")}'`
 const ids = ITEMS.map((i) => q(i.id)).join(', ')
 const wheelIds = WHEELS.map((w) => q(w.id)).join(', ')
@@ -28,6 +29,12 @@ const seed = [
   'insert into public.wheel_rules (wheel_id, rarity, slots) values',
   WHEELS.flatMap((w) => Object.entries(w.rules).map(([r, n]) => `  (${q(w.id)}, ${q(r)}, ${n})`)).join(',\n') + ';',
   '',
+  '-- word filter (src/moderation.ts)',
+  'delete from public.banned_words where true;',
+  'insert into public.banned_words (word, mode) values',
+  [...BANNED_CONTAINS.map((w) => [w, 'contains']), ...BANNED_EXACT.map((w) => [w, 'exact']), ...RESERVED_TITLES.map((w) => [w, 'reserved'])]
+    .map(([w, m]) => `  (${q(w)}, ${q(m)})`).join(',\n') + '\non conflict (word) do update set mode = excluded.mode;',
+  '',
   '-- items no longer in the catalog: refund shop purchases, unequip, then delete',
   'do $$ declare r record; begin',
   '  for r in select u.user_id, s.name, s.price from public.user_items u join public.shop_items s on s.id = u.item_id',
@@ -37,6 +44,7 @@ const seed = [
   'end $$;',
   `update public.profiles set avatar = null where avatar is not null and avatar not in (${ids});`,
   `update public.profiles set decoration = null where decoration is not null and decoration not in (${ids});`,
+  `update public.profiles set title = null, title_text = null, title_color = null where title is not null and title <> 'custom' and title not in (${ids});`,
   `delete from public.shop_items where id not in (${ids});`,
   '',
   "-- draw today's wheels with the current catalog",

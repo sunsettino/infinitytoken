@@ -2,7 +2,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from '../config'
 import type {
   GiftTarget, LeaderBoard, LeaderPeriod, LeaderRow, PlayerStats, SpinResult, WheelsToday, CreateMatchInput, Match, MatchFilter, MatchMessage, Me, Notification, Profile,
-  RegisterInput, Report, Team, TeamInvite, Transaction,
+  RegisterInput, Report, Team, TeamInvite, Transaction, CustomTitle,
 } from '../types'
 import type { Backend } from './backend'
 
@@ -254,7 +254,14 @@ export class SupabaseBackend implements Backend {
     return (this.check(await this.sb.from('user_items').select('item_id').eq('user_id', me)) as Row[]).map((r) => r.item_id as string)
   }
   async buyItem(itemId: string) { await this.rpc('buy_item', { p_item: itemId }) }
-  async equipItem(kind: 'avatar' | 'decoration', itemId: string | null) { await this.rpc('equip_item', { p_kind: kind, p_item: itemId }) }
+  async equipItem(kind: 'avatar' | 'decoration' | 'title', itemId: string | null) { await this.rpc('equip_item', { p_kind: kind, p_item: itemId }) }
+  async myCustomTitles() {
+    const me = await this.uid()
+    if (!me) return []
+    return this.check(await this.sb.from('custom_titles').select('id, text, color').eq('user_id', me).order('created_at')) as CustomTitle[]
+  }
+  async buyCustomTitle(text: string, color: string) { return this.rpc<string>('buy_custom_title', { p_text: text, p_color: color }) }
+  async equipCustomTitle(id: string) { await this.rpc('equip_custom_title', { p_id: id }) }
   async wheelsToday() {
     const { data, error } = await this.sb.rpc('wheels_today')
     if (error) throw new Error(error.message)

@@ -5,6 +5,7 @@ import { Avatar } from './components'
 import { EpicLogo } from './epic'
 import { level, money, useLive, useToast } from './lib'
 import { DiscordIcon } from './loginModal'
+import { TitleText, resolveTitle } from './shop/title'
 import type { LeaderPeriod, PlayerStats } from './types'
 import { Select } from './ui/Select'
 
@@ -54,6 +55,7 @@ export function PlayerCard({ userId, rank, rankLabel, rankValue, onClose }: {
                   {s.role === 'owner' && <span className="chip chip-owner">Owner</span>}
                   {s.role === 'admin' && <span className="chip">Staff</span>}
                 </div>
+                <TitleText look={resolveTitle(s)} size={14} className="pcard-title" />
                 <div className="row gap-sm wrap-row">
                   {rank && <span className="pill pill-gold">▲ Rank #{rank}{rankLabel ? ` · ${rankLabel}` : ''}</span>}
                   {rankValue && <span className="pill pill-green">{rankValue}</span>}
