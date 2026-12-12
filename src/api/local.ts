@@ -140,9 +140,9 @@ export class LocalBackend implements Backend {
   }
   private user(id: string) { return this.db.users.find((u) => u.id === id) ?? fail('User not found') }
   private publicProfile(u: UserRow): Profile {
-    const { id, username, epic_name, region, xp, wins, losses, earnings, role, created_at, avatar, decoration, title, title_text, title_color } = u
+    const { id, username, epic_name, region, xp, wins, losses, earnings, role, created_at, avatar, decoration, title, title_text, title_color, title_glow } = u
     return { id, username, epic_name, region, xp, wins, losses, earnings, role, created_at, avatar: avatar ?? null, decoration: decoration ?? null,
-      title: title ?? null, title_text: title_text ?? null, title_color: title_color ?? null }
+      title: title ?? null, title_text: title_text ?? null, title_color: title_color ?? null, title_glow: title_glow ?? null }
   }
   private tx(userId: string, amount: number, type: TxType, matchId: string | null, note: string) {
     const u = this.user(userId)
@@ -310,7 +310,7 @@ export class LocalBackend implements Backend {
       h2h = { wins: w, losses: l, profit: hp }
     }
     return { id: u.id, username: u.username, role: u.role, avatar: u.avatar ?? null, decoration: u.decoration ?? null, epic_name: u.epic_name || null,
-      title: u.title ?? null, title_text: u.title_text ?? null, title_color: u.title_color ?? null,
+      title: u.title ?? null, title_text: u.title_text ?? null, title_color: u.title_color ?? null, title_glow: u.title_glow ?? null,
       // demo: bots pretend to have Discord so the player card can be previewed
       discord: !!u.bot, discord_id: null, discord_name: u.bot ? u.username : null, discord_username: u.bot ? u.username.toLowerCase() : null, xp: u.xp, joined: u.created_at, wins, losses, best_streak: best, current_streak: run, earned, wagered, profit, h2h }
   }
@@ -656,21 +656,21 @@ export class LocalBackend implements Backend {
     const me = this.requireUser()
     if (itemId && (!this.owned(me.id).includes(itemId) || itemById(itemId)?.kind !== kind)) fail("You don't own this item.")
     if (kind === 'avatar') me.avatar = itemId
-    else if (kind === 'title') { me.title = itemId; me.title_text = null; me.title_color = null }
+    else if (kind === 'title') { me.title = itemId; me.title_text = null; me.title_color = null; me.title_glow = null }
     else me.decoration = itemId
     this.save()
   }
   async myCustomTitles() {
     const id = this.sessionId()
-    return id ? (this.db.custom_titles ??= []).filter((t) => t.user_id === id).map(({ id, text, color }) => ({ id, text, color })) : []
+    return id ? (this.db.custom_titles ??= []).filter((t) => t.user_id === id).map(({ id, text, color, glow }) => ({ id, text, color, glow: !!glow })) : []
   }
-  async buyCustomTitle(text: string, color: string) {
+  async buyCustomTitle(text: string, color: string, glow: boolean) {
     const me = this.requireUser()
     const problem = titleProblem(text)
     if (problem) fail(problem)
     if (!isHexColor(color)) fail('Pick a colour like #FF3B3B.')
     this.tx(me.id, -CUSTOM_TITLE_PRICE, 'shop', null, `Shop: custom title "${text.trim()}"`)
-    const row = { id: uid(), user_id: me.id, text: text.trim(), color: color.toUpperCase() }
+    const row = { id: uid(), user_id: me.id, text: text.trim(), color: color.toUpperCase(), glow }
     ;(this.db.custom_titles ??= []).push(row)
     this.save()
     return row.id
@@ -678,7 +678,7 @@ export class LocalBackend implements Backend {
   async equipCustomTitle(id: string) {
     const me = this.requireUser()
     const t = (this.db.custom_titles ??= []).find((x) => x.id === id && x.user_id === me.id) ?? fail("You don't own this title.")
-    me.title = 'custom'; me.title_text = t.text; me.title_color = t.color
+    me.title = 'custom'; me.title_text = t.text; me.title_color = t.color; me.title_glow = !!t.glow
     this.save()
   }
   /** Demo: same daily recipe as the server, drawn with a seeded RNG so it is stable for the whole UTC day. */

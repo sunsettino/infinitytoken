@@ -114,6 +114,7 @@ function CustomTitleModal({ onClose }: { onClose: () => void }) {
   const [text, setText] = useState('')
   const [color, setColor] = useState('#FFD23F')
   const [hex, setHex] = useState('#FFD23F')
+  const [glow, setGlow] = useState(false)
   useEffect(() => {
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
     window.addEventListener('keydown', esc)
@@ -124,7 +125,7 @@ function CustomTitleModal({ onClose }: { onClose: () => void }) {
   const pick = (c: string) => { setColor(c.toUpperCase()); setHex(c.toUpperCase()) }
   const canBuy = !!text.trim() && !problem && isHexColor(color) && me.balance >= CUSTOM_TITLE_PRICE
   const buy = () => run(async () => {
-    const id = await api.buyCustomTitle(text.trim(), color)
+    const id = await api.buyCustomTitle(text.trim(), color, glow)
     await api.equipCustomTitle(id)
   }, 'Custom title created & equipped').then((ok) => { if (ok) onClose() })
   return (
@@ -138,7 +139,7 @@ function CustomTitleModal({ onClose }: { onClose: () => void }) {
           <Avatar name={me.username} size={52} avatar={me.avatar} decoration={me.decoration} />
           <div className="ctitle-preview-id">
             <b>{me.username}</b>
-            <TitleText look={{ text: text.trim() || 'Your tag', color: isHexColor(color) ? color : '#FFFFFF', glow: false }} size={14} />
+            <TitleText look={{ text: text.trim() || 'Your tag', color: isHexColor(color) ? color : '#FFFFFF', glow }} size={14} />
           </div>
         </div>
         <label className="field">
@@ -161,6 +162,11 @@ function CustomTitleModal({ onClose }: { onClose: () => void }) {
           </div>
           {!isHexColor(hex) && <small className="form-error">Use a code like #FF3B3B.</small>}
         </div>
+        <label className="glow-toggle">
+          <input type="checkbox" checked={glow} onChange={(e) => setGlow(e.target.checked)} />
+          <span className="glow-switch" aria-hidden="true" />
+          <span><b>Glow</b> <small className="muted">— your title shines like the legendary ones</small></span>
+        </label>
         <p className="muted small">Only you will own it: it goes to your Locker and is equipped right away. Offensive words are not allowed.</p>
         <button className="btn btn-primary btn-block btn-lg" disabled={busy || !canBuy} onClick={buy}>
           {me.balance < CUSTOM_TITLE_PRICE ? `Need ${money(CUSTOM_TITLE_PRICE)}` : `Buy · ${money(CUSTOM_TITLE_PRICE)}`}
@@ -176,7 +182,7 @@ function OwnedCustomTitle({ t, equipped }: { t: CustomTitle; equipped: boolean }
   return (
     <div className={`item-card title-card ${equipped ? 'equipped' : ''}`} style={{ ['--rar' as string]: t.color }}>
       <div className="item-top"><span className="rarity rarity-custom">custom</span></div>
-      <div className="item-art title-big"><TitleText look={{ text: t.text, color: t.color, glow: false }} size={22} /></div>
+      <div className="item-art title-big"><TitleText look={{ text: t.text, color: t.color, glow: t.glow }} size={22} /></div>
       <span className={`owned-tag ${equipped ? 'is-equipped' : ''}`}>{equipped ? '✓ Equipped' : 'Only yours'}</span>
       {equipped
         ? <button className="btn btn-ghost btn-sm btn-block" disabled={busy} onClick={() => run(() => api.equipItem('title', null), 'Title removed')}>Unequip</button>
@@ -439,8 +445,8 @@ function ResetTimer({ onReset }: { onReset: () => void }) {
 /* ---------------- page ---------------- */
 const equippedId = (me: { avatar?: string | null; decoration?: string | null; title?: string | null } | null, kind: ShopItem['kind']) =>
   kind === 'avatar' ? me?.avatar : kind === 'decoration' ? me?.decoration : me?.title
-const isCustomEquipped = (me: { title?: string | null; title_text?: string | null; title_color?: string | null } | null, t: CustomTitle) =>
-  me?.title === 'custom' && me.title_text === t.text && me.title_color === t.color
+const isCustomEquipped = (me: { title?: string | null; title_text?: string | null; title_color?: string | null; title_glow?: boolean | null } | null, t: CustomTitle) =>
+  me?.title === 'custom' && me.title_text === t.text && me.title_color === t.color && !!me.title_glow === !!t.glow
 
 export default function Shop() {
   const { me } = useAuth()

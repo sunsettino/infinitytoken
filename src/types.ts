@@ -24,6 +24,7 @@ export interface Profile {
   title?: string | null
   title_text?: string | null
   title_color?: string | null
+  title_glow?: boolean | null
 }
 
 /** The logged-in user's own data (includes private fields). */
@@ -172,7 +173,7 @@ export interface LeaderRow { rank: number; id: string; name: string; tag: string
 
 export interface PlayerStats {
   id: string; username: string; role: Role; avatar: string | null; decoration: string | null
-  title: string | null; title_text: string | null; title_color: string | null
+  title: string | null; title_text: string | null; title_color: string | null; title_glow?: boolean | null
   epic_name: string | null; discord: boolean; discord_id: string | null; discord_name: string | null; discord_username: string | null
   xp: number; joined: string
   wins: number; losses: number; best_streak: number; current_streak: number
@@ -186,7 +187,7 @@ export interface WheelsToday { day: string; slots: Record<string, WheelSlotRow[]
 export interface SpinResult { item: string; result: 'won' | 'lost' | 'refund'; refund: number }
 
 /** a title you designed yourself (only you own it) */
-export interface CustomTitle { id: string; text: string; color: string }
+export interface CustomTitle { id: string; text: string; color: string; glow: boolean }
 
 export interface GiftTarget { id: string; username: string; avatar: string | null; decoration: string | null; owned: boolean }
 

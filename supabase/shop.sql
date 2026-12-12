@@ -9,6 +9,7 @@ alter table public.profiles add column if not exists decoration text;
 alter table public.profiles add column if not exists title text;
 alter table public.profiles add column if not exists title_text text;
 alter table public.profiles add column if not exists title_color text;
+alter table public.profiles add column if not exists title_glow boolean;
 
 -- allow shop purchases in the transaction log
 alter table public.transactions drop constraint if exists transactions_type_check;
@@ -88,7 +89,7 @@ begin
     select 1 from user_items u join shop_items s on s.id = u.item_id where u.user_id = me and u.item_id = p_item and s.kind = p_kind
   ) then raise exception 'You don''t own this item.'; end if;
   if p_kind = 'avatar' then update profiles set avatar = p_item where id = me;
-  elsif p_kind = 'title' then update profiles set title = p_item, title_text = null, title_color = null where id = me;
+  elsif p_kind = 'title' then update profiles set title = p_item, title_text = null, title_color = null, title_glow = null where id = me;
   else update profiles set decoration = p_item where id = me; end if;
 end $$;
 
@@ -299,6 +300,7 @@ create table if not exists public.custom_titles (
   color text not null,
   created_at timestamptz not null default now()
 );
+alter table public.custom_titles add column if not exists glow boolean not null default false;
 alter table public.custom_titles enable row level security;
 drop policy if exists "own custom titles" on public.custom_titles;
 create policy "own custom titles" on public.custom_titles for select using (user_id = auth.uid());
@@ -306,7 +308,8 @@ grant select on public.custom_titles to authenticated;
 grant all on public.custom_titles to service_role;
 
 -- €5.00 (must match CUSTOM_TITLE_PRICE / titleProblem() in the site)
-create or replace function public.buy_custom_title(p_text text, p_color text) returns uuid
+drop function if exists public.buy_custom_title(text, text);
+create or replace function public.buy_custom_title(p_text text, p_color text, p_glow boolean default false) returns uuid
 language plpgsql security definer set search_path = public as $$
 declare me uuid := _uid(); v_text text := trim(coalesce(p_text, '')); v_id uuid;
 begin
@@ -319,7 +322,7 @@ begin
   if (select count(*) from custom_titles where user_id = me) >= 20 then raise exception 'You can have max 20 custom titles.'; end if;
   perform pg_advisory_xact_lock(hashtext('ctitle:' || me::text));
   perform _tx(me, -500, 'shop', null, 'Shop: custom title "' || v_text || '"');
-  insert into custom_titles(user_id, text, color) values (me, v_text, upper(p_color)) returning id into v_id;
+  insert into custom_titles(user_id, text, color, glow) values (me, v_text, upper(p_color), coalesce(p_glow, false)) returning id into v_id;
   return v_id;
 end $$;
 
@@ -329,12 +332,12 @@ declare me uuid := _uid(); ct custom_titles;
 begin
   select * into ct from custom_titles where id = p_id and user_id = me;
   if ct.id is null then raise exception 'You don''t own this title.'; end if;
-  update profiles set title = 'custom', title_text = ct.text, title_color = ct.color where id = me;
+  update profiles set title = 'custom', title_text = ct.text, title_color = ct.color, title_glow = ct.glow where id = me;
 end $$;
 
 revoke all on function public._mod_word_banned(text), public._mod_has_banned(text), public._mod_censor(text) from public, anon, authenticated;
-revoke all on function public.buy_custom_title(text, text), public.equip_custom_title(uuid) from public, anon;
-grant execute on function public.buy_custom_title(text, text), public.equip_custom_title(uuid) to authenticated;
+revoke all on function public.buy_custom_title(text, text, boolean), public.equip_custom_title(uuid) from public, anon;
+grant execute on function public.buy_custom_title(text, text, boolean), public.equip_custom_title(uuid) to authenticated;
 
 do $$ begin
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then

@@ -44,7 +44,7 @@ const seed = [
   'end $$;',
   `update public.profiles set avatar = null where avatar is not null and avatar not in (${ids});`,
   `update public.profiles set decoration = null where decoration is not null and decoration not in (${ids});`,
-  `update public.profiles set title = null, title_text = null, title_color = null where title is not null and title <> 'custom' and title not in (${ids});`,
+  `update public.profiles set title = null, title_text = null, title_color = null, title_glow = null where title is not null and title <> 'custom' and title not in (${ids});`,
   `delete from public.shop_items where id not in (${ids});`,
   '',
   "-- draw today's wheels with the current catalog",

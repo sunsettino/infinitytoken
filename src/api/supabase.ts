@@ -258,9 +258,9 @@ export class SupabaseBackend implements Backend {
   async myCustomTitles() {
     const me = await this.uid()
     if (!me) return []
-    return this.check(await this.sb.from('custom_titles').select('id, text, color').eq('user_id', me).order('created_at')) as CustomTitle[]
+    return this.check(await this.sb.from('custom_titles').select('id, text, color, glow').eq('user_id', me).order('created_at')) as CustomTitle[]
   }
-  async buyCustomTitle(text: string, color: string) { return this.rpc<string>('buy_custom_title', { p_text: text, p_color: color }) }
+  async buyCustomTitle(text: string, color: string, glow: boolean) { return this.rpc<string>('buy_custom_title', { p_text: text, p_color: color, p_glow: glow }) }
   async equipCustomTitle(id: string) { await this.rpc('equip_custom_title', { p_id: id }) }
   async wheelsToday() {
     const { data, error } = await this.sb.rpc('wheels_today')
