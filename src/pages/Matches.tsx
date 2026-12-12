@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
-import { Empty, FirstTo, MatchCard } from '../components'
+import { Empty, MatchCard } from '../components'
 import { BANNERS, bannerUrl, GAMES, MAX_ENTRY, MIN_ENTRY, PLATFORM_FEE, PLATFORMS, REGIONS, gameById, mapCode, modesForSize, sizeLabel } from '../config'
 import { money, prizeFor, useAction, useAuth, useLive } from '../lib'
 import type { Match, MatchStatus, Team } from '../types'
@@ -201,7 +201,7 @@ export function CreateMatch() {
             </div>
           </label>
           <label>First to
-            <Select ariaLabel="First to" value={f.first_to} onChange={(v) => setF((p) => ({ ...p, first_to: v }))} options={opts(game.firstTo, (n) => <FirstTo n={n} />)} />
+            <Select ariaLabel="First to" value={f.first_to} onChange={(v) => setF((p) => ({ ...p, first_to: v }))} options={opts(game.firstTo, (n) => `First to ${n}`)} />
           </label>
         </div>
         <div className="form-row">

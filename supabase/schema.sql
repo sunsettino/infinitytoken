@@ -423,6 +423,7 @@ declare me uuid := _uid(); v_name text; v_id uuid; v_ids uuid[]; v_map text := _
 begin
   if p_game <> 'fortnite' then raise exception 'This game is not available yet.'; end if;
   if p_team_size not between 1 and 4 then raise exception 'Invalid team size.'; end if;
+  if p_first_to not in (3, 5, 7) then raise exception 'First to must be 3, 5 or 7.'; end if;  -- must match GAMES.firstTo in src/config.ts
   if p_entry_fee < 50 or p_entry_fee > 50000 then raise exception 'Entry fee must be between 0.50 and 500.00.'; end if;
   if v_map = '' then raise exception 'This mode is not available for this team size.'; end if;
   perform pg_advisory_xact_lock(hashtext('player_lock'));

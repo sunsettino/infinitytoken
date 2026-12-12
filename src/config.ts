@@ -60,7 +60,7 @@ export const GAMES: GameDef[] = [
     available: true,
     modes: ['Box Fight', 'Build Fight', 'Zone Wars', 'Realistic', 'Zero Build Box Fight'],
     teamSizes: [1, 2, 3, 4],
-    firstTo: [3, 5, 7, 10],
+    firstTo: [3, 5, 7],
     accent: '#7c5cff',
   },
   { id: 'rocketleague', name: 'Rocket League', short: 'RL', available: false, modes: ['Standard', 'Doubles', 'Duel'], teamSizes: [1, 2, 3], firstTo: [1, 3, 5], accent: '#1e90ff' },

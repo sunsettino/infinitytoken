@@ -386,6 +386,7 @@ export class LocalBackend implements Backend {
     if (!game.available) fail('This game is not available yet.')
     if (!game.modes.includes(i.mode) || !mapCode(i.mode, i.team_size)) fail('This mode is not available for this team size.')
     if (!game.teamSizes.includes(i.team_size)) fail('Invalid team size.')
+    if (!game.firstTo.includes(i.first_to)) fail('First to must be ' + game.firstTo.join(', ') + '.')
     if (!Number.isInteger(i.entry_fee) || i.entry_fee < MIN_ENTRY || i.entry_fee > MAX_ENTRY) fail('Entry fee must be between 0.50 and 500.00.')
     const name = this.checkRoster(me, i.team_size, i.team_id, i.roster, i.entry_fee, i.covers ?? [])
     const ids = i.team_size > 1 ? [...new Set(i.roster)] : [me.id]

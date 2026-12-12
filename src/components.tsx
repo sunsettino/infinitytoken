@@ -307,7 +307,7 @@ export function MatchCard({ m }: { m: Match }) {
         <span className={`status status-${m.status}`}>{statusLabel[m.status]}</span>
       </div>
       <div className="mc-mode-row"><div className="mc-mode">{m.mode}</div><ModeArt mode={m.mode} size={46} /></div>
-      <div className="mc-meta muted"><FirstTo n={m.first_to} /> · {m.platform} · {ago(m.created_at)}</div>
+      <div className="mc-meta muted">First to {m.first_to} · {m.platform} · {ago(m.created_at)}</div>
       <div className="mc-teams">
         <span className="team-name">{hidden ? <HiddenName /> : mineOpen ? <span className="you-name">You</span> : staffPeek ? <span className="staff-peek" title="Players see Hidden: you see the host because you are staff"><IncognitoIcon size={13} />{m.team1_name}</span> : m.team1_name}</span>
         <span className="vs">VS</span>
