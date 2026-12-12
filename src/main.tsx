@@ -3,7 +3,8 @@ import { createRoot } from 'react-dom/client'
 import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { Empty, Layout, RequireAuth } from './components'
 import { AuthProvider, ToastProvider, useAuth } from './lib'
-import { Profile, Settings, Wallet } from './pages/Account'
+import { Profile, Wallet } from './pages/Account'
+import Dashboard from './pages/Dashboard'
 import Leaderboard from './pages/Leaderboard'
 import Admin from './pages/Admin'
 import { Login, Register, Welcome, needsOnboarding } from './pages/Auth'
@@ -45,7 +46,8 @@ createRoot(document.getElementById('root')!).render(
               <Route path="/teams" element={<RequireAuth><Teams /></RequireAuth>} />
               <Route path="/team/:id" element={<TeamDetail />} />
               <Route path="/wallet" element={<RequireAuth><Wallet /></RequireAuth>} />
-              <Route path="/settings" element={<RequireAuth><Settings /></RequireAuth>} />
+              <Route path="/dashboard" element={<RequireAuth><Dashboard /></RequireAuth>} />
+              <Route path="/settings" element={<Navigate to="/dashboard" replace />} />
               <Route path="/admin" element={<RequireAuth><Admin /></RequireAuth>} />
               <Route path="/leaderboard" element={<Leaderboard />} />
               <Route path="/u/:username" element={<Profile />} />

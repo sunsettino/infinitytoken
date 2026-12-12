@@ -62,7 +62,7 @@ export function EpicCallback() {
   const done = useRef(false)
   useEffect(() => {
     if (!ready || done.current) return
-    if (!me) { setError('Log in first, then link Epic Games from Settings.'); return }
+    if (!me) { setError('Log in first, then link Epic Games from your Dashboard.'); return }
     done.current = true
     const code = sp.get('epic_code')
     const state = sp.get('state')
@@ -72,7 +72,7 @@ export function EpicCallback() {
     if (!code) { setError('Epic did not return a login code.'); return }
     if (!expected || state !== expected) { setError('Security check failed (state mismatch). Please try again.'); return }
     api.linkEpic(code)
-      .then((name) => { refresh(); toast(`Epic Games linked: ${name}`); nav(takeNext() || '/settings', { replace: true }) })
+      .then((name) => { refresh(); toast(`Epic Games linked: ${name}`); nav(takeNext() || '/dashboard', { replace: true }) })
       .catch((e) => setError(errMsg(e)))
   }, [ready, me]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
@@ -81,7 +81,7 @@ export function EpicCallback() {
       {error ? (
         <>
           <p className="form-error" role="alert">{error}</p>
-          <div className="row gap wrap-row"><EpicButton label="Try again" /><Link to="/settings" className="btn btn-ghost">Back to settings</Link></div>
+          <div className="row gap wrap-row"><EpicButton label="Try again" /><Link to="/dashboard" className="btn btn-ghost">Back to dashboard</Link></div>
         </>
       ) : <p className="muted">Linking your Epic Games account…</p>}
     </div>
@@ -98,7 +98,7 @@ export function useEpicAutoSync() {
     const age = me.epic_synced_at ? Date.now() - Date.parse(me.epic_synced_at) : Infinity
     if (age < 10 * 60 * 1000) return
     did.current = true
-    api.syncEpic().then((r) => { if (r.relink) toast('Your Epic Games session expired — re-link it in Settings to keep your name synced.', 'err') }).catch(() => {})
+    api.syncEpic().then((r) => { if (r.relink) toast('Your Epic Games session expired — re-link it in your Dashboard to keep your name synced.', 'err') }).catch(() => {})
   }, [me?.id, me?.epic_account_id]) // eslint-disable-line react-hooks/exhaustive-deps
 }
 

@@ -3,7 +3,7 @@
  * It mirrors the rules implemented in supabase/schema.sql so the UI behaves the same.
  * NOT secure — for trying the product only.
  */
-import { MAX_ENTRY, MIN_ENTRY, MIN_WITHDRAW, PLATFORM_FEE, XP_PLAY, XP_WIN, gameById, mapCode } from '../config'
+import { EPIC_UNLINK_PRICE, MAX_ENTRY, MIN_ENTRY, MIN_WITHDRAW, PLATFORM_FEE, XP_PLAY, XP_WIN, gameById, mapCode } from '../config'
 import type {
   CreateMatchInput, Match, MatchFilter, MatchMessage, MatchPlayer, Me, Notification, Profile,
   RegisterInput, Report, Team, TeamInvite, Transaction, TxType, CustomTitle,
@@ -249,6 +249,20 @@ export class LocalBackend implements Backend {
   async linkDiscord() { fail('Discord linking works only on the live site (not in demo mode).') }
   async linkEpic(): Promise<string> { return fail('Epic Games linking works only on the live site (not in demo mode).') }
   async syncEpic() { return { relink: false } }
+  async changePassword(password: string) {
+    const u = this.requireUser()
+    if (password.length < 8) fail('Password must be at least 8 characters.')
+    u.pass_hash = await hash(password)
+    this.save()
+  }
+  async unlinkEpic() {
+    const u = this.requireUser()
+    if (!u.epic_name && !u.epic_account_id) fail('No Epic Games account is linked.')
+    if (this.busy(u.id)) fail('Finish or cancel your active match before unlinking Epic Games.')
+    this.tx(u.id, -EPIC_UNLINK_PRICE, 'shop', null, `Unlink Epic Games (${u.epic_name || 'account'})`)
+    u.epic_name = ''; u.epic_account_id = null; u.epic_synced_at = null
+    this.save()
+  }
   async resendEmailCode() { /* demo */ }
   async completeProfile(username: string, epic_name: string, region: string) {
     const u = this.requireUser()
@@ -686,7 +700,7 @@ export class LocalBackend implements Backend {
     if ((this.db.custom_titles ??= []).filter((t) => t.user_id === to.id).length >= 20) fail(`${to.username} already has 20 custom titles.`)
     this.tx(me.id, -customTitlePrice(glow), 'shop', null, `Gift: custom title "${text.trim()}" to ${to.username}`)
     this.db.custom_titles.push({ id: uid(), user_id: to.id, text: text.trim(), color: color.toUpperCase(), glow })
-    this.notify(to.id, `🎁 ${me.username} gifted you the custom title "${text.trim()}"!`, '/shop?tab=locker')
+    this.notify(to.id, `🎁 ${me.username} gifted you the custom title "${text.trim()}"!`, '/dashboard?tab=locker')
     this.save()
   }
   async equipCustomTitle(id: string) {
@@ -723,7 +737,7 @@ export class LocalBackend implements Backend {
       if (w.ownedRefund > 0) { this.tx(me.id, w.ownedRefund, 'refund', null, `${w.name}: already owned ${name} (refund)`); result = 'refund' } else result = 'lost'
     } else {
       this.db.user_items!.push({ user_id: me.id, item_id: hit.item, source: 'wheel' })
-      this.notify(me.id, `You won ${name} from the ${w.name}!`, '/shop?tab=locker')
+      this.notify(me.id, `You won ${name} from the ${w.name}!`, '/dashboard?tab=locker')
     }
     this.save()
     return { item: hit.item, result, refund: result === 'refund' ? w.ownedRefund : 0 }
@@ -746,7 +760,7 @@ export class LocalBackend implements Backend {
     if (this.owned(to.id).includes(itemId)) fail(`${to.username} already owns ${it.name}.`)
     this.tx(me.id, -it.price, 'shop', null, `Gift: ${it.name} to ${to.username}`)
     this.db.user_items!.push({ user_id: to.id, item_id: itemId, source: 'shop' })
-    this.notify(to.id, `🎁 ${me.username} gifted you ${it.name}!`, '/shop?tab=locker')
+    this.notify(to.id, `🎁 ${me.username} gifted you ${it.name}!`, '/dashboard?tab=locker')
     this.save()
   }
 

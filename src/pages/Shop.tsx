@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Navigate, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
 import { Avatar } from '../components'
 import { errMsg, money, useAction, useAuth, useLive } from '../lib'
@@ -518,8 +518,7 @@ const isCustomEquipped = (me: { title?: string | null; title_text?: string | nul
 
 export default function Shop() {
   const { me } = useAuth()
-  const [sp, setSp] = useSearchParams()
-  const tab = sp.get('tab') === 'locker' ? 'locker' : 'cosmetics'
+  const [sp] = useSearchParams()
   const { data: owned } = useLive(() => api.myItems(), [me?.id], [] as string[])
   const [style, setStyle] = useState<AvatarStyle | 'all'>('all')
   const [rarity, setRarity] = useState<Rarity | 'all'>('all')
@@ -536,13 +535,13 @@ export default function Shop() {
     () => (featuredMode ? FEATURED_AVATARS : AVATARS.filter((a) => (style === 'all' || a.style === style) && (rarity === 'all' || a.rarity === rarity))),
     [featuredMode, style, rarity],
   )
-  const { data: customs } = useLive(() => api.myCustomTitles(), [me?.id], [] as CustomTitle[])
   const [customOpen, setCustomOpen] = useState(false)
   const isOwned = (i: ShopItem) => owned.includes(i.id)
   const isEquipped = (i: ShopItem) => equippedId(me, i.kind) === i.id
-  const setTab = (t: string) => { const n = new URLSearchParams(sp); if (t === 'cosmetics') n.delete('tab'); else n.set('tab', t); setSp(n, { replace: true }) }
   const giftAvatar = (i: ShopItem) => setGift({ items: AVATARS, initial: i })
   const giftDeco = (i: ShopItem) => setGift({ items: DECORATIONS, initial: i })
+  // the Locker moved to the Dashboard: keep old links (notifications) working
+  if (sp.get('tab') === 'locker') return <Navigate to="/dashboard?tab=locker" replace />
 
   return (
     <>
@@ -562,13 +561,7 @@ export default function Shop() {
         )}
       </div>
 
-      <div className="shop-tabs" role="tablist">
-        <button role="tab" aria-selected={tab === 'cosmetics'} className={tab === 'cosmetics' ? 'on' : ''} onClick={() => setTab('cosmetics')}>✦ Cosmetics</button>
-        <button role="tab" aria-selected={tab === 'locker'} className={tab === 'locker' ? 'on' : ''} onClick={() => setTab('locker')}>Locker{owned.length + customs.length ? ` (${owned.length + customs.length})` : ''}</button>
-      </div>
-
-      {tab === 'cosmetics' ? (
-        <>
+      <>
           <div className="section-head wheels-head">
             <h2 className="section-title">Wheels of Fortune</h2>
             <ResetTimer onReset={reloadWheels} />
@@ -640,10 +633,7 @@ export default function Shop() {
               <button className="btn btn-ghost" onClick={() => setShowAllDeco(!showAllDeco)}>{showAllDeco ? 'Show less' : `Show all ${DECORATIONS.length} decorations`}</button>
             </div>
           )}
-        </>
-      ) : (
-        <Locker owned={owned} customs={customs} />
-      )}
+      </>
 
       {customOpen && <CustomTitleModal onClose={() => setCustomOpen(false)} />}
       {openWheel && <WheelModal wheel={openWheel} slots={today.slots[openWheel.id] ?? []} owned={owned} onClose={() => setOpenWheel(null)} />}
@@ -652,10 +642,13 @@ export default function Shop() {
   )
 }
 
-function Locker({ owned, customs }: { owned: string[]; customs: CustomTitle[] }) {
+/** Your owned items (shown in the Dashboard → Locker). */
+export function Locker() {
   const { me } = useAuth()
   const { busy, run } = useAction()
-  if (!me) return <p className="muted"><LoginButton next="/shop?tab=locker" className="linklike">Log in</LoginButton> to see your items.</p>
+  const { data: owned } = useLive(() => api.myItems(), [me?.id], [] as string[])
+  const { data: customs } = useLive(() => api.myCustomTitles(), [me?.id], [] as CustomTitle[])
+  if (!me) return <p className="muted"><LoginButton next="/dashboard?tab=locker" className="linklike">Log in</LoginButton> to see your items.</p>
   const avs = AVATARS.filter((a) => owned.includes(a.id))
   const decs = DECORATIONS.filter((d) => owned.includes(d.id))
   const tits = TITLES.filter((t) => owned.includes(t.id))

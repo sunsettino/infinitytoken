@@ -26,6 +26,10 @@ export interface Backend {
   linkEpic(code: string): Promise<string>
   /** refresh Epic display names (own + optional other players); relink=true if Epic access expired */
   syncEpic(userIds?: string[]): Promise<{ relink: boolean }>
+  /** remove the linked Epic account (costs EPIC_UNLINK_PRICE from the wallet) so another one can be linked */
+  unlinkEpic(): Promise<void>
+  /** set a new login password (email + password sign-in) */
+  changePassword(password: string): Promise<void>
   /** 6-digit code sent by email at signup */
   verifyEmailCode(email: string, code: string): Promise<void>
   resendEmailCode(email: string): Promise<void>

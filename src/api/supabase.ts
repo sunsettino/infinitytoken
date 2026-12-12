@@ -122,7 +122,7 @@ export class SupabaseBackend implements Backend {
     return (data?.identities ?? []).map((i) => i.provider)
   }
   async linkDiscord() {
-    const { error } = await this.sb.auth.linkIdentity({ provider: 'discord', options: { redirectTo: this.redirectUrl() + '#/settings' } })
+    const { error } = await this.sb.auth.linkIdentity({ provider: 'discord', options: { redirectTo: this.redirectUrl() + '#/dashboard' } })
     if (error) throw new Error(/manual linking/i.test(error.message) ? 'Account linking is disabled in Supabase (enable "Manual linking").' : error.message)
   }
   private async epicFn(body: Row): Promise<Row> {
@@ -159,6 +159,12 @@ export class SupabaseBackend implements Backend {
     await this.rpc('complete_profile', { p_username: username, p_epic: epic_name, p_region: region })
   }
   async logout() { await this.sb.auth.signOut() }
+  async changePassword(password: string) {
+    if (password.length < 8) throw new Error('Password must be at least 8 characters.')
+    const { error } = await this.sb.auth.updateUser({ password })
+    if (error) throw new Error(error.message)
+  }
+  async unlinkEpic() { await this.rpc('unlink_epic') }
   async updateProfile(p: { epic_name: string; region: string }) { await this.rpc('update_profile', { p_epic: p.epic_name, p_region: p.region }) }
 
   // profiles

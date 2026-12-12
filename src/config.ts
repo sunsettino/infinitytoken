@@ -34,6 +34,8 @@ export const XP_WIN = 25
 export const MIN_ENTRY = 50 // €0.50 – no free matches
 /** Minimum withdrawal in cents. Must match supabase/schema.sql */
 export const MIN_WITHDRAW = 1500
+/** cost (cents) to unlink your Epic Games account so you can link a different one — must match supabase/epic_unlink.sql */
+export const EPIC_UNLINK_PRICE = 149
 export const MAX_ENTRY = 50000
 
 export const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL as string | undefined) ?? ''

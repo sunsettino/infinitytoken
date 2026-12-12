@@ -190,7 +190,7 @@ export function Welcome() {
   if (!ready) return <div className="loading">Loading…</div>
   if (!me) return <Navigate to="/login" replace />
   if (epicStep) {
-    // step 3: link Epic Games right away (can be done later from Settings)
+    // step 3: link Epic Games right away (can be done later from the Dashboard)
     if (me.epic_account_id) return <Navigate to={takeNext() || '/matches'} replace />
     return (
       <div className="auth-card">
@@ -217,7 +217,7 @@ export function Welcome() {
       <p className="muted">One last step before your first match.</p>
       <form onSubmit={submit} className="form">
         {autoName && <label>Username<input value={f.username} onChange={(e) => { const v = e.target.value; setF((p) => ({ ...p, username: v })) }} required minLength={3} maxLength={16} pattern="[A-Za-z0-9_]+" title="Letters, numbers and _" /><small className="muted">Shown to other players. Can't be changed later.</small></label>}
-        <p className="muted small">Next: link your Epic Games account in Settings — your Fortnite name is synced from Epic.</p>
+        <p className="muted small">Next: link your Epic Games account in your Dashboard — your Fortnite name is synced from Epic.</p>
         <label>Region<Select ariaLabel="Region" value={f.region} onChange={(v) => setF((p) => ({ ...p, region: v }))} options={opts(REGIONS)} /></label>
         <label className="check"><input type="checkbox" checked={age} onChange={(e) => setAge(e.target.checked)} /> I am 18 or older and accept the <Link to="/rules" className="link">rules & terms</Link>.</label>
         {error && <p className="form-error" role="alert">{error}</p>}
