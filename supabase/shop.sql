@@ -123,7 +123,8 @@ begin
   perform pg_advisory_xact_lock(hashtext('rotate_wheels'));
   select day into v_day from wheel_state where id = 1;          -- re-check after the lock
   if not p_force and v_day = v_today then return; end if;
-  delete from wheel_slots;
+  -- "where true": Supabase blocks DELETE without WHERE for API calls (pg_safeupdate)
+  delete from wheel_slots where true;
   insert into wheel_slots(wheel_id, item_id, weight)
     select r.wheel_id, x.id, _rarity_weight(r.rarity)
     from wheel_rules r
