@@ -72,14 +72,25 @@ const GENERATED_AVATARS: AvatarItem[] = STYLES.flatMap((s, si) =>
 
 /** Special avatars: images in public/avatars, all 5 tokens. Name = file name. */
 export const SPECIAL_PRICE = 500
-/** file = public/avatars/<file>.webp; name defaults to the file name with spaces */
-const special = (file: string, bg: string, name = file.replace(/-/g, ' ')): AvatarItem =>
+/** file = public/avatars/<file>.webp; name = display name (capitalised, first name + surname where there is one) */
+const special = (file: string, bg: string, name: string): AvatarItem =>
   ({ id: `av_special_${file.replace(/-/g, '_')}`, kind: 'avatar', name, price: SPECIAL_PRICE, rarity: 'special', style: 'special', seed: file, bg, file: `${file}.webp` })
+/** order = order added (the last 6 are the "newest" shown in the featured view) */
 export const SPECIAL_AVATARS: AvatarItem[] = [
-  special('jackson', '1f6feb'), special('lamine', 'b91c1c', 'lamine yamal'), special('neymar', '0f9f5a'),
-  special('billie-eilish', '9b5de5'), special('khabib', '00bbf9'), special('kobe', '7c3aed'), special('mcgregor', 'ff7a1a'),
-  special('kai', '0ea5e9', 'Kai'), special('messi', 'e11d48'),
-  special('chicken', '14b8a6'), special('drake', '6d28d9'), special('flopper', '0284c7'), special('spider-man', '2563eb', 'spider-man'), special('witch', 'a21caf'),
+  special('jackson', '1f6feb', 'Michael Jackson'), special('lamine', 'b91c1c', 'Lamine Yamal'), special('neymar', '0f9f5a', 'Neymar Jr'),
+  special('billie-eilish', '9b5de5', 'Billie Eilish'), special('khabib', '00bbf9', 'Khabib Nurmagomedov'), special('kobe', '7c3aed', 'Kobe Bryant'),
+  special('mcgregor', 'ff7a1a', 'Conor McGregor'), special('kai', '0ea5e9', 'Kai'), special('messi', 'e11d48', 'Lionel Messi'),
+  special('chicken', '14b8a6', 'Chicken'), special('drake', '6d28d9', 'Drake'), special('flopper', '0284c7', 'Flopper'),
+  special('spider-man', '2563eb', 'Spider-Man'), special('witch', 'a21caf', 'Witch'),
+  special('it', '160000', 'IT'), special('peter-parker', '72614c', 'Peter Parker'), special('kaka', '1d0308', 'Kaká'),
+  special('ellie', 'a27927', 'Ellie Williams'), special('mclovin', '5d95d0', 'McLovin'), special('minion', '0d9e97', 'Minion'),
+  special('travis-scott', '4a0476', 'Travis Scott'), special('deer', 'ade4f2', 'Deer'), special('grinch', '83c241', 'The Grinch'),
+  special('ghostface', '1c2011', 'Ghostface'), special('gengar', '8c02c1', 'Gengar'), special('white-bear', '95cbf9', 'White Bear'),
+  special('pikachu', '004cab', 'Pikachu'), special('kowalski', '5aeefe', 'Kowalski'), special('spongebob', '0152ad', 'SpongeBob'),
+  special('kung-fu-panda', 'ce2f23', 'Kung Fu Panda'), special('puss-in-boots', '005c68', 'Puss in Boots'), special('curious-george', 'afe23a', 'Curious George'),
+  special('twilight-sparkle', '4b207a', 'Twilight Sparkle'), special('jake', '2c358f', 'Jake the Dog'), special('perry', '0d6e73', 'Perry the Platypus'),
+  special('rick', '4f257a', 'Rick Sanchez'), special('charlie', '263583', 'Charlie'), special('stewie', '00338d', 'Stewie Griffin'),
+  special('kaneki', '7e9ab3', 'Ken Kaneki'), special('rabbid', '481a92', 'Rabbid'),
 ]
 
 export const AVATARS: AvatarItem[] = [...GENERATED_AVATARS, ...SPECIAL_AVATARS]

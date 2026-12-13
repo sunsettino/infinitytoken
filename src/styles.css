@@ -399,7 +399,7 @@ input:disabled, select:disabled { opacity: .6; }
 .owned-tag { font-size: 10px; font-weight: 800; text-transform: uppercase; color: var(--cash); }
 .item-art { height: 112px; display: grid; place-items: center; }
 .item-img { border-radius: 50%; }
-.item-name { font-weight: 700; font-size: 14px; text-align: center; }
+.item-name { font-weight: 700; font-size: 14px; text-align: center; margin-bottom: auto; } /* long names wrap: price + button stay aligned at the bottom */
 .item-price b { font-family: var(--head); }
 .locker-hero { display: flex; align-items: center; gap: 36px; padding: 32px; margin-top: 16px; flex-wrap: wrap; }
 .locker-hero h2 { margin-bottom: 4px; }
