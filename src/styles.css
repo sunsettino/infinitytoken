@@ -716,7 +716,9 @@ a.acc-discord:hover { filter: brightness(1.15); box-shadow: 0 0 0 2px #5865f255;
 .item-card.on-sale { border-color: #ff4d4d99; box-shadow: 0 0 0 1px #ff4d4d33, 0 0 18px -6px #ff4d4d; }
 .sale-badge { position: absolute; top: -10px; left: 50%; transform: translateX(-50%); z-index: 1; padding: 3px 10px; border-radius: 999px; white-space: nowrap; box-shadow: 0 0 12px -2px #ff4d4d; background: #ff4d4d; color: #fff; font-size: 11px; font-weight: 800; letter-spacing: .03em; }
 .item-price { display: flex; align-items: baseline; gap: 7px; }
-.list-price { color: var(--muted); font-size: 12px; }
+.list-price { color: var(--muted); font-size: 12px; position: relative; display: inline-flex; text-decoration: none; }
+/* the coin + number are a flex box, which a normal line-through doesn't reach: draw the line across the whole old price */
+.list-price::after { content: ''; position: absolute; left: -2px; right: -2px; top: 50%; height: 1.5px; background: currentColor; transform: rotate(-8deg); border-radius: 1px; pointer-events: none; }
 .sale-price { color: #ff5c5c; }
 /* custom: white, "angelic" */
 .rarity-custom { color: #fff; border-color: #ffffffaa; background: #ffffff14; text-shadow: 0 0 6px #fff, 0 0 12px #ffffffaa; box-shadow: 0 0 10px -2px #ffffffcc, inset 0 0 6px -2px #fff; }
