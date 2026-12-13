@@ -114,11 +114,12 @@ grant all on public.wheel_rules, public.wheel_state to service_role;
 -- must match WEIGHT in src/shop/catalog.ts
 create or replace function public._rarity_weight(p_rarity text) returns int
 language sql immutable as $$
-  select case p_rarity when 'common' then 40 when 'rare' then 24 when 'epic' then 10 when 'mythic' then 6 else 4 end;
+  -- scaled by 33 so the Legend Wheel's special slot is exactly 1% (16 of 1600)
+  select case p_rarity when 'common' then 1320 when 'rare' then 792 when 'epic' then 330 when 'mythic' then 198 when 'special' then 16 else 132 end;
 $$;
 create or replace function public._rarity_rank(p_rarity text) returns int
 language sql immutable as $$
-  select case p_rarity when 'common' then 1 when 'rare' then 2 when 'epic' then 3 when 'mythic' then 4 else 5 end;
+  select case p_rarity when 'common' then 1 when 'rare' then 2 when 'epic' then 3 when 'mythic' then 4 when 'special' then 6 else 5 end;
 $$;
 
 -- draws today's wheel contents (once per UTC day; p_force = redraw now)

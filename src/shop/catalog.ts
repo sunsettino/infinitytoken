@@ -172,13 +172,16 @@ export const stickerById = (id: string | null | undefined) => (id ? STICKERS.fin
 export const ITEMS: ShopItem[] = [...AVATARS, ...DECORATIONS, ...TITLES, ...STICKERS]
 export const itemById = (id: string | null | undefined): ShopItem | undefined => (id ? ITEMS.find((i) => i.id === id) : undefined)
 
-/** Chance weight of a wheel slot by rarity. Must match public._rarity_weight() in supabase/shop.sql. */
-export const WEIGHT: Record<Rarity, number> = { common: 40, rare: 24, epic: 10, mythic: 6, legendary: 4, special: 0 }
+/**
+ * Chance weight of a wheel slot by rarity. Must match public._rarity_weight() in supabase/shop.sql.
+ * Scaled by 33 so the Legend Wheel's special slot is exactly 1%: (3×330 + 198 + 3×132) = 1584, + 16 = 1600 → 16/1600.
+ */
+export const WEIGHT: Record<Rarity, number> = { common: 1320, rare: 792, epic: 330, mythic: 198, legendary: 132, special: 16 }
 
 /** Cosmetics only. Contents rotate daily at 00:00 UTC (see WheelDef). */
 export const WHEELS: WheelDef[] = [
   { id: 'wheel_starter', name: 'Starter Wheel', price: 100, tagline: 'Common & rare', color: '#35a2ff', rules: { common: 5, rare: 3 }, ownedRefund: 0 },
   { id: 'wheel_elite', name: 'Elite Wheel', price: 250, tagline: 'Rare, epic & a mythic', color: '#b06bff', rules: { rare: 4, epic: 3, mythic: 1 }, ownedRefund: 0 },
-  { id: 'wheel_legend', name: 'Legend Wheel', price: 500, tagline: 'Epic, mythic & legendary', color: '#ffb547', rules: { epic: 3, mythic: 1, legendary: 4 }, ownedRefund: 100 },
+  { id: 'wheel_legend', name: 'Legend Wheel', price: 500, tagline: 'Epic, mythic, legendary & a 1% special', color: '#ffb547', rules: { epic: 3, mythic: 1, legendary: 3, special: 1 }, ownedRefund: 100 },
 ]
 export const wheelById = (id: string) => WHEELS.find((w) => w.id === id)

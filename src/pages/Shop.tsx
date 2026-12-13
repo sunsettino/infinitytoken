@@ -18,7 +18,8 @@ import { LoginButton } from '../loginModal'
 import { Tok, TokenIcon } from '../token'
 import { StickerArt } from '../shop/stickerArt'
 
-const STYLE_LABEL: Record<AvatarStyle, string> = { thumbs: 'Thumbs', lorelei: 'Lorelei', special: 'Special' }
+/** order = order of the filter buttons after "All" */
+const STYLE_LABEL: Record<AvatarStyle, string> = { special: 'Special', thumbs: 'Thumbs', lorelei: 'Lorelei' }
 const RARITIES: Rarity[] = ['common', 'rare', 'epic', 'mythic', 'legendary']
 
 const GiftIcon = () => (

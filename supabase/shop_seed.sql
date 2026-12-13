@@ -101,7 +101,8 @@ insert into public.wheel_rules (wheel_id, rarity, slots) values
   ('wheel_elite', 'mythic', 1),
   ('wheel_legend', 'epic', 3),
   ('wheel_legend', 'mythic', 1),
-  ('wheel_legend', 'legendary', 4);
+  ('wheel_legend', 'legendary', 3),
+  ('wheel_legend', 'special', 1);
 
 -- word filter (src/moderation.ts)
 delete from public.banned_words where true;
