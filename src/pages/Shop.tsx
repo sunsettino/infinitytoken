@@ -18,7 +18,7 @@ import { LoginButton } from '../loginModal'
 import { Tok, TokenIcon } from '../token'
 import { StickerArt } from '../shop/stickerArt'
 
-const STYLE_LABEL: Record<AvatarStyle, string> = { thumbs: 'Thumbs', pixelArt: 'Pixel', bottts: 'Bots', lorelei: 'Lorelei', notionists: 'Sketch', openPeeps: 'Peeps' }
+const STYLE_LABEL: Record<AvatarStyle, string> = { thumbs: 'Thumbs', lorelei: 'Lorelei', special: 'Special' }
 const RARITIES: Rarity[] = ['common', 'rare', 'epic', 'mythic', 'legendary']
 
 const GiftIcon = () => (

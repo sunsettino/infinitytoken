@@ -725,7 +725,7 @@ export class LocalBackend implements Backend {
   /** Demo: same daily recipe as the server, drawn with a seeded RNG so it is stable for the whole UTC day. */
   async wheelsToday() {
     const day = new Date().toISOString().slice(0, 10)
-    const rank = { common: 1, rare: 2, epic: 3, mythic: 4, legendary: 5 } as const
+    const rank: Record<string, number> = { common: 1, rare: 2, epic: 3, mythic: 4, legendary: 5, special: 6 }
     const slots: Record<string, { item: string; weight: number }[]> = {}
     for (const w of WHEELS) {
       let seed = [...(day + w.id)].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) | 0, 7)

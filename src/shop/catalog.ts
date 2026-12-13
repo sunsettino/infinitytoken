@@ -7,10 +7,12 @@
  * and bottts ("free for personal and commercial use", Pablo Stanley).
  * Decorations: animated GIFs supplied by the site owner (public/decorations/).
  */
-export type Rarity = 'common' | 'rare' | 'epic' | 'mythic' | 'legendary'
-export type AvatarStyle = 'lorelei' | 'notionists' | 'openPeeps' | 'pixelArt' | 'thumbs' | 'bottts'
+/** 'special' = hand-picked image avatars (fixed price, never in wheels, not in the rarity filter) */
+export type Rarity = 'common' | 'rare' | 'epic' | 'mythic' | 'legendary' | 'special'
+export type AvatarStyle = 'lorelei' | 'thumbs' | 'special'
 
-export interface AvatarItem { id: string; kind: 'avatar'; name: string; price: number; rarity: Rarity; style: AvatarStyle; seed: string; bg: string }
+/** file = image in public/avatars (special avatars); otherwise the art is drawn from style + seed */
+export interface AvatarItem { id: string; kind: 'avatar'; name: string; price: number; rarity: Rarity; style: AvatarStyle; seed: string; bg: string; file?: string }
 /** file = animated image in public/decorations, square, drawn at 120% of the avatar and centred on it */
 export interface DecoItem { id: string; kind: 'decoration'; name: string; price: number; rarity: Rarity; file: string }
 /** Profile title (tag) shown under the username. listPrice = original price when on sale. */
@@ -37,26 +39,22 @@ export interface WheelSlot { item: string; weight: number }
  */
 export interface WheelDef { id: string; name: string; price: number; tagline: string; color: string; rules: Partial<Record<Rarity, number>>; ownedRefund: number }
 
-export const RARITY_COLOR: Record<Rarity, string> = { common: '#8c93a8', rare: '#35a2ff', epic: '#b06bff', mythic: '#ff4d6a', legendary: '#ffb547' }
+export const RARITY_COLOR: Record<Rarity, string> = { common: '#8c93a8', rare: '#35a2ff', epic: '#b06bff', mythic: '#ff4d6a', legendary: '#ffb547', special: '#4ade80' }
 /** avatar prices */
-const PRICE: Record<Rarity, number> = { common: 50, rare: 100, epic: 200, mythic: 275, legendary: 350 }
+const PRICE: Record<Rarity, number> = { common: 50, rare: 100, epic: 200, mythic: 275, legendary: 350, special: 500 }
 /** decoration prices: common 1.00 · rare 2.00 · epic 3.00 · mythic 4.00 · legendary 5.50 */
-const DECO_PRICE: Record<Rarity, number> = { common: 100, rare: 200, epic: 300, mythic: 400, legendary: 550 }
+const DECO_PRICE: Record<Rarity, number> = { common: 100, rare: 200, epic: 300, mythic: 400, legendary: 550, special: 550 }
 
 const BGS = ['ff7a59', '5b7cfa', '9b5de5', 'f15bb5', '00bbf9', '00c49a', 'fee440', 'ef476f', '3a86ff', 'ff9f1c', '2ec4b6', 'e63946']
 const NAMES = ['Blaze', 'Nova', 'Echo', 'Viper', 'Ghost', 'Rogue', 'Zen', 'Frost', 'Jinx', 'Onyx']
 const STYLES: { style: AvatarStyle; label: string; rarities: Rarity[] }[] = [
   { style: 'thumbs', label: 'Thumb', rarities: ['common', 'common', 'common', 'common', 'common', 'common', 'rare', 'rare', 'rare', 'mythic'] },
-  { style: 'pixelArt', label: 'Pixel', rarities: ['common', 'common', 'common', 'common', 'rare', 'rare', 'rare', 'epic', 'mythic', 'legendary'] },
-  { style: 'bottts', label: 'Bot', rarities: ['common', 'common', 'common', 'rare', 'rare', 'rare', 'epic', 'mythic', 'legendary', 'legendary'] },
   { style: 'lorelei', label: 'Lorelei', rarities: ['common', 'common', 'common', 'rare', 'rare', 'rare', 'epic', 'epic', 'mythic', 'legendary'] },
-  { style: 'notionists', label: 'Sketch', rarities: ['common', 'common', 'common', 'rare', 'rare', 'epic', 'epic', 'mythic', 'legendary', 'legendary'] },
-  { style: 'openPeeps', label: 'Peep', rarities: ['common', 'common', 'rare', 'rare', 'rare', 'epic', 'epic', 'mythic', 'legendary', 'legendary'] },
 ]
 /** First two of each style are free so every new player can personalise their profile. */
 const FREE_PER_STYLE = 2
 
-export const AVATARS: AvatarItem[] = STYLES.flatMap((s, si) =>
+const GENERATED_AVATARS: AvatarItem[] = STYLES.flatMap((s, si) =>
   NAMES.map((n, i) => {
     const rarity = s.rarities[i]
     return {
@@ -71,6 +69,14 @@ export const AVATARS: AvatarItem[] = STYLES.flatMap((s, si) =>
     }
   }),
 )
+
+/** Special avatars: images in public/avatars, all 5 tokens. Name = file name. */
+export const SPECIAL_PRICE = 500
+const special = (file: string, bg: string): AvatarItem =>
+  ({ id: `av_special_${file}`, kind: 'avatar', name: file, price: SPECIAL_PRICE, rarity: 'special', style: 'special', seed: file, bg, file: `${file}.webp` })
+export const SPECIAL_AVATARS: AvatarItem[] = [special('jackson', '1f6feb'), special('lamine', 'b91c1c'), special('neymar', '0f9f5a')]
+
+export const AVATARS: AvatarItem[] = [...GENERATED_AVATARS, ...SPECIAL_AVATARS]
 
 const deco = (id: string, name: string, rarity: Rarity, file: string): DecoItem => ({ id, kind: 'decoration', name, rarity, price: DECO_PRICE[rarity], file })
 export const DECORATIONS: DecoItem[] = [
@@ -117,6 +123,7 @@ export const CUSTOM_TITLE_MAX = 9
 
 /** Shown under "All" before "Show all": every legendary, a couple of epics and two free ones. */
 export const FEATURED_AVATARS: AvatarItem[] = [
+  ...SPECIAL_AVATARS,
   ...AVATARS.filter((a) => a.rarity === 'legendary'),
   ...AVATARS.filter((a) => a.rarity === 'epic').slice(0, 2),
   ...AVATARS.filter((a) => a.price === 0).filter((_, i) => i % 6 === 0),
@@ -166,7 +173,7 @@ export const ITEMS: ShopItem[] = [...AVATARS, ...DECORATIONS, ...TITLES, ...STIC
 export const itemById = (id: string | null | undefined): ShopItem | undefined => (id ? ITEMS.find((i) => i.id === id) : undefined)
 
 /** Chance weight of a wheel slot by rarity. Must match public._rarity_weight() in supabase/shop.sql. */
-export const WEIGHT: Record<Rarity, number> = { common: 40, rare: 24, epic: 10, mythic: 6, legendary: 4 }
+export const WEIGHT: Record<Rarity, number> = { common: 40, rare: 24, epic: 10, mythic: 6, legendary: 4, special: 0 }
 
 /** Cosmetics only. Contents rotate daily at 00:00 UTC (see WheelDef). */
 export const WHEELS: WheelDef[] = [

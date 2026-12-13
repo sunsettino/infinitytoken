@@ -7,10 +7,13 @@ let loader: Promise<typeof import('./avatarArt')> | null = null
 const loadAvatarArt = () => (loader ??= import('./avatarArt'))
 
 /** Data-URI of an avatar item's artwork; '' until the art module has loaded (then re-renders). */
+export const avatarFileUrl = (file: string) => `${import.meta.env.BASE_URL}avatars/${file}`
+
 export function useAvatarUri(a: AvatarItem | undefined): string {
+  const fileUri = a?.file ? avatarFileUrl(a.file) : ''
   const [uri, setUri] = useState(() => (a ? cache.get(a.id) ?? '' : ''))
   useEffect(() => {
-    if (!a) { setUri(''); return }
+    if (!a || a.file) { setUri(''); return }
     const hit = cache.get(a.id)
     if (hit) { setUri(hit); return }
     let alive = true
@@ -21,7 +24,7 @@ export function useAvatarUri(a: AvatarItem | undefined): string {
     })
     return () => { alive = false }
   }, [a?.id]) // eslint-disable-line react-hooks/exhaustive-deps
-  return uri
+  return fileUri || uri
 }
 
 /** <img> of an avatar item (round placeholder while the art loads). */

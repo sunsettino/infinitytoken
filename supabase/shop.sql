@@ -28,7 +28,7 @@ create table if not exists public.shop_items (
 alter table public.shop_items drop constraint if exists shop_items_kind_check;
 alter table public.shop_items add constraint shop_items_kind_check check (kind in ('avatar','decoration','title','sticker'));
 alter table public.shop_items drop constraint if exists shop_items_rarity_check;
-alter table public.shop_items add constraint shop_items_rarity_check check (rarity in ('common','rare','epic','mythic','legendary'));
+alter table public.shop_items add constraint shop_items_rarity_check check (rarity in ('common','rare','epic','mythic','legendary','special'));
 
 create table if not exists public.wheels (
   id text primary key,
