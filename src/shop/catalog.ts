@@ -79,6 +79,7 @@ export const SPECIAL_AVATARS: AvatarItem[] = [
   special('jackson', '1f6feb'), special('lamine', 'b91c1c', 'lamine yamal'), special('neymar', '0f9f5a'),
   special('billie-eilish', '9b5de5'), special('khabib', '00bbf9'), special('kobe', '7c3aed'), special('mcgregor', 'ff7a1a'),
   special('kai', '0ea5e9', 'Kai'), special('messi', 'e11d48'),
+  special('chicken', '14b8a6'), special('drake', '6d28d9'), special('flopper', '0284c7'), special('spider-man', '2563eb', 'spider-man'), special('witch', 'a21caf'),
 ]
 
 export const AVATARS: AvatarItem[] = [...GENERATED_AVATARS, ...SPECIAL_AVATARS]
