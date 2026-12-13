@@ -72,9 +72,13 @@ const GENERATED_AVATARS: AvatarItem[] = STYLES.flatMap((s, si) =>
 
 /** Special avatars: images in public/avatars, all 5 tokens. Name = file name. */
 export const SPECIAL_PRICE = 500
-const special = (file: string, bg: string): AvatarItem =>
-  ({ id: `av_special_${file}`, kind: 'avatar', name: file, price: SPECIAL_PRICE, rarity: 'special', style: 'special', seed: file, bg, file: `${file}.webp` })
-export const SPECIAL_AVATARS: AvatarItem[] = [special('jackson', '1f6feb'), special('lamine', 'b91c1c'), special('neymar', '0f9f5a')]
+/** file = public/avatars/<file>.webp; name defaults to the file name with spaces */
+const special = (file: string, bg: string, name = file.replace(/-/g, ' ')): AvatarItem =>
+  ({ id: `av_special_${file.replace(/-/g, '_')}`, kind: 'avatar', name, price: SPECIAL_PRICE, rarity: 'special', style: 'special', seed: file, bg, file: `${file}.webp` })
+export const SPECIAL_AVATARS: AvatarItem[] = [
+  special('jackson', '1f6feb'), special('lamine', 'b91c1c', 'lamine yamal'), special('neymar', '0f9f5a'),
+  special('billie-eilish', '9b5de5'), special('khabib', '00bbf9'), special('kobe', '7c3aed'), special('mcgregor', 'ff7a1a'),
+]
 
 export const AVATARS: AvatarItem[] = [...GENERATED_AVATARS, ...SPECIAL_AVATARS]
 
