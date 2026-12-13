@@ -344,3 +344,7 @@ delete from public.shop_items where id not in ('av_thumbs_1', 'av_thumbs_2', 'av
 
 -- draw today's wheels with the current catalog
 select public._rotate_wheels(true);
+
+-- the Khabib avatar is now just "Khabib": fix purchase history and notifications saved with the old name
+update public.transactions set note = replace(note, 'Khabib Nurmagomedov', 'Khabib') where note like '%Khabib Nurmagomedov%';
+update public.notifications set text = replace(text, 'Khabib Nurmagomedov', 'Khabib') where text like '%Khabib Nurmagomedov%';
