@@ -61,7 +61,7 @@ export function Wallet() {
                   <td>{TX_LABEL[t.type]}</td>
                   <td>{t.match_id ? <Link to={`/match/${t.match_id}`} className="link">{t.note}</Link> : t.note}</td>
                   <td className="muted">{ago(t.created_at)}</td>
-                  <td className={`right ${t.amount >= 0 ? 'cash' : 'neg'}`}>{t.amount >= 0 ? '+' : ''}<Tok v={t.amount} /></td>
+                  <td className={`right ${t.amount >= 0 ? 'cash' : 'neg'}`}><Tok v={t.amount} signed /></td>
                 </tr>
               ))}
             </tbody>

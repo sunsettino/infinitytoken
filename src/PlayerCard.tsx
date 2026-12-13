@@ -13,7 +13,7 @@ import { Tok } from './token'
 const PERIODS: { value: LeaderPeriod; label: string }[] = [
   { value: 'all', label: 'All time' }, { value: 'week', label: 'This week' }, { value: 'month', label: 'This month' },
 ]
-const signed = (v: number) => <>{v > 0 ? '+' : ''}<Tok v={v} /></>
+const signed = (v: number) => <Tok v={v} signed />
 const tone = (v: number) => (v > 0 ? 'pos' : v < 0 ? 'neg' : '')
 
 /** Minimal-but-detailed player popup (opened from the leaderboard). */

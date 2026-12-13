@@ -234,6 +234,7 @@ export class SupabaseBackend implements Backend {
   async listMessages(matchId: string) {
     return this.check(await this.sb.from('match_messages').select('*').eq('match_id', matchId).order('created_at').limit(200)) as MatchMessage[]
   }
+  async sendSticker(matchId: string, stickerId: string) { await this.rpc('send_sticker', { p_match: matchId, p_item: stickerId }) }
   async sendMessage(matchId: string, body: string) { await this.rpc('send_message', { p_match: matchId, p_body: body }) }
 
   // teams

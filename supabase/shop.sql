@@ -26,7 +26,7 @@ create table if not exists public.shop_items (
 );
 
 alter table public.shop_items drop constraint if exists shop_items_kind_check;
-alter table public.shop_items add constraint shop_items_kind_check check (kind in ('avatar','decoration','title'));
+alter table public.shop_items add constraint shop_items_kind_check check (kind in ('avatar','decoration','title','sticker'));
 alter table public.shop_items drop constraint if exists shop_items_rarity_check;
 alter table public.shop_items add constraint shop_items_rarity_check check (rarity in ('common','rare','epic','mythic','legendary'));
 
@@ -139,7 +139,7 @@ begin
     join wheels w on w.id = r.wheel_id and w.active
     cross join lateral (
       select s.id from shop_items s
-      where s.active and s.price > 0 and s.rarity = r.rarity and s.kind <> 'title'   -- titles are never in wheels
+      where s.active and s.price > 0 and s.rarity = r.rarity and s.kind not in ('title','sticker')   -- titles and stickers are never in wheels
       order by random() limit r.slots
     ) x;
   insert into wheel_state(id, day) values (1, v_today) on conflict (id) do update set day = excluded.day;
@@ -372,3 +372,27 @@ do $$ begin
     begin alter publication supabase_realtime add table public.user_items; exception when duplicate_object then null; end;
   end if;
 end $$;
+
+-- ---------- chat stickers ----------
+-- Bought in the shop (shop_items kind 'sticker', owned via user_items), sent in match chats any number of times.
+alter table public.match_messages add column if not exists sticker text;
+
+create or replace function public.send_sticker(p_match uuid, p_item text) returns void
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _uid(); v_name text; v_role text; v_player boolean; v_tag text;
+begin
+  if not exists(select 1 from shop_items where id = p_item and kind = 'sticker') then raise exception 'Sticker not found.'; end if;
+  if not exists(select 1 from user_items where user_id = me and item_id = p_item) then raise exception 'You don''t own this sticker. Get it in the Shop → Stickers.'; end if;
+  select username, role into v_name, v_role from profiles where id = me;
+  v_player := exists(select 1 from match_players where match_id = p_match and user_id = me);
+  if not v_player and v_role not in ('admin','owner') then raise exception 'You are not in this match.'; end if;
+  -- light anti-spam: one sticker every 2 seconds per player and match
+  if exists(select 1 from match_messages where match_id = p_match and user_id = me and sticker is not null and created_at > now() - interval '2 seconds') then
+    raise exception 'Slow down: one sticker every 2 seconds.';
+  end if;
+  v_tag := case when v_role = 'owner' then 'owner' when v_role = 'admin' and not v_player then 'mod' end;
+  insert into match_messages(match_id, user_id, username, body, tag, sticker) values (p_match, me, v_name, '', v_tag, p_item);
+end $$;
+
+revoke all on function public.send_sticker(uuid, text) from public, anon;
+grant execute on function public.send_sticker(uuid, text) to authenticated;

@@ -23,7 +23,7 @@ const PODIUM_COLOR = ['#ffcf5a', '#cfd6e3', '#e39b5b']
 
 function fmt(board: LeaderBoard, v: number): ReactNode {
   if (board === 'wins') return `${v}`
-  return <>{v > 0 ? '+' : ''}<Tok v={v} /></>
+  return <Tok v={v} signed />
 }
 
 /** Player avatar (with decoration) or a team tag badge. */

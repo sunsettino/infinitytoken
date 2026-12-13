@@ -12,6 +12,8 @@ import { ModeArt } from '../modeArt'
 import { GENERAL_RULES, rulesFor } from '../matchRules'
 import { PlayerCard } from '../PlayerCard'
 import { Tok } from '../token'
+import { STICKERS, stickerById } from '../shop/catalog'
+import { StickerArt } from '../shop/stickerArt'
 
 const I = {
   globe: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18',
@@ -113,31 +115,72 @@ function RulesCard({ m }: { m: Match }) {
 }
 
 function Chat({ matchId }: { matchId: string }) {
+  const { me } = useAuth()
   const { data } = useLive(() => api.listMessages(matchId), [matchId], [])
+  const { data: owned } = useLive(() => api.myItems(), [me?.id], [] as string[])
   const [text, setText] = useState('')
-  const { run } = useAction()
+  const [picker, setPicker] = useState(false)
+  const { busy, run } = useAction()
   const end = useRef<HTMLDivElement>(null)
-  useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }) }, [data.length])
+  const pickRef = useRef<HTMLDivElement>(null)
+  const scrollDown = () => { end.current?.scrollIntoView({ block: 'nearest' }) }
+  useEffect(() => { scrollDown() }, [data.length])
+  useEffect(() => {
+    if (!picker) return
+    const close = (e: MouseEvent) => { if (pickRef.current && !pickRef.current.contains(e.target as Node)) setPicker(false) }
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setPicker(false) }
+    document.addEventListener('mousedown', close); window.addEventListener('keydown', esc)
+    return () => { document.removeEventListener('mousedown', close); window.removeEventListener('keydown', esc) }
+  }, [picker])
+  const mine = STICKERS.filter((x) => owned.includes(x.id))
   const send = async (e: FormEvent) => {
     e.preventDefault()
     const t = text
     setText('')
     await run(() => api.sendMessage(matchId, t))
   }
+  const sendSticker = async (id: string) => {
+    if (await run(() => api.sendSticker(matchId, id))) setPicker(false)
+  }
   return (
     <section className="mr-card chat">
       <h3>Match chat</h3>
       <div className="chat-log" aria-live="polite">
-        {data.map((msg) => (
-          <div key={msg.id} className={`msg ${msg.user_id ? '' : 'sys'}`}>
-            {msg.tag === 'owner' && <span className="chip-tag tag-owner">OWNER</span>}
-            {msg.tag === 'mod' && <span className="chip-tag tag-mod">MOD</span>}
-            {msg.user_id ? <b>{msg.username}</b> : <b className="accent">SYSTEM</b>} <span>{msg.body}</span> <small className="muted">{ago(msg.created_at)}</small>
-          </div>
-        ))}
+        {data.map((msg) => {
+          const st = stickerById(msg.sticker)
+          return (
+            <div key={msg.id} className={`msg ${msg.user_id ? '' : 'sys'} ${st ? 'msg-sticker' : ''}`}>
+              {msg.tag === 'owner' && <span className="chip-tag tag-owner">OWNER</span>}
+              {msg.tag === 'mod' && <span className="chip-tag tag-mod">MOD</span>}
+              {msg.user_id ? <b>{msg.username}</b> : <b className="accent">SYSTEM</b>} {!st && <span>{msg.body}</span>} <small className="muted">{ago(msg.created_at)}</small>
+              {st && <div className="msg-sticker-art" onLoad={scrollDown}><StickerArt item={st} size={88} /></div>}
+            </div>
+          )
+        })}
         <div ref={end} />
       </div>
       <form onSubmit={send} className="chat-form">
+        <div className="sticker-pick" ref={pickRef}>
+          <button type="button" className={`icon-btn sticker-toggle ${picker ? 'on' : ''}`} aria-label="Stickers" aria-expanded={picker} title="Stickers" onClick={() => setPicker(!picker)}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15.5 3H6a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h7l8-8V6a3 3 0 0 0-3-3h-2.5zM13 21v-5a3 3 0 0 1 3-3h5" /><path d="M8.5 10h.01M14.5 10h.01M8.5 14.5c1 .9 2.2 1.3 3.5 1.2" /></svg>
+          </button>
+          {picker && (
+            <div className="sticker-pop" role="dialog" aria-label="Your stickers">
+              <div className="sticker-pop-head"><b>Your stickers</b><Link to="/shop?tab=stickers" className="link small">Get more</Link></div>
+              {mine.length ? (
+                <div className="sticker-pop-grid">
+                  {mine.map((x) => (
+                    <button key={x.id} type="button" className="sticker-pop-item" disabled={busy} onClick={() => sendSticker(x.id)} title={`Send ${x.name}`} aria-label={`Send ${x.name} sticker`}>
+                      <StickerArt item={x} size={56} />
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <p className="muted small sticker-pop-empty">No stickers yet. Buy them in the <Link to="/shop?tab=stickers" className="link">Shop → Stickers</Link>: static <Tok v={20} size={12} />, animated <Tok v={40} size={12} />.</p>
+              )}
+            </div>
+          )}
+        </div>
         <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Share lobby code, ask questions…" maxLength={500} aria-label="Message" />
         <button className="btn btn-primary" disabled={!text.trim()}>Send</button>
       </form>

@@ -51,11 +51,12 @@ export function TokenIcon({ size = 16, className = '' }: { size?: number; classN
 }
 
 /** An amount with the token icon: <Tok v={500} /> → [coin] 5 */
-export function Tok({ v, size = 15, className = '' }: { v: number; size?: number; className?: string }) {
+/** signed: show "+" on positive amounts, after the coin (coin +18), so the sign never touches the coin. */
+export function Tok({ v, size = 15, className = '', signed = false }: { v: number; size?: number; className?: string; signed?: boolean }) {
   return (
-    <span className={`tok ${className}`} aria-label={tokText(v)}>
+    <span className={`tok ${className}`} aria-label={(signed && v > 0 ? '+' : '') + tokText(v)}>
       <TokenIcon size={size} />
-      <span aria-hidden="true">{tok(v)}</span>
+      <span aria-hidden="true">{signed && v > 0 ? '+' : ''}{tok(v)}</span>
     </span>
   )
 }

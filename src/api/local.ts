@@ -10,7 +10,7 @@ import type {
 } from '../types'
 import type { Backend } from './backend'
 import { isStaff } from '../types'
-import { customTitlePrice, ITEMS, WEIGHT, WHEELS, itemById, wheelById } from '../shop/catalog'
+import { customTitlePrice, ITEMS, WEIGHT, WHEELS, itemById, stickerById, wheelById } from '../shop/catalog'
 import { censor, isHexColor, titleProblem } from '../moderation'
 
 interface UserRow extends Me { pass_hash: string; bot?: boolean }
@@ -529,6 +529,19 @@ export class LocalBackend implements Backend {
   async listMessages(matchId: string) {
     return this.db.messages.filter((x) => x.match_id === matchId).slice(-200)
   }
+  async sendSticker(matchId: string, stickerId: string) {
+    const me = this.requireUser()
+    if (!stickerById(stickerId)) fail('Sticker not found.')
+    if (!this.owned(me.id).includes(stickerId)) fail("You don't own this sticker. Get it in the Shop → Stickers.")
+    const m = this.matchRow(matchId)
+    const player = this.db.match_players.some((p) => p.match_id === m.id && p.user_id === me.id)
+    if (!player && !isStaff(me.role)) fail('You are not in this match.')
+    const recent = this.db.messages.some((x) => x.match_id === matchId && x.user_id === me.id && x.sticker && Date.now() - Date.parse(x.created_at) < 2000)
+    if (recent) fail('Slow down: one sticker every 2 seconds.')
+    const tag = me.role === 'owner' ? 'owner' : me.role === 'admin' && !player ? 'mod' : null
+    this.db.messages.push({ id: uid(), match_id: matchId, user_id: me.id, username: me.username, body: '', created_at: now(), tag, sticker: stickerId })
+    this.save()
+  }
   async sendMessage(matchId: string, body: string) {
     const me = this.requireUser()
     const m = this.matchRow(matchId)
@@ -717,7 +730,7 @@ export class LocalBackend implements Backend {
     for (const w of WHEELS) {
       let seed = [...(day + w.id)].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) | 0, 7)
       const rnd = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
-      slots[w.id] = Object.entries(w.rules).flatMap(([r, n]) => ITEMS.filter((i) => i.kind !== 'title' && i.price > 0 && i.rarity === r)
+      slots[w.id] = Object.entries(w.rules).flatMap(([r, n]) => ITEMS.filter((i) => i.kind !== 'title' && i.kind !== 'sticker' && i.price > 0 && i.rarity === r)
         .map((i) => ({ i, k: rnd() })).sort((a, b) => a.k - b.k).slice(0, n).map(({ i }) => ({ item: i.id, weight: WEIGHT[i.rarity] })))
         .sort((a, b) => rank[itemById(a.item)!.rarity] - rank[itemById(b.item)!.rarity] || a.item.localeCompare(b.item))
     }

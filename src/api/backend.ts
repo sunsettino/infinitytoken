@@ -56,6 +56,8 @@ export interface Backend {
   reportResult(id: string, report: Report): Promise<void>
   listMessages(matchId: string): Promise<MatchMessage[]>
   sendMessage(matchId: string, body: string): Promise<void>
+  /** send an owned sticker in the match chat */
+  sendSticker(matchId: string, stickerId: string): Promise<void>
 
   // teams
   myTeams(): Promise<Team[]>

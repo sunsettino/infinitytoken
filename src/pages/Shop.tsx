@@ -1,11 +1,12 @@
 import { useEffect, useId, useMemo, useState } from 'react'
-import { Navigate, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
 import { Avatar } from '../components'
 import { errMsg, useAction, useAuth, useLive, useToast } from '../lib'
 import { DEMO_MODE } from '../config'
 import { Select } from '../ui/Select'
 import {
+  ANIMATED_STICKERS, STATIC_STICKERS, STICKERS, STICKER_ANIM_PRICE, STICKER_STATIC_PRICE, type StickerItem, type WearableItem,
   AVATARS, CUSTOM_TITLE_GLOW_PRICE, CUSTOM_TITLE_MAX, CUSTOM_TITLE_PRICE, DECORATIONS, customTitlePrice, FEATURED_AVATARS, FEATURED_DECORATIONS, RARITY_COLOR, TITLES, WHEELS, itemById,
   type AvatarItem, type AvatarStyle, type DecoItem, type Rarity, type ShopItem, type TitleItem, type WheelDef,
 } from '../shop/catalog'
@@ -15,6 +16,7 @@ import { AvatarImg, AvatarSvgImage, decorationUrl } from '../shop/art'
 import type { CustomTitle, GiftTarget, SpinResult, WheelSlotRow, WheelsToday } from '../types'
 import { LoginButton } from '../loginModal'
 import { Tok, TokenIcon } from '../token'
+import { StickerArt } from '../shop/stickerArt'
 
 const STYLE_LABEL: Record<AvatarStyle, string> = { thumbs: 'Thumbs', pixelArt: 'Pixel', bottts: 'Bots', lorelei: 'Lorelei', notionists: 'Sketch', openPeeps: 'Peeps' }
 const RARITIES: Rarity[] = ['common', 'rare', 'epic', 'mythic', 'legendary']
@@ -28,6 +30,7 @@ const GiftIcon = () => (
 /** Small artwork of any item: avatar image, or a sample avatar wearing the decoration. */
 function ItemArt({ item, size, baseAvatar }: { item: ShopItem; size: number; baseAvatar?: string | null }) {
   if (item.kind === 'avatar') return <AvatarImg item={item} size={size} className="item-img" />
+  if (item.kind === 'sticker') return <StickerArt item={item} size={size} />
   if (item.kind === 'title') {
     return (
       <span className="title-art" style={{ width: size, height: size }}>
@@ -43,7 +46,7 @@ function RarityTag({ r }: { r: Rarity }) {
 }
 
 /** Buy / claim / equip button for one item. */
-function ItemAction({ item, owned, equipped }: { item: ShopItem; owned: boolean; equipped: boolean }) {
+function ItemAction({ item, owned, equipped }: { item: WearableItem; owned: boolean; equipped: boolean }) {
   const { me } = useAuth()
   const { busy, run } = useAction()
   if (!me) return <LoginButton next="/shop" className="btn btn-primary btn-sm btn-block">{item.price === 0 ? 'Claim free' : <>Buy · <Tok v={item.price} /></>}</LoginButton>
@@ -64,7 +67,7 @@ function ItemAction({ item, owned, equipped }: { item: ShopItem; owned: boolean;
 const saleOf = (item: ShopItem) => (item.kind === 'title' && item.listPrice ? Math.round((1 - item.price / item.listPrice) * 100) : 0)
 
 /** inLocker: the item is already yours, so no price, discount or sale badge. */
-function ItemCard({ item, owned, equipped, baseAvatar, onGift, inLocker }: { item: ShopItem; owned: boolean; equipped: boolean; baseAvatar?: string | null; onGift?: (i: ShopItem) => void; inLocker?: boolean }) {
+function ItemCard({ item, owned, equipped, baseAvatar, onGift, inLocker }: { item: WearableItem; owned: boolean; equipped: boolean; baseAvatar?: string | null; onGift?: (i: ShopItem) => void; inLocker?: boolean }) {
   const sale = inLocker ? 0 : saleOf(item)
   return (
     <div className={`item-card ${item.kind === 'title' ? 'title-card' : ''} ${sale ? 'on-sale' : ''} ${equipped ? 'equipped' : ''}`} style={{ ['--rar' as string]: RARITY_COLOR[item.rarity] }}>
@@ -454,7 +457,7 @@ function WheelModal({ wheel, slots: liveSlots, owned: liveOwned, onClose }: { wh
           <div className="won" style={{ borderColor: RARITY_COLOR[won.rarity] }}>
             <ItemArt item={won} size={64} baseAvatar={me?.avatar} />
             <div><small className="muted">You won · <span style={{ color: RARITY_COLOR[won.rarity] }}>{won.rarity}</span></small><b style={{ color: RARITY_COLOR[won.rarity] }}>{won.name}</b></div>
-            <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => run(() => api.equipItem(won.kind, won.id), 'Equipped')}>Equip</button>
+            <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => run(() => api.equipItem((won as WearableItem).kind, won.id), 'Equipped')}>Equip</button>
           </div>
         )}
         {result?.kind === 'refund' && (
@@ -521,8 +524,9 @@ const isCustomEquipped = (me: { title?: string | null; title_text?: string | nul
 export default function Shop() {
   const { me } = useAuth()
   const [sp, setSp] = useSearchParams()
-  const tab: 'cosmetics' | 'tokens' = sp.get('tab') === 'tokens' ? 'tokens' : 'cosmetics'
-  const setTab = (t: 'cosmetics' | 'tokens') => { const n = new URLSearchParams(sp); if (t === 'cosmetics') n.delete('tab'); else n.set('tab', t); setSp(n, { replace: true }) }
+  type ShopTab = 'cosmetics' | 'tokens' | 'stickers'
+  const tab: ShopTab = sp.get('tab') === 'tokens' ? 'tokens' : sp.get('tab') === 'stickers' ? 'stickers' : 'cosmetics'
+  const setTab = (t: ShopTab) => { const n = new URLSearchParams(sp); if (t === 'cosmetics') n.delete('tab'); else n.set('tab', t); setSp(n, { replace: true }) }
   const { data: owned } = useLive(() => api.myItems(), [me?.id], [] as string[])
   const [style, setStyle] = useState<AvatarStyle | 'all'>('all')
   const [rarity, setRarity] = useState<Rarity | 'all'>('all')
@@ -568,9 +572,10 @@ export default function Shop() {
       <div className="shop-tabs" role="tablist">
         <button role="tab" aria-selected={tab === 'cosmetics'} className={tab === 'cosmetics' ? 'on' : ''} onClick={() => setTab('cosmetics')}>✦ Cosmetics</button>
         <button role="tab" aria-selected={tab === 'tokens'} className={`tab-tokens ${tab === 'tokens' ? 'on' : ''}`} onClick={() => setTab('tokens')}><TokenIcon size={18} /> Tokens</button>
+        <button role="tab" aria-selected={tab === 'stickers'} className={`tab-stickers ${tab === 'stickers' ? 'on' : ''}`} onClick={() => setTab('stickers')}><StickerTabIcon /> Stickers</button>
       </div>
 
-      {tab === 'tokens' ? <TokenShop /> : (
+      {tab === 'tokens' ? <TokenShop /> : tab === 'stickers' ? <StickerShop owned={owned} onGift={(items, initial) => setGift({ items, initial })} /> : (
       <>
           <div className="section-head wheels-head">
             <h2 className="section-title">Wheels of Fortune</h2>
@@ -663,6 +668,7 @@ export function Locker() {
   const avs = AVATARS.filter((a) => owned.includes(a.id))
   const decs = DECORATIONS.filter((d) => owned.includes(d.id))
   const tits = TITLES.filter((t) => owned.includes(t.id))
+  const stks = STICKERS.filter((x) => owned.includes(x.id))
   const myTitle = resolveTitle(me)
   const Grid = ({ items }: { items: (AvatarItem | DecoItem | TitleItem)[] }) => (
     <div className="item-grid">{items.map((i) => <ItemCard key={i.id} item={i} owned inLocker equipped={equippedId(me, i.kind) === i.id} baseAvatar={me.avatar} />)}</div>
@@ -693,6 +699,10 @@ export function Locker() {
       ) : <p className="muted">No titles yet.</p>}
       <h2 className="section-title">My decorations ({decs.length})</h2>
       {decs.length ? <Grid items={decs} /> : <p className="muted">No decorations yet.</p>}
+      <h2 className="section-title">My stickers ({stks.length})</h2>
+      {stks.length
+        ? <div className="sticker-grid">{stks.map((x) => <StickerCard key={x.id} item={x} owned inLocker />)}</div>
+        : <p className="muted">No stickers yet. Get some in the <Link to="/shop?tab=stickers" className="link">Shop → Stickers</Link> and send them in match chats.</p>}
     </>
   )
 }
@@ -741,6 +751,54 @@ function TokenShop() {
       <p className="muted small token-note">{testMode
         ? 'Test mode: packs add free test tokens, no payment is taken.'
         : 'Card payments are coming soon. Tokens bought will land on your balance right away.'}</p>
+    </>
+  )
+}
+
+/* ---------------- stickers ---------------- */
+const StickerTabIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M15.5 3H6a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h7l8-8V6a3 3 0 0 0-3-3h-2.5zM13 21v-5a3 3 0 0 1 3-3h5" /><path d="M8.5 10h.01M14.5 10h.01M8.5 14.5c1 .9 2.2 1.3 3.5 1.2" />
+  </svg>
+)
+
+function StickerCard({ item, owned, inLocker }: { item: StickerItem; owned: boolean; inLocker?: boolean }) {
+  const { me } = useAuth()
+  const { busy, run } = useAction()
+  return (
+    <div className={`sticker-card ${owned ? 'owned' : ''} ${item.anim ? 'anim' : ''}`}>
+      <div className="sticker-art"><StickerArt item={item} size={104} /></div>
+      <div className="sticker-name">{item.name}</div>
+      {owned ? <span className="sticker-owned">{inLocker ? 'Use it in match chats' : '✓ Owned'}</span>
+        : !me ? <LoginButton next="/shop?tab=stickers" className="sticker-buy"><Tok v={item.price} size={13} /></LoginButton>
+        : <button type="button" className="sticker-buy" disabled={busy || me.balance < item.price} title={me.balance < item.price ? 'Not enough tokens' : `Buy ${item.name}`}
+            onClick={() => run(() => api.buyItem(item.id), `${item.name} sticker bought: send it in a match chat!`)}><Tok v={item.price} size={13} /></button>}
+    </div>
+  )
+}
+
+function StickerShop({ owned, onGift }: { owned: string[]; onGift: (items: ShopItem[], initial: ShopItem | null) => void }) {
+  const [anim, setAnim] = useState(false)
+  const list = anim ? ANIMATED_STICKERS : STATIC_STICKERS
+  const mine = list.filter((x) => owned.includes(x.id)).length
+  return (
+    <>
+      <div className="sticker-intro">
+        <div>
+          <h2>{anim ? 'Animated stickers' : 'Static stickers'}</h2>
+          <p className="muted small">Buy once, then send them in any match chat as often as you like. Static <Tok v={STICKER_STATIC_PRICE} size={12} /> · animated <Tok v={STICKER_ANIM_PRICE} size={12} />.</p>
+        </div>
+        <button className="gift-btn" onClick={() => onGift(list, null)}><GiftIcon /> Gift to Friend</button>
+        <div className="seg sticker-seg" role="radiogroup" aria-label="Sticker type">
+          <button role="radio" aria-checked={!anim} className={!anim ? 'on' : ''} onClick={() => setAnim(false)}>Static</button>
+          <button role="radio" aria-checked={anim} className={anim ? 'on' : ''} onClick={() => setAnim(true)}>Animated</button>
+        </div>
+      </div>
+      <p className="muted small sticker-count">{mine}/{list.length} owned</p>
+      <div className="sticker-grid">
+        {list.map((x) => <StickerCard key={x.id} item={x} owned={owned.includes(x.id)} />)}
+      </div>
+      {anim && <p className="muted small sticker-credit">Animated stickers: Noto Animated Emoji by Google, licensed CC BY 4.0.</p>}
     </>
   )
 }

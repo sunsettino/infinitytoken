@@ -15,7 +15,21 @@ export interface AvatarItem { id: string; kind: 'avatar'; name: string; price: n
 export interface DecoItem { id: string; kind: 'decoration'; name: string; price: number; rarity: Rarity; file: string }
 /** Profile title (tag) shown under the username. listPrice = original price when on sale. */
 export interface TitleItem { id: string; kind: 'title'; name: string; price: number; rarity: Rarity; color: string; glow: boolean; listPrice?: number }
-export type ShopItem = AvatarItem | DecoItem | TitleItem
+/**
+ * Chat sticker: bought once, then sent in match chats as often as you like.
+ * Static = original ClutchVS vector art (see shop/stickerArt.tsx).
+ * Animated = Noto Animated Emoji by Google (CC BY 4.0, credited in the footer), code = emoji codepoint.
+ */
+export type StaticShape = 'burst' | 'pill' | 'shield' | 'bubble' | 'circle' | 'tag'
+export type StickerIcon = 'crown' | 'skull' | 'bolt' | 'target' | 'flame' | 'wifi' | 'box' | 'drop' | 'star'
+export interface StickerItem {
+  id: string; kind: 'sticker'; name: string; price: number; rarity: Rarity; anim: boolean
+  /** static art */ text?: string; shape?: StaticShape; c1?: string; c2?: string; icon?: StickerIcon
+  /** animated emoji codepoint */ code?: string
+}
+export type ShopItem = AvatarItem | DecoItem | TitleItem | StickerItem
+/** items you can wear (have a slot on the profile) */
+export type WearableItem = AvatarItem | DecoItem | TitleItem
 export interface WheelSlot { item: string; weight: number }
 /**
  * A wheel's contents change every day at 00:00 UTC: the server draws `rules[rarity]` random paid avatars/decorations of each rarity (titles are never in wheels).
@@ -112,7 +126,43 @@ export const FEATURED_AVATARS: AvatarItem[] = [
 export const FEATURED_DECORATIONS: DecoItem[] = ['dec_sakura_tree', 'dec_clown_fiesta', 'dec_ink_blossom', 'dec_royal_throne', 'dec_frostbite', 'dec_kitsune']
   .map((id) => DECORATIONS.find((d) => d.id === id)!)
 
-export const ITEMS: ShopItem[] = [...AVATARS, ...DECORATIONS, ...TITLES]
+/* ---------- stickers ---------- */
+export const STICKER_STATIC_PRICE = 20 // 0.20 tokens
+export const STICKER_ANIM_PRICE = 40 // 0.40 tokens
+const st = (id: string, text: string, shape: StaticShape, c1: string, c2: string, icon?: StickerIcon, name?: string): StickerItem =>
+  ({ id: `stk_${id}`, kind: 'sticker', name: name ?? text, price: STICKER_STATIC_PRICE, rarity: 'common', anim: false, text, shape, c1, c2, ...(icon ? { icon } : {}) })
+export const STATIC_STICKERS: StickerItem[] = [
+  st('gg', 'GG', 'burst', '#c6ff3d', '#5fd400', 'star'),
+  st('ez', 'EZ', 'pill', '#ffe14d', '#ff9f1c', 'crown'),
+  st('w', 'W', 'circle', '#4ade80', '#0f9f5a'),
+  st('l', 'L', 'circle', '#ff6b7d', '#c81e3a'),
+  st('clutch', 'CLUTCH', 'shield', '#b394ff', '#6a3dff', 'bolt'),
+  st('1v1', '1V1 ME', 'bubble', '#ffb24d', '#ff6a1f', undefined, '1v1 Me'),
+  st('nt', 'NT', 'pill', '#6cc4ff', '#2563eb'),
+  st('ggwp', 'GG WP', 'tag', '#5ff2d6', '#0ea5a0'),
+  st('boxed', 'BOXED', 'tag', '#ffd166', '#f08c00', 'box', 'Boxed'),
+  st('cracked', 'CRACKED', 'burst', '#ff7a7a', '#e11d48', 'bolt', 'Cracked'),
+  st('sweaty', 'SWEATY', 'bubble', '#7de3ff', '#0891b2', 'drop', 'Sweaty'),
+  st('cope', 'COPE', 'pill', '#ff9ad5', '#db2777', undefined, 'Cope'),
+  st('lag', 'LAG!', 'tag', '#cbd5e1', '#64748b', 'wifi', 'Lag'),
+  st('runit', 'RUN IT', 'bubble', '#d9ff6b', '#65a30d', undefined, 'Run It'),
+  st('noshot', 'NO SHOT', 'burst', '#ffc061', '#ea580c', 'target', 'No Shot'),
+  st('cooked', 'COOKED', 'circle', '#ffad5c', '#dc2626', 'flame', 'Cooked'),
+  st('goat', 'GOAT', 'shield', '#ffe27a', '#d4a106', 'crown', 'GOAT'),
+  st('rip', 'RIP', 'shield', '#d4d4d8', '#52525b', 'skull'),
+]
+const an = (code: string, name: string): StickerItem => ({ id: `stk_a_${code}`, kind: 'sticker', name, price: STICKER_ANIM_PRICE, rarity: 'rare', anim: true, code })
+export const ANIMATED_STICKERS: StickerItem[] = [
+  an('1f602', 'LOL'), an('1f923', 'ROFL'), an('1f62d', 'Crying'), an('1f480', 'Dead'), an('1f921', 'Clown'), an('1f60e', 'Too Cool'),
+  an('1f644', 'Eye Roll'), an('1f92f', 'Mind Blown'), an('1f973', 'Party'), an('1f631', 'Scream'), an('1f62e', 'Shook'), an('1f92e', 'Sick'),
+  an('1f4a9', 'Poop'), an('1f914', 'Thinking'), an('1f634', 'Sleepy'), an('1f97a', 'Please'), an('1f621', 'Rage'), an('1f608', 'Devil'),
+  an('1f47b', 'Ghost'), an('1f4af', '100'), an('1f525', 'Fire'), an('1f44f', 'Clap'), an('1f440', 'Eyes'), an('1f4b8', 'Money Gone'),
+  an('1fae1', 'Salute'), an('1f3c6', 'Trophy'), an('1f911', 'Rich'), an('1f62c', 'Awkward'), an('1f913', 'Nerd'), an('1fae0', 'Melting'),
+]
+export const STICKERS: StickerItem[] = [...STATIC_STICKERS, ...ANIMATED_STICKERS]
+export const stickerById = (id: string | null | undefined) => (id ? STICKERS.find((x) => x.id === id) : undefined)
+
+export const ITEMS: ShopItem[] = [...AVATARS, ...DECORATIONS, ...TITLES, ...STICKERS]
 export const itemById = (id: string | null | undefined): ShopItem | undefined => (id ? ITEMS.find((i) => i.id === id) : undefined)
 
 /** Chance weight of a wheel slot by rarity. Must match public._rarity_weight() in supabase/shop.sql. */

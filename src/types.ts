@@ -120,6 +120,8 @@ export interface MatchMessage {
   created_at: string
   /** staff badge shown in chat */
   tag?: 'owner' | 'mod' | null
+  /** sticker item id (shop kind 'sticker'); body is empty for sticker messages */
+  sticker?: string | null
 }
 
 export type TxType = 'deposit' | 'withdraw' | 'entry' | 'refund' | 'payout' | 'admin' | 'shop'
