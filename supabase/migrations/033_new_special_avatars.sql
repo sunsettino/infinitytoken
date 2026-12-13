@@ -94,7 +94,7 @@ insert into public.shop_items (id, kind, name, price, rarity, active) values
   ('av_special_lamine', 'avatar', 'Lamine Yamal', 500, 'special', true),
   ('av_special_neymar', 'avatar', 'Neymar Jr', 500, 'special', true),
   ('av_special_billie_eilish', 'avatar', 'Billie Eilish', 500, 'special', true),
-  ('av_special_khabib', 'avatar', 'Khabib Nurmagomedov', 500, 'special', true),
+  ('av_special_khabib', 'avatar', 'Khabib', 500, 'special', true),
   ('av_special_kobe', 'avatar', 'Kobe Bryant', 500, 'special', true),
   ('av_special_mcgregor', 'avatar', 'Conor McGregor', 500, 'special', true),
   ('av_special_kai', 'avatar', 'Kai', 500, 'special', true),

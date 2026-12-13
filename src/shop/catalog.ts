@@ -78,7 +78,7 @@ const special = (file: string, bg: string, name: string): AvatarItem =>
 /** order = order added (the last 6 are the "newest" shown in the featured view) */
 export const SPECIAL_AVATARS: AvatarItem[] = [
   special('jackson', '1f6feb', 'Michael Jackson'), special('lamine', 'b91c1c', 'Lamine Yamal'), special('neymar', '0f9f5a', 'Neymar Jr'),
-  special('billie-eilish', '9b5de5', 'Billie Eilish'), special('khabib', '00bbf9', 'Khabib Nurmagomedov'), special('kobe', '7c3aed', 'Kobe Bryant'),
+  special('billie-eilish', '9b5de5', 'Billie Eilish'), special('khabib', '00bbf9', 'Khabib'), special('kobe', '7c3aed', 'Kobe Bryant'),
   special('mcgregor', 'ff7a1a', 'Conor McGregor'), special('kai', '0ea5e9', 'Kai'), special('messi', 'e11d48', 'Lionel Messi'),
   special('chicken', '14b8a6', 'Chicken'), special('drake', '6d28d9', 'Drake'), special('flopper', '0284c7', 'Flopper'),
   special('spider-man', '2563eb', 'Spider-Man'), special('witch', 'a21caf', 'Witch'),
