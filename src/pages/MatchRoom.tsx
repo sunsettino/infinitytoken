@@ -116,7 +116,14 @@ function RulesCard({ m }: { m: Match }) {
 
 function Chat({ matchId }: { matchId: string }) {
   const { me } = useAuth()
-  const { data } = useLive(() => api.listMessages(matchId), [matchId], [])
+  const { data, reload } = useLive(() => api.listMessages(matchId), [matchId], [])
+  // safety net: refetch every 4s while the chat is open and the tab is visible, in case a live update is missed
+  useEffect(() => {
+    const t = window.setInterval(() => { if (document.visibilityState === 'visible') reload() }, 4000)
+    const onShow = () => { if (document.visibilityState === 'visible') reload() }
+    document.addEventListener('visibilitychange', onShow)
+    return () => { window.clearInterval(t); document.removeEventListener('visibilitychange', onShow) }
+  }, [reload])
   const { data: owned } = useLive(() => api.myItems(), [me?.id], [] as string[])
   const [text, setText] = useState('')
   const [picker, setPicker] = useState(false)

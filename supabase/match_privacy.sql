@@ -84,6 +84,20 @@ drop trigger if exists ping_match_players on public.match_players;
 create trigger ping_match_players after insert or update or delete on public.match_players
   for each statement execute function public._ping_matches();
 
+-- chat: realtime with row security on match_messages may not reach every player, so each new message
+-- also touches live_pings (public, no content) and the site refetches the chat it has open
+create or replace function public._ping_chat() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  insert into live_pings(topic, at) values ('chat', now())
+    on conflict (topic) do update set at = excluded.at;
+  return null;
+end $$;
+revoke all on function public._ping_chat() from public, anon, authenticated;
+drop trigger if exists ping_chat on public.match_messages;
+create trigger ping_chat after insert on public.match_messages
+  for each statement execute function public._ping_chat();
+
 do $$ begin
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
     begin alter publication supabase_realtime add table public.live_pings; exception when duplicate_object then null; end;
