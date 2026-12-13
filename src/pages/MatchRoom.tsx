@@ -152,7 +152,7 @@ function Chat({ matchId }: { matchId: string }) {
             <div key={msg.id} className={`msg ${msg.user_id ? '' : 'sys'} ${st ? 'msg-sticker' : ''}`}>
               {msg.tag === 'owner' && <span className="chip-tag tag-owner">OWNER</span>}
               {msg.tag === 'mod' && <span className="chip-tag tag-mod">MOD</span>}
-              {msg.user_id ? <b>{msg.username}</b> : <b className="accent">SYSTEM</b>} {!st && <span>{msg.body}</span>} <small className="muted">{ago(msg.created_at)}</small>
+              {msg.user_id ? <b>{msg.username}</b> : <b className="accent">SYSTEM</b>} {!st && <span>{msg.sticker ? <i className="muted">sticker</i> : msg.body}</span>} <small className="muted">{ago(msg.created_at)}</small>
               {st && <div className="msg-sticker-art" onLoad={scrollDown}><StickerArt item={st} size={88} /></div>}
             </div>
           )

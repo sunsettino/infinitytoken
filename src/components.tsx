@@ -230,7 +230,7 @@ export function Layout({ children }: { children: ReactNode }) {
             </div>
             <p className="muted small footer-note">
               {BRAND.name} is not affiliated with, endorsed or sponsored by Epic Games, Inc. or Discord Inc. Fortnite is a trademark of Epic Games, Inc.
-              Avatar art: DiceBear styles (CC0) and Bottts by Pablo Stanley. Animated stickers: Noto Animated Emoji by Google (CC BY 4.0).
+              Avatar art: DiceBear styles (CC0) and Bottts by Pablo Stanley.
             </p>
           </div>
         </footer>

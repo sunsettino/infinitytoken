@@ -798,7 +798,6 @@ function StickerShop({ owned, onGift }: { owned: string[]; onGift: (items: ShopI
       <div className="sticker-grid">
         {list.map((x) => <StickerCard key={x.id} item={x} owned={owned.includes(x.id)} />)}
       </div>
-      {anim && <p className="muted small sticker-credit">Animated stickers: Noto Animated Emoji by Google, licensed CC BY 4.0.</p>}
     </>
   )
 }

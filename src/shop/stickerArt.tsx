@@ -1,8 +1,8 @@
 import { useId } from 'react'
 import type { StaticShape, StickerIcon, StickerItem } from './catalog'
 
-/** Animated stickers: Noto Animated Emoji (Google, CC BY 4.0). */
-export const notoUrl = (code: string) => `https://fonts.gstatic.com/s/e/notoemoji/latest/${code}/512.webp`
+/** Animated stickers: animated WebP files in public/stickers. */
+export const stickerFileUrl = (file: string) => `${import.meta.env.BASE_URL}stickers/${file}`
 
 // Shapes drawn in a 120x120 box. The white outline gives the "die-cut sticker" look.
 const SHAPES: Record<StaticShape, string> = {
@@ -61,8 +61,8 @@ function StaticSticker({ item, size }: { item: StickerItem; size: number }) {
 
 /** Any sticker, static or animated. */
 export function StickerArt({ item, size = 96 }: { item: StickerItem; size?: number }) {
-  if (item.anim && item.code) {
-    return <img className="sticker-img" src={notoUrl(item.code)} width={size} height={size} alt={`${item.name} sticker`} loading="lazy" decoding="async" draggable={false} />
+  if (item.anim && item.file) {
+    return <img className="sticker-gif" src={stickerFileUrl(item.file)} width={size} height={size} alt={`${item.name} sticker`} loading="lazy" decoding="async" draggable={false} />
   }
   return <StaticSticker item={item} size={size} />
 }

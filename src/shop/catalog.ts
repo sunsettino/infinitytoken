@@ -18,14 +18,14 @@ export interface TitleItem { id: string; kind: 'title'; name: string; price: num
 /**
  * Chat sticker: bought once, then sent in match chats as often as you like.
  * Static = original ClutchVS vector art (see shop/stickerArt.tsx).
- * Animated = Noto Animated Emoji by Google (CC BY 4.0, credited in the footer), code = emoji codepoint.
+ * Animated = meme GIFs supplied by the site owner, stored as small animated WebP in public/stickers.
  */
 export type StaticShape = 'burst' | 'pill' | 'shield' | 'bubble' | 'circle' | 'tag'
 export type StickerIcon = 'crown' | 'skull' | 'bolt' | 'target' | 'flame' | 'wifi' | 'box' | 'drop' | 'star'
 export interface StickerItem {
   id: string; kind: 'sticker'; name: string; price: number; rarity: Rarity; anim: boolean
   /** static art */ text?: string; shape?: StaticShape; c1?: string; c2?: string; icon?: StickerIcon
-  /** animated emoji codepoint */ code?: string
+  /** animated: file name in public/stickers */ file?: string
 }
 export type ShopItem = AvatarItem | DecoItem | TitleItem | StickerItem
 /** items you can wear (have a slot on the profile) */
@@ -151,13 +151,13 @@ export const STATIC_STICKERS: StickerItem[] = [
   st('goat', 'GOAT', 'shield', '#ffe27a', '#d4a106', 'crown', 'GOAT'),
   st('rip', 'RIP', 'shield', '#d4d4d8', '#52525b', 'skull'),
 ]
-const an = (code: string, name: string): StickerItem => ({ id: `stk_a_${code}`, kind: 'sticker', name, price: STICKER_ANIM_PRICE, rarity: 'rare', anim: true, code })
+const an = (slug: string, name: string): StickerItem =>
+  ({ id: `stk_m_${slug.replace(/-/g, '_')}`, kind: 'sticker', name, price: STICKER_ANIM_PRICE, rarity: 'rare', anim: true, file: `${slug}.webp` })
+/** files in public/stickers (animated WebP, max 200px, made from the owner's GIFs) */
 export const ANIMATED_STICKERS: StickerItem[] = [
-  an('1f602', 'LOL'), an('1f923', 'ROFL'), an('1f62d', 'Crying'), an('1f480', 'Dead'), an('1f921', 'Clown'), an('1f60e', 'Too Cool'),
-  an('1f644', 'Eye Roll'), an('1f92f', 'Mind Blown'), an('1f973', 'Party'), an('1f631', 'Scream'), an('1f62e', 'Shook'), an('1f92e', 'Sick'),
-  an('1f4a9', 'Poop'), an('1f914', 'Thinking'), an('1f634', 'Sleepy'), an('1f97a', 'Please'), an('1f621', 'Rage'), an('1f608', 'Devil'),
-  an('1f47b', 'Ghost'), an('1f4af', '100'), an('1f525', 'Fire'), an('1f44f', 'Clap'), an('1f440', 'Eyes'), an('1f4b8', 'Money Gone'),
-  an('1fae1', 'Salute'), an('1f3c6', 'Trophy'), an('1f911', 'Rich'), an('1f62c', 'Awkward'), an('1f913', 'Nerd'), an('1fae0', 'Melting'),
+  an('heh', 'Heh'), an('smug', 'Smug'), an('cliantinoo', 'Shocked'), an('cringe', 'Cringe'), an('giggity', 'Giggity'), an('suspect', 'Not Sure'),
+  an('hmm-cat', 'Hmm Cat'), an('hmm-dog', 'Hmm Dog'), an('dance', 'Dance'), an('walk-away', 'Walk Away'), an('omegle-kid', 'Confused'), an('dramatic', 'Dramatic'),
+  an('peeking', 'Peeking'), an('power-up', 'Power Up'), an('sigh', 'Sigh'), an('you-like-krabby', 'You Like?'), an('creepy-smile', 'Creepy Smile'),
 ]
 export const STICKERS: StickerItem[] = [...STATIC_STICKERS, ...ANIMATED_STICKERS]
 export const stickerById = (id: string | null | undefined) => (id ? STICKERS.find((x) => x.id === id) : undefined)
