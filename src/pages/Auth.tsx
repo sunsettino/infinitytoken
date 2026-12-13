@@ -159,7 +159,7 @@ export function Register() {
     <div className="auth-card">
       <Logo />
       <h1>Create account</h1>
-      {DEMO_MODE && <p className="notice">Demo: you get 25.00 fake credits to try matches.</p>}
+      {DEMO_MODE && <p className="notice">Demo: you get 25 free test tokens to try matches.</p>}
       <DiscordButton />
       <form onSubmit={submit} className="form">
         <label>Username<input value={f.username} onChange={set('username')} autoComplete="username" required minLength={3} maxLength={16} pattern="[A-Za-z0-9_]+" title="Letters, numbers and _" /></label>

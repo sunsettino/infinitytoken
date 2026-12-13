@@ -1,23 +1,24 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from './api'
 import { Avatar } from './components'
 import { EpicLogo } from './epic'
-import { level, money, useLive, useToast } from './lib'
+import { level, useLive, useToast } from './lib'
 import { DiscordIcon } from './loginModal'
 import { TitleText, resolveTitle } from './shop/title'
 import type { LeaderPeriod, PlayerStats } from './types'
 import { Select } from './ui/Select'
+import { Tok } from './token'
 
 const PERIODS: { value: LeaderPeriod; label: string }[] = [
   { value: 'all', label: 'All time' }, { value: 'week', label: 'This week' }, { value: 'month', label: 'This month' },
 ]
-const signed = (v: number) => `${v > 0 ? '+' : ''}${money(v)}`
+const signed = (v: number) => <>{v > 0 ? '+' : ''}<Tok v={v} /></>
 const tone = (v: number) => (v > 0 ? 'pos' : v < 0 ? 'neg' : '')
 
 /** Minimal-but-detailed player popup (opened from the leaderboard). */
 export function PlayerCard({ userId, rank, rankLabel, rankValue, onClose }: {
-  userId: string; rank?: number; rankLabel?: string; rankValue?: string; onClose: () => void
+  userId: string; rank?: number; rankLabel?: string; rankValue?: ReactNode; onClose: () => void
 }) {
   const [period, setPeriod] = useState<LeaderPeriod>('all')
   const toast = useToast()
@@ -98,11 +99,11 @@ export function PlayerCard({ userId, rank, rankLabel, rankValue, onClose }: {
                 <header><span>💰 Money</span></header>
                 <div className="pbox-2">
                   <div><small>Total profit</small><b className={tone(s.profit)}>{signed(s.profit)}</b></div>
-                  <div><small>Total earned</small><b>{money(s.earned)}</b></div>
+                  <div><small>Total earned</small><b><Tok v={s.earned} /></b></div>
                 </div>
                 <div className="pbox-3">
-                  <div><small>Wagered</small><span>{money(s.wagered)}</span></div>
-                  <div><small>Avg / match</small><span>{money(games ? Math.round(s.wagered / games) : 0)}</span></div>
+                  <div><small>Wagered</small><span><Tok v={s.wagered} /></span></div>
+                  <div><small>Avg / match</small><span><Tok v={games ? Math.round(s.wagered / games) : 0} /></span></div>
                   <div><small>Avg profit</small><span className={tone(s.profit)}>{signed(games ? Math.round(s.profit / games) : 0)}</span></div>
                 </div>
               </section>

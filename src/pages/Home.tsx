@@ -2,8 +2,9 @@ import { Link } from 'react-router-dom'
 import { api } from '../api'
 import { MatchCard } from '../components'
 import { BRAND, GAMES, PLATFORM_FEE } from '../config'
-import { money, useAuth, useLive } from '../lib'
+import { useAuth, useLive } from '../lib'
 import { LoginButton } from '../loginModal'
+import { Tok } from '../token'
 
 export default function Home() {
   const { me } = useAuth()
@@ -73,7 +74,7 @@ export default function Home() {
           </div>
           <ol className="mini-board">
             {top.slice(0, 5).map((p, i) => (
-              <li key={p.id}><span className="rank">#{i + 1}</span><Link to={`/u/${p.username}`}>{p.username}</Link><b className="cash">{money(p.earnings)}</b></li>
+              <li key={p.id}><span className="rank">#{i + 1}</span><Link to={`/u/${p.username}`}>{p.username}</Link><b className="cash"><Tok v={p.earnings} /></b></li>
             ))}
           </ol>
         </div>

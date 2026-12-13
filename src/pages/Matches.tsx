@@ -3,11 +3,12 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
 import { Empty, MatchCard } from '../components'
 import { BANNERS, bannerUrl, GAMES, MAX_ENTRY, MIN_ENTRY, PLATFORM_FEE, PLATFORMS, REGIONS, gameById, mapCode, modesForSize, sizeLabel } from '../config'
-import { money, prizeFor, useAction, useAuth, useLive } from '../lib'
+import { prizeFor, useAction, useAuth, useLive } from '../lib'
 import type { Match, MatchStatus, Team } from '../types'
 import { Select, opts } from '../ui/Select'
 import { EpicGate, syncEpicQuietly } from '../epic'
 import { LoginButton } from '../loginModal'
+import { Tok, TokenIcon } from '../token'
 
 export function Lobby() {
   const [sp, setSp] = useSearchParams()
@@ -210,25 +211,25 @@ export function CreateMatch() {
           <label>Platform<Select ariaLabel="Platform" value={f.platform} onChange={(v) => setF((p) => ({ ...p, platform: v }))} options={opts(PLATFORMS)} /></label>
         </div>
         <label>Entry fee per player
-          <div className="input-prefix"><span>{money(0)[0]}</span>
+          <div className="input-prefix"><span><TokenIcon size={16} /></span>
             <input type="number" min={MIN_ENTRY / 100} max={MAX_ENTRY / 100} step="0.5" required value={f.entry} onChange={(e) => { const v = e.target.value; setF((p) => ({ ...p, entry: v })) }} />
           </div>
-          <small className="muted">Min {money(MIN_ENTRY)}. Your balance: {money(me?.balance ?? 0)}</small>
+          <small className="muted">Min <Tok v={MIN_ENTRY} />. Your balance: <Tok v={me?.balance ?? 0} /></small>
         </label>
         <div className="quick">
-          {[0.5, 1, 2, 5, 10, 25].map((v) => <button type="button" key={v} className={'chip-btn' + (f.entry === String(v) ? ' on' : '')} onClick={() => setF((p) => ({ ...p, entry: String(v) }))}>{money(v * 100)}</button>)}
+          {[0.5, 1, 2, 5, 10, 25].map((v) => <button type="button" key={v} className={'chip-btn' + (f.entry === String(v) ? ' on' : '')} onClick={() => setF((p) => ({ ...p, entry: String(v) }))}><Tok v={v * 100} /></button>)}
         </div>
         <RosterPicker size={f.team_size} teamId={teamId} setTeamId={setTeamId} roster={roster} setRoster={setRoster} cover={cover} setCover={setCover} />
         <label>Extra rules (optional)<textarea value={f.notes} onChange={(e) => { const v = e.target.value; setF((p) => ({ ...p, notes: v })) }} maxLength={300} rows={2} placeholder="e.g. no snipers, full builds" /></label>
         <div className="summary">
-          <div><small className="muted">Pot</small><b>{money(entry * f.team_size * 2)}</b></div>
-          <div><small className="muted">Fee ({Math.round(PLATFORM_FEE * 100)}%)</small><b>{money(Math.round(entry * f.team_size * 2 * PLATFORM_FEE))}</b></div>
-          <div><small className="muted">Each winner gets</small><b className="cash">{money(prize)}</b></div>
+          <div><small className="muted">Pot</small><b><Tok v={entry * f.team_size * 2} /></b></div>
+          <div><small className="muted">Fee ({Math.round(PLATFORM_FEE * 100)}%)</small><b><Tok v={Math.round(entry * f.team_size * 2 * PLATFORM_FEE)} /></b></div>
+          <div><small className="muted">Each winner gets</small><b className="cash"><Tok v={prize} /></b></div>
         </div>
         {cov.covers.length > 0 && (
-          <p className="notice">You pay {money(entry * (1 + cov.covers.length))} (your entry + {cov.covers.length} covered teammate{cov.covers.length > 1 ? 's' : ''}).</p>
+          <p className="notice">You pay <Tok v={entry * (1 + cov.covers.length)} /> (your entry + {cov.covers.length} covered teammate{cov.covers.length > 1 ? 's' : ''}).</p>
         )}
-        <button className="btn btn-primary btn-block btn-lg" disabled={busy}>{busy ? 'Creating…' : `Create ${sizeLabel(f.team_size)} · ${money(entry * (1 + cov.covers.length))}`}</button>
+        <button className="btn btn-primary btn-block btn-lg" disabled={busy}>{busy ? 'Creating…' : <>Create {sizeLabel(f.team_size)} · <Tok v={entry * (1 + cov.covers.length)} /></>}</button>
       </form>
       </EpicGate>
     </div>

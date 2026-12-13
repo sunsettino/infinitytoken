@@ -2,13 +2,14 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { api } from './api'
 import { BRAND, DEMO_MODE, GAMES, PLATFORM_FEE, SOCIALS, gameById, sizeLabel } from './config'
-import { ago, money, prizeFor, useAuth, useLive } from './lib'
+import { ago, prizeFor, useAuth, useLive } from './lib'
 import { itemById } from './shop/catalog'
 import { AvatarImg, DecorationLayer } from './shop/art'
 import { isStaff, type Match, type Role } from './types'
 import { Select } from './ui/Select'
 import { LoginButton, useLogin } from './loginModal'
 import { ModeArt } from './modeArt'
+import { Tok } from './token'
 
 export function Logo() {
   return (
@@ -182,7 +183,7 @@ export function Layout({ children }: { children: ReactNode }) {
     <div className="app-shell">
       <Sidebar open={menu} onClose={() => setMenu(false)} />
       <div className="app-main">
-        {DEMO_MODE && <div className="demo-banner">DEMO MODE · fake credits, data saved only in this browser · no real money</div>}
+        {DEMO_MODE && <div className="demo-banner">DEMO MODE · test tokens, data saved only in this browser · no real money</div>}
         <header className="topbar">
           <div className="topbar-inner">
             <button className="icon-btn burger" onClick={() => setMenu(!menu)} aria-label="Menu" aria-expanded={menu}>
@@ -201,7 +202,7 @@ export function Layout({ children }: { children: ReactNode }) {
               )}
               {me ? (
                 <>
-                  <Link to="/dashboard?tab=wallet" className="balance-pill" title="Wallet">{money(me.balance)}</Link>
+                  <Link to="/dashboard?tab=wallet" className="balance-pill" title="Wallet"><Tok v={me.balance} /></Link>
                   <Bell />
                   <UserMenu />
                 </>
@@ -318,8 +319,8 @@ export function MatchCard({ m }: { m: Match }) {
         <span className="team-name">{m.team2_name || <em className="muted">waiting…</em>}</span>
       </div>
       <div className="mc-bottom">
-        <div><small className="muted">Entry</small><b>{m.entry_fee ? money(m.entry_fee) : 'FREE'}</b></div>
-        <div className="right"><small className="muted">Prize / player</small><b className="cash">{m.entry_fee ? money(prize) : 'XP'}</b></div>
+        <div><small className="muted">Entry</small><b>{m.entry_fee ? <Tok v={m.entry_fee} /> : 'FREE'}</b></div>
+        <div className="right"><small className="muted">Prize / player</small><b className="cash">{m.entry_fee ? <Tok v={prize} /> : 'XP'}</b></div>
       </div>
     </Link>
   )

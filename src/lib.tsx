@@ -1,9 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { api } from './api'
-import { CURRENCY } from './config'
 import type { Me } from './types'
 
-export const money = (cents: number) => `${cents < 0 ? '-' : ''}${CURRENCY}${(Math.abs(cents) / 100).toFixed(2)}`
 export const prizeFor = (entry: number, size: number, fee: number) => Math.floor((entry * size * 2 - Math.round(entry * size * 2 * fee)) / size)
 export const ago = (iso: string) => {
   const s = Math.max(1, Math.round((Date.now() - new Date(iso).getTime()) / 1000))

@@ -1,4 +1,4 @@
--- Epic Games unlink: costs €1.49 (paid from the wallet). Run after shop.sql.
+-- Epic Games unlink: costs 1.49 tokens (paid from the wallet). Run after shop.sql.
 -- A linked Epic account can't be swapped for a different one without unlinking first:
 -- re-linking the SAME Epic account (expired session) stays free.
 
@@ -10,7 +10,7 @@ language plpgsql as $$
 begin
   if old.epic_account_id is not null and new.epic_account_id is not null
      and new.epic_account_id <> old.epic_account_id then
-    raise exception 'You already have an Epic Games account linked. Unlink it first (Dashboard → Linked accounts, €1.49) to link a different one.';
+    raise exception 'You already have an Epic Games account linked. Unlink it first (Dashboard → Linked accounts, 1.49 tokens) to link a different one.';
   end if;
   return new;
 end $$;

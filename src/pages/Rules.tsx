@@ -1,5 +1,5 @@
 import { BRAND, MAP_CODES, MIN_ENTRY, MIN_WITHDRAW, PLATFORM_FEE, sizeLabel } from '../config'
-import { money } from '../lib'
+import { Tok } from '../token'
 
 export default function Rules() {
   const fee = Math.round(PLATFORM_FEE * 100)
@@ -20,7 +20,7 @@ export default function Rules() {
 
       <h2>Payouts</h2>
       <p>The pot is all entries combined. {BRAND.name} keeps a {fee}% service fee; the rest is split equally among the winning players.
-        Example: 1v1 with {money(500)} entry → pot {money(1000)} → winner gets {money(Math.round(1000 * (1 - PLATFORM_FEE)))}.</p>
+        Example: 1v1 with <Tok v={500} /> entry → pot <Tok v={1000} /> → winner gets <Tok v={Math.round(1000 * (1 - PLATFORM_FEE))} />.</p>
 
       <h2>General rules</h2>
       <ul>
@@ -62,7 +62,7 @@ export default function Rules() {
         </table>
       </div>
       <h3>Is there a minimum entry or withdrawal?</h3>
-      <p>Every match has an entry fee of at least {money(MIN_ENTRY)}. Withdrawals start from {money(MIN_WITHDRAW)}.</p>
+      <p>Every match has an entry fee of at least <Tok v={MIN_ENTRY} />. Withdrawals start from <Tok v={MIN_WITHDRAW} />.</p>
       <h3>Which games are supported?</h3>
       <p>Fortnite right now. More games are coming.</p>
     </div>

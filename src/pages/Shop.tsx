@@ -2,7 +2,8 @@ import { useEffect, useId, useMemo, useState } from 'react'
 import { Navigate, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
 import { Avatar } from '../components'
-import { errMsg, money, useAction, useAuth, useLive } from '../lib'
+import { errMsg, useAction, useAuth, useLive, useToast } from '../lib'
+import { DEMO_MODE } from '../config'
 import { Select } from '../ui/Select'
 import {
   AVATARS, CUSTOM_TITLE_GLOW_PRICE, CUSTOM_TITLE_MAX, CUSTOM_TITLE_PRICE, DECORATIONS, customTitlePrice, FEATURED_AVATARS, FEATURED_DECORATIONS, RARITY_COLOR, TITLES, WHEELS, itemById,
@@ -13,6 +14,7 @@ import { isHexColor, titleProblem } from '../moderation'
 import { AvatarImg, AvatarSvgImage, decorationUrl } from '../shop/art'
 import type { CustomTitle, GiftTarget, SpinResult, WheelSlotRow, WheelsToday } from '../types'
 import { LoginButton } from '../loginModal'
+import { Tok, TokenIcon } from '../token'
 
 const STYLE_LABEL: Record<AvatarStyle, string> = { thumbs: 'Thumbs', pixelArt: 'Pixel', bottts: 'Bots', lorelei: 'Lorelei', notionists: 'Sketch', openPeeps: 'Peeps' }
 const RARITIES: Rarity[] = ['common', 'rare', 'epic', 'mythic', 'legendary']
@@ -44,7 +46,7 @@ function RarityTag({ r }: { r: Rarity }) {
 function ItemAction({ item, owned, equipped }: { item: ShopItem; owned: boolean; equipped: boolean }) {
   const { me } = useAuth()
   const { busy, run } = useAction()
-  if (!me) return <LoginButton next="/shop" className="btn btn-primary btn-sm btn-block">{item.price === 0 ? 'Claim free' : `Buy · ${money(item.price)}`}</LoginButton>
+  if (!me) return <LoginButton next="/shop" className="btn btn-primary btn-sm btn-block">{item.price === 0 ? 'Claim free' : <>Buy · <Tok v={item.price} /></>}</LoginButton>
   if (equipped) {
     return item.kind !== 'avatar'
       ? <button className="btn btn-ghost btn-sm btn-block" disabled={busy} onClick={() => run(() => api.equipItem(item.kind, null), item.kind === 'title' ? 'Title removed' : 'Decoration removed')}>Unequip</button>
@@ -54,7 +56,7 @@ function ItemAction({ item, owned, equipped }: { item: ShopItem; owned: boolean;
   return (
     <button className="btn btn-primary btn-sm btn-block" disabled={busy || me.balance < item.price}
       onClick={() => run(async () => { await api.buyItem(item.id); await api.equipItem(item.kind, item.id) }, item.price ? `${item.name} bought & equipped` : `${item.name} claimed & equipped`)}>
-      {item.price === 0 ? 'Claim free' : me.balance < item.price ? `Need ${money(item.price)}` : `Buy · ${money(item.price)}`}
+      {item.price === 0 ? 'Claim free' : me.balance < item.price ? <>Need <Tok v={item.price} /></> : <>Buy · <Tok v={item.price} /></>}
     </button>
   )
 }
@@ -80,8 +82,8 @@ function ItemCard({ item, owned, equipped, baseAvatar, onGift, inLocker }: { ite
         : <><div className="item-art"><ItemArt item={item} size={item.kind === 'avatar' ? 96 : 76} baseAvatar={baseAvatar} /></div><div className="item-name">{item.name}</div></>}
       {!inLocker && <div className="item-price">
         {item.price === 0 ? <b className="cash">FREE</b> : <>
-          {item.kind === 'title' && item.listPrice ? <s className="list-price">{money(item.listPrice)}</s> : null}
-          <b className={sale ? 'sale-price' : undefined}>{money(item.price)}</b>
+          {item.kind === 'title' && item.listPrice ? <s className="list-price"><Tok v={item.listPrice} /></s> : null}
+          <b className={sale ? 'sale-price' : undefined}><Tok v={item.price} /></b>
         </>}
       </div>}
       {owned && <span className={`owned-tag ${equipped ? 'is-equipped' : ''}`}>{equipped ? '✓ Equipped' : 'Owned'}</span>}
@@ -100,7 +102,7 @@ function CreateTitleCard({ onCreate }: { onCreate: () => void }) {
     <div className="item-card title-card create-title">
       <div className="item-top"><span className="rarity rarity-custom">custom</span></div>
       <div className="item-art title-big"><span className="ptitle create-text" style={{ fontSize: 20 }}>Your tag</span></div>
-      <div className="item-price"><b>{money(CUSTOM_TITLE_PRICE)}</b></div>
+      <div className="item-price"><b><Tok v={CUSTOM_TITLE_PRICE} /></b></div>
       {me
         ? <button className="btn btn-primary btn-sm btn-block" onClick={onCreate}>Create</button>
         : <LoginButton next="/shop" className="btn btn-primary btn-sm btn-block">Create</LoginButton>}
@@ -142,9 +144,9 @@ function CustomTitleModal({ onClose }: { onClose: () => void }) {
       .then((ok) => { if (ok) onClose() })
     : run(() => api.giftCustomTitle(text.trim(), color, glow, friend!.username), `🎁 Custom title sent to ${friend!.username}`)
       .then((ok) => { if (ok) onClose() })
-  const label = !canPay ? `Need ${money(price)}`
-    : mode === 'me' ? `Buy · ${money(price)}`
-    : friend ? `Gift to ${friend.username} · ${money(price)}` : 'Choose a friend'
+  const label = !canPay ? <>Need <Tok v={price} /></>
+    : mode === 'me' ? <>Buy · <Tok v={price} /></>
+    : friend ? <>Gift to {friend.username} · <Tok v={price} /></> : 'Choose a friend'
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal ctitle-modal" role="dialog" aria-modal="true" aria-label="Custom title" onClick={(e) => e.stopPropagation()}>
@@ -214,7 +216,7 @@ function CustomTitleModal({ onClose }: { onClose: () => void }) {
         <label className="glow-toggle">
           <input type="checkbox" checked={glow} onChange={(e) => setGlow(e.target.checked)} />
           <span className="glow-switch" aria-hidden="true" />
-          <span><b>Glow</b> <span className="glow-price">+{money(CUSTOM_TITLE_GLOW_PRICE)}</span> <small className="muted">— shines like the legendary ones</small></span>
+          <span><b>Glow</b> <span className="glow-price">+<Tok v={CUSTOM_TITLE_GLOW_PRICE} /></span> <small className="muted">— shines like the legendary ones</small></span>
         </label>
         <p className="muted small">
           {mode === 'me'
@@ -285,7 +287,7 @@ function GiftModal({ items, initial, onClose }: { items: ShopItem[]; initial: Sh
             </div>
             <div className="gift-selected">
               <b style={{ color: RARITY_COLOR[item.rarity] }}>{item.name}</b>
-              <span className="muted">You pay <b className="cash">{money(item.price)}</b> · balance {money(me.balance)}</span>
+              <span className="muted">You pay <b className="cash"><Tok v={item.price} /></b> · balance <Tok v={me.balance} /></span>
             </div>
             <input className="gift-search" type="search" placeholder="Search for player" value={query} autoFocus
               onChange={(e) => setQuery(e.target.value)} aria-label="Search for player" />
@@ -301,7 +303,7 @@ function GiftModal({ items, initial, onClose }: { items: ShopItem[]; initial: Sh
                   {p.owned ? <span className="owned-chip">Owned</span> : (
                     <button className="btn btn-primary btn-sm" disabled={busy || me.balance < item.price}
                       onClick={() => run(() => api.giftItem(item.id, p.username), `🎁 ${item.name} sent to ${p.username}`).then((ok) => ok && setNonce((n) => n + 1))}>
-                      {me.balance < item.price ? 'Not enough' : `Gift · ${money(item.price)}`}
+                      {me.balance < item.price ? 'Not enough' : <>Gift · <Tok v={item.price} /></>}
                     </button>
                   )}
                 </div>
@@ -410,7 +412,7 @@ function WheelModal({ wheel, slots: liveSlots, owned: liveOwned, onClose }: { wh
   const owned = frozen?.owned ?? liveOwned
   const won = result?.kind === 'won' ? result.item : null
   const total = slots.reduce((a, s) => a + s.weight, 0)
-  const ownedText = wheel.ownedRefund > 0 ? `owned → ${money(wheel.ownedRefund)} back` : 'owned → lose'
+  const ownedText = wheel.ownedRefund > 0 ? <>owned → <Tok v={wheel.ownedRefund} size={12} /> back</> : 'owned → lose'
   useEffect(() => {
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && !spinning) onClose() }
     window.addEventListener('keydown', esc)
@@ -457,8 +459,8 @@ function WheelModal({ wheel, slots: liveSlots, owned: liveOwned, onClose }: { wh
         )}
         {result?.kind === 'refund' && (
           <div className="won refund">
-            <span className="refund-coin" aria-hidden="true">€</span>
-            <div><small className="muted">Legend bonus</small><b>{money(result.refund)} has been returned to your balance</b></div>
+            <TokenIcon size={40} className="refund-coin" />
+            <div><small className="muted">Legend bonus</small><b><Tok v={result.refund} /> has been returned to your balance</b></div>
           </div>
         )}
         {result?.kind === 'lost' && (
@@ -467,9 +469,9 @@ function WheelModal({ wheel, slots: liveSlots, owned: liveOwned, onClose }: { wh
             <div><small className="muted">Already owned</small><b>You lost — you already have {result.item.name}</b></div>
           </div>
         )}
-        {!me ? <LoginButton next="/shop" className="btn btn-primary btn-block btn-lg spin-btn">{`Spin · ${money(wheel.price)}`}</LoginButton> : (
+        {!me ? <LoginButton next="/shop" className="btn btn-primary btn-block btn-lg spin-btn"><>Spin · <Tok v={wheel.price} /></></LoginButton> : (
           <button className="btn btn-primary btn-block btn-lg spin-btn" disabled={busy || spinning || me.balance < wheel.price} onClick={spin}>
-            {spinning ? 'Spinning…' : me.balance < wheel.price ? `Need ${money(wheel.price)}` : result ? `Spin again · ${money(wheel.price)}` : `Spin · ${money(wheel.price)}`}
+            {spinning ? 'Spinning…' : me.balance < wheel.price ? <>Need <Tok v={wheel.price} /></> : result ? <>Spin again · <Tok v={wheel.price} /></> : <>Spin · <Tok v={wheel.price} /></>}
           </button>
         )}
         <details className="odds">
@@ -479,10 +481,10 @@ function WheelModal({ wheel, slots: liveSlots, owned: liveOwned, onClose }: { wh
               const it = itemById(s.item)
               if (!it) return null
               const have = owned.includes(s.item)
-              return <li key={s.item}><span style={{ color: RARITY_COLOR[it.rarity] }}>{it.name}</span><span className="muted">{`${((s.weight / total) * 100).toFixed(1)}%`}{have ? ` · ${ownedText}` : ''}</span></li>
+              return <li key={s.item}><span style={{ color: RARITY_COLOR[it.rarity] }}>{it.name}</span><span className="muted">{`${((s.weight / total) * 100).toFixed(1)}%`}{have ? <> · {ownedText}</> : ''}</span></li>
             })}
           </ul>
-          <small className="muted">Cosmetics only. New items every day at 00:00 UTC. Landing on something you own: {wheel.ownedRefund > 0 ? `you get ${money(wheel.ownedRefund)} back` : 'you lose the spin'}.</small>
+          <small className="muted">Cosmetics only. New items every day at 00:00 UTC. Landing on something you own: {wheel.ownedRefund > 0 ? <>you get <Tok v={wheel.ownedRefund} size={12} /> back</> : 'you lose the spin'}.</small>
         </details>
       </div>
     </div>
@@ -518,7 +520,9 @@ const isCustomEquipped = (me: { title?: string | null; title_text?: string | nul
 
 export default function Shop() {
   const { me } = useAuth()
-  const [sp] = useSearchParams()
+  const [sp, setSp] = useSearchParams()
+  const tab: 'cosmetics' | 'tokens' = sp.get('tab') === 'tokens' ? 'tokens' : 'cosmetics'
+  const setTab = (t: 'cosmetics' | 'tokens') => { const n = new URLSearchParams(sp); if (t === 'cosmetics') n.delete('tab'); else n.set('tab', t); setSp(n, { replace: true }) }
   const { data: owned } = useLive(() => api.myItems(), [me?.id], [] as string[])
   const [style, setStyle] = useState<AvatarStyle | 'all'>('all')
   const [rarity, setRarity] = useState<Rarity | 'all'>('all')
@@ -556,11 +560,17 @@ export default function Shop() {
         {me && (
           <div className="shop-me">
             <Avatar name={me.username} size={44} avatar={me.avatar} decoration={me.decoration} />
-            <div><small className="muted">Balance</small><b className="cash">{money(me.balance)}</b></div>
+            <div><small className="muted">Balance</small><b className="cash"><Tok v={me.balance} /></b></div>
           </div>
         )}
       </div>
 
+      <div className="shop-tabs" role="tablist">
+        <button role="tab" aria-selected={tab === 'cosmetics'} className={tab === 'cosmetics' ? 'on' : ''} onClick={() => setTab('cosmetics')}>✦ Cosmetics</button>
+        <button role="tab" aria-selected={tab === 'tokens'} className={`tab-tokens ${tab === 'tokens' ? 'on' : ''}`} onClick={() => setTab('tokens')}><TokenIcon size={18} /> Tokens</button>
+      </div>
+
+      {tab === 'tokens' ? <TokenShop /> : (
       <>
           <div className="section-head wheels-head">
             <h2 className="section-title">Wheels of Fortune</h2>
@@ -569,7 +579,7 @@ export default function Shop() {
           <div className="wheel-grid">
             {WHEELS.map((w) => (
               <button key={w.id} className="wheel-card" style={{ ['--wc' as string]: w.color }} onClick={() => setOpenWheel(w)}>
-                <div className="wheel-card-head"><b>{w.name}</b><span className="price-pill">{money(w.price)}</span></div>
+                <div className="wheel-card-head"><b>{w.name}</b><span className="price-pill"><Tok v={w.price} /></span></div>
                 <div className="wheel-card-wheel"><WheelSvg wheel={w} slots={today.slots[w.id] ?? []} owned={owned} rotation={0} idle /></div>
                 <span className="wheel-cta">Spin now</span>
                 <small className="muted">{w.tagline}</small>
@@ -634,6 +644,7 @@ export default function Shop() {
             </div>
           )}
       </>
+      )}
 
       {customOpen && <CustomTitleModal onClose={() => setCustomOpen(false)} />}
       {openWheel && <WheelModal wheel={openWheel} slots={today.slots[openWheel.id] ?? []} owned={owned} onClose={() => setOpenWheel(null)} />}
@@ -682,6 +693,54 @@ export function Locker() {
       ) : <p className="muted">No titles yet.</p>}
       <h2 className="section-title">My decorations ({decs.length})</h2>
       {decs.length ? <Grid items={decs} /> : <p className="muted">No decorations yet.</p>}
+    </>
+  )
+}
+
+/* ---------------- tokens ---------------- */
+const TOKEN_PACKS = [5, 10, 20, 50, 100]
+const POPULAR_PACK = 10
+
+function TokenShop() {
+  const { me } = useAuth()
+  const toast = useToast()
+  const { busy, run } = useAction()
+  const testMode = api.isDemo || DEMO_MODE
+  const pick = (n: number) => {
+    if (!me) return
+    if (!testMode) return toast('Token purchases open soon.', 'err')
+    run(() => api.demoDeposit(n * 100), `${n} test tokens added`)
+  }
+  return (
+    <>
+      <div className="token-intro">
+        <TokenIcon size={58} className="token-intro-coin" />
+        <div className="grow">
+          <h2>ClutchVS Tokens</h2>
+          <p className="muted">1 token = €1. Use them for match entries, cosmetics and wheels. Winnings are paid in tokens too.</p>
+        </div>
+        {me && <div className="token-bal"><small className="muted">Your tokens</small><Tok v={me.balance} size={20} /></div>}
+      </div>
+      <div className="token-grid">
+        {TOKEN_PACKS.map((n) => {
+          const card = (
+            <>
+              {n === POPULAR_PACK && <span className="token-ribbon">Most popular</span>}
+              <span className="token-art"><TokenIcon size={92} /></span>
+              <b className="token-amount">{n} Tokens</b>
+              <span className="token-price">€{n.toFixed(2)}</span>
+              <span className="token-cta">{!me ? 'Log in to buy' : testMode ? 'Add as test tokens' : 'Coming soon'}</span>
+            </>
+          )
+          const cls = `token-pack ${n === POPULAR_PACK ? 'popular' : ''} ${!testMode && me ? 'soon' : ''}`
+          return me
+            ? <button key={n} type="button" className={cls} disabled={busy} onClick={() => pick(n)} aria-label={`${n} tokens for €${n}`}>{card}</button>
+            : <LoginButton key={n} next="/shop?tab=tokens" className={cls}>{card}</LoginButton>
+        })}
+      </div>
+      <p className="muted small token-note">{testMode
+        ? 'Test mode: packs add free test tokens, no payment is taken.'
+        : 'Card payments are coming soon. Tokens bought will land on your balance right away.'}</p>
     </>
   )
 }

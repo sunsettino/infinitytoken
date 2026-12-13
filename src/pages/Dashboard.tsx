@@ -4,12 +4,13 @@ import { api } from '../api'
 import { Avatar } from '../components'
 import { DEMO_MODE, EPIC_UNLINK_PRICE, REGIONS } from '../config'
 import { EpicButton, EpicLogo, startEpicLink } from '../epic'
-import { level, money, useAction, useAuth, useLive, useToast } from '../lib'
+import { level, useAction, useAuth, useLive, useToast } from '../lib'
 import { Select, opts } from '../ui/Select'
 import { TitleText, resolveTitle } from '../shop/title'
 import { Locker } from './Shop'
 import { Wallet } from './Account'
 import { Teams } from './Teams'
+import { Tok } from '../token'
 
 type Tab = 'profile' | 'locker' | 'wallet' | 'teams'
 const TABS: Tab[] = ['profile', 'locker', 'wallet', 'teams']
@@ -169,18 +170,18 @@ function UnlinkEpicModal({ name, onClose }: { name: string; onClose: () => void 
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal" role="dialog" aria-modal="true" aria-labelledby="unlink-title" onClick={(e) => e.stopPropagation()}>
         <div className="modal-head"><h2 id="unlink-title">Unlink Epic Games?</h2><button className="icon-btn" onClick={onClose} aria-label="Close">✕</button></div>
-        <p>You're about to unlink <b>{name}</b>. It costs <b className="cash">{money(EPIC_UNLINK_PRICE)}</b>, taken from your balance, and can't be refunded.</p>
+        <p>You're about to unlink <b>{name}</b>. It costs <b className="cash"><Tok v={EPIC_UNLINK_PRICE} /></b>, taken from your balance, and can't be refunded.</p>
         <ul className="muted small dash-list">
           <li>You can't play matches until you link an Epic account again.</li>
           <li>Not possible while you're in an open or live match.</li>
           <li>Name out of date? Use <b>Resync</b> instead: it's free.</li>
         </ul>
-        {poor && <p className="form-error">Your balance is {money(me?.balance ?? 0)}: add funds in your Wallet first.</p>}
+        {poor && <p className="form-error">Your balance is <Tok v={me?.balance ?? 0} />: add funds in your Wallet first.</p>}
         <div className="row gap-sm end">
           <button className="btn btn-ghost" onClick={onClose}>Keep it</button>
           <button className="btn btn-danger" disabled={busy || poor}
             onClick={async () => { if (await run(() => api.unlinkEpic(), 'Epic Games unlinked')) { refresh(); onClose() } }}>
-            Unlink · {money(EPIC_UNLINK_PRICE)}
+            Unlink · <Tok v={EPIC_UNLINK_PRICE} />
           </button>
         </div>
       </div>
@@ -222,7 +223,7 @@ function LinkedAccounts() {
           {epicLinked ? (
             <div className="row gap-sm wrap-row end">
               <button className="btn btn-outline btn-sm" disabled={busy} onClick={resync}><Ico d={I.sync} size={15} /> Resync Epic Games</button>
-              <button className="btn btn-outline btn-sm" onClick={() => setUnlink(true)}>Unlink · {money(EPIC_UNLINK_PRICE)}</button>
+              <button className="btn btn-outline btn-sm" onClick={() => setUnlink(true)}>Unlink · <Tok v={EPIC_UNLINK_PRICE} /></button>
             </div>
           ) : <EpicButton />}
         </div>
@@ -233,7 +234,7 @@ function LinkedAccounts() {
             : <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => run(() => api.linkDiscord())}>Link Discord</button>}
         </div>
       </div>
-      <p className="muted small dash-foot">Changing Epic account: unlink the current one ({money(EPIC_UNLINK_PRICE)}), then link the new one. Re-linking the same account is always free.</p>
+      <p className="muted small dash-foot">Changing Epic account: unlink the current one (<Tok v={EPIC_UNLINK_PRICE} />), then link the new one. Re-linking the same account is always free.</p>
       {unlink && <UnlinkEpicModal name={me.epic_name || 'your Epic account'} onClose={() => setUnlink(false)} />}
     </section>
   )
@@ -270,7 +271,7 @@ export default function Dashboard() {
       <aside className="dash-side">
         <div className="dash-me">
           <b className="dash-me-name" title={me.username}>{me.username}</b>
-          <span className="cash">{money(me.balance)}</span>
+          <span className="cash"><Tok v={me.balance} /></span>
         </div>
         <nav className="dash-nav" aria-label="Dashboard">
           <NavBtn t="profile" icon={I.user} label="Profile" />

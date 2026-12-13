@@ -3,12 +3,13 @@ import { PlayerCard } from '../PlayerCard'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
 import { Avatar } from '../components'
-import { money, useLive } from '../lib'
+import { useLive } from '../lib'
 import type { LeaderBoard, LeaderPeriod, LeaderRow } from '../types'
+import { Tok, TokenIcon } from '../token'
 
 const I = (d: ReactNode) => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>
 const BOARDS: { id: LeaderBoard; label: string; unit: string; icon: ReactNode }[] = [
-  { id: 'earned', label: 'Most Earned', unit: 'Earned', icon: <span className="lb-coin" aria-hidden="true">€</span> },
+  { id: 'earned', label: 'Most Earned', unit: 'Earned', icon: <TokenIcon size={22} className="lb-coin" /> },
   { id: 'profit', label: 'Most Profit', unit: 'Profit', icon: I(<path d="m22 7-8.5 8.5-5-5L2 17M16 7h6v6" />) },
   { id: 'wins', label: 'Most Wins', unit: 'Wins', icon: I(<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22M18 2H6v7a6 6 0 0 0 12 0V2Z" />) },
   { id: 'teams', label: 'Most Earned Teams', unit: 'Earned', icon: I(<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8" />) },
@@ -20,9 +21,9 @@ const PERIODS: { id: LeaderPeriod; label: string; note: string }[] = [
 ]
 const PODIUM_COLOR = ['#ffcf5a', '#cfd6e3', '#e39b5b']
 
-function fmt(board: LeaderBoard, v: number) {
+function fmt(board: LeaderBoard, v: number): ReactNode {
   if (board === 'wins') return `${v}`
-  return `${v > 0 ? '+' : ''}${money(v)}`
+  return <>{v > 0 ? '+' : ''}<Tok v={v} /></>
 }
 
 /** Player avatar (with decoration) or a team tag badge. */

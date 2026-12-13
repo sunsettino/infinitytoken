@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { api } from '../api'
 import { AnonAvatar, Avatar, Empty, FirstTo, HiddenName, identityHidden, statusLabel } from '../components'
 import { PLATFORM_FEE, sizeLabel } from '../config'
-import { ago, money, prizeFor, useAction, useAuth, useLive, useToast } from '../lib'
+import { ago, prizeFor, useAction, useAuth, useLive, useToast } from '../lib'
 import { isStaff, type Match, type MatchPlayer } from '../types'
 import { RosterPicker, coverArgs, type CoverMap } from './Matches'
 import { EpicGate, EpicLogo, epicReady, syncEpicQuietly } from '../epic'
@@ -11,6 +11,7 @@ import { LoginButton } from '../loginModal'
 import { ModeArt } from '../modeArt'
 import { GENERAL_RULES, rulesFor } from '../matchRules'
 import { PlayerCard } from '../PlayerCard'
+import { Tok } from '../token'
 
 const I = {
   globe: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18',
@@ -213,8 +214,8 @@ export default function MatchRoom() {
             <Fact icon={I.pad} label="Platform">{m.platform}</Fact>
           </div>
           <div className="mr-money">
-            <div><small>Entry / player</small><b>{m.entry_fee ? money(m.entry_fee) : 'FREE'}</b></div>
-            <div><small>Prize / winner</small><b className="cash">{m.entry_fee ? money(prize) : 'XP'}</b></div>
+            <div><small>Entry / player</small><b>{m.entry_fee ? <Tok v={m.entry_fee} /> : 'FREE'}</b></div>
+            <div><small>Prize / winner</small><b className="cash">{m.entry_fee ? <Tok v={prize} /> : 'XP'}</b></div>
           </div>
         </section>
         <RulesCard m={m} />
@@ -240,17 +241,17 @@ export default function MatchRoom() {
               <RosterPicker size={m.team_size} teamId={teamId} setTeamId={setTeamId} roster={roster} setRoster={setRoster} excludeTeam={m.team1_id} cover={cover} setCover={setCover} />
               {confirm === 'join' ? (
                 <div className="confirm">
-                  <p>Accept this match? You pay <b>{money(m.entry_fee * (1 + joinCov.covers.length))}</b>{joinCov.covers.length ? ` (your entry + ${joinCov.covers.length} covered)` : ''}{m.team_size > 1 && roster.length - 1 - joinCov.covers.length > 0 ? '; teammates you do not cover pay their own entry' : ''}.</p>
+                  <p>Accept this match? You pay <b><Tok v={m.entry_fee * (1 + joinCov.covers.length)} /></b>{joinCov.covers.length ? ` (your entry + ${joinCov.covers.length} covered)` : ''}{m.team_size > 1 && roster.length - 1 - joinCov.covers.length > 0 ? '; teammates you do not cover pay their own entry' : ''}.</p>
                   <div className="row gap">
                     <button className="btn btn-primary" disabled={busy} onClick={async () => { await run(async () => { await syncEpicQuietly(); await api.joinMatch(m.id, teamId, m.team_size > 1 ? roster : [me.id], joinCov.covers, joinCov.take_win) }, 'Match accepted! Head to the chat.'); setConfirm(null) }}>Confirm & join</button>
                     <button className="btn btn-ghost" onClick={() => setConfirm(null)}>Back</button>
                   </div>
                 </div>
               ) : (
-                <button className="btn btn-primary btn-lg" onClick={() => setConfirm('join')}>Accept match · {m.entry_fee ? money(m.entry_fee) : 'Free'}</button>
+                <button className="btn btn-primary btn-lg" onClick={() => setConfirm('join')}>Accept match · {m.entry_fee ? <Tok v={m.entry_fee} /> : 'Free'}</button>
               )}
             </>
-          ) : <LoginButton next={`/match/${m.id}`} className="btn btn-primary btn-lg">Accept match · {money(m.entry_fee)}</LoginButton>
+          ) : <LoginButton next={`/match/${m.id}`} className="btn btn-primary btn-lg">Accept match · <Tok v={m.entry_fee} /></LoginButton>
         )}
         {m.status === 'in_progress' && mine && (
           <>
@@ -290,7 +291,7 @@ export default function MatchRoom() {
         )}
         {m.status === 'in_progress' && !mine && <p className="muted">This match is live.</p>}
         {m.status === 'disputed' && <p className="notice">Both teams claimed the win. Staff will review it. Post clips/screenshots links in the chat. Funds stay in escrow until resolved.</p>}
-        {m.status === 'completed' && <p className="win-text">🏆 {m.winner_side === 1 ? m.team1_name : m.team2_name} won{m.entry_fee ? ` · ${money(prize)} per player` : ''}.</p>}
+        {m.status === 'completed' && <p className="win-text">🏆 {m.winner_side === 1 ? m.team1_name : m.team2_name} won{m.entry_fee ? <> · <Tok v={prize} /> per player</> : ''}.</p>}
         {m.status === 'cancelled' && <p className="muted">This match was cancelled. All entries were refunded.</p>}
 
         {canResolve && (m.status === 'disputed' || m.status === 'in_progress') && (

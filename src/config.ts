@@ -24,14 +24,13 @@ declare const __BUILD_ID__: string
 /** URL of a file in public/banners, versioned per build so a replaced image shows up immediately (no stale cache). */
 export const bannerUrl = (file: string) => `${import.meta.env.BASE_URL}banners/${file}?v=${typeof __BUILD_ID__ === 'string' ? __BUILD_ID__ : 'dev'}`
 
-export const CURRENCY = '€'
 /** Platform fee taken from every cash match pot (0.10 = 10%). Must match supabase/schema.sql */
 export const PLATFORM_FEE = 0.1
 /** XP given per match played / won */
 export const XP_PLAY = 10
 export const XP_WIN = 25
 /** Entry fee limits in cents */
-export const MIN_ENTRY = 50 // €0.50 – no free matches
+export const MIN_ENTRY = 50 // 0.50 tokens – no free matches (1 token = €1, amounts in cents)
 /** Minimum withdrawal in cents. Must match supabase/schema.sql */
 export const MIN_WITHDRAW = 1500
 /** cost (cents) to unlink your Epic Games account so you can link a different one — must match supabase/epic_unlink.sql */

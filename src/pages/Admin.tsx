@@ -3,9 +3,10 @@ import { Link } from 'react-router-dom'
 import { api } from '../api'
 import { Empty, statusLabel } from '../components'
 import { sizeLabel } from '../config'
-import { ago, money, useAction, useAuth, useLive } from '../lib'
+import { ago, useAction, useAuth, useLive } from '../lib'
 import { isStaff } from '../types'
 import { Select } from '../ui/Select'
+import { Tok } from '../token'
 
 export default function Admin() {
   const { me } = useAuth()
@@ -35,7 +36,7 @@ export default function Admin() {
                   <td><span className={`status status-${m.status}`}>{statusLabel[m.status]}</span></td>
                   <td><Link to={`/match/${m.id}`} className="link">{m.team1_name} vs {m.team2_name}</Link><br /><small className="muted">{sizeLabel(m.team_size)} {m.mode}</small></td>
                   <td className="small">{m.report1 ?? '—'} / {m.report2 ?? '—'}</td>
-                  <td>{money(m.entry_fee)}</td>
+                  <td><Tok v={m.entry_fee} /></td>
                   <td className="muted">{ago(m.accepted_at ?? m.created_at)}</td>
                   <td className="row gap wrap-row">
                     <button className="chip-btn" disabled={busy} onClick={() => run(() => api.adminResolve(m.id, 1), 'Resolved')}>T1 wins</button>
@@ -64,7 +65,7 @@ export default function Admin() {
                       options={[{ value: 'user', label: 'user' }, { value: 'admin', label: 'admin', color: '#ff4d6a' }]} />
                   ) : <span className={u.role === 'owner' ? 'chip chip-owner' : ''}>{u.role}</span>}
                 </td>
-                <td className="right">{money(u.balance)}</td>
+                <td className="right"><Tok v={u.balance} /></td>
                 <td className="right">{u.wins}/{u.losses}</td>
                 {owner && (
                   <td>

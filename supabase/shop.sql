@@ -307,7 +307,7 @@ create policy "own custom titles" on public.custom_titles for select using (user
 grant select on public.custom_titles to authenticated;
 grant all on public.custom_titles to service_role;
 
--- price: €5.00, +€1.00 with glow (must match customTitlePrice() / titleProblem() in the site)
+-- price: 5 tokens, +1 token with glow (must match customTitlePrice() / titleProblem() in the site)
 create or replace function public._custom_title_price(p_glow boolean) returns bigint
 language sql immutable as $$ select 500 + case when coalesce(p_glow, false) then 100 else 0 end; $$;
 
