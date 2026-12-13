@@ -323,6 +323,29 @@ function GiftModal({ items, initial, onClose }: { items: ShopItem[]; initial: Sh
 /* ---------------- wheel of fortune ---------------- */
 const BULBS = 24
 const VIEWBOX = '-2 -4 104 106'
+
+/**
+ * Wheel order: rarities alternate around the wheel instead of sitting in blocks.
+ * Greedy: always take the rarity with the most slots left that differs from the previous one (and, for the last slot, from the first).
+ * Only the display order changes: the server still picks the result by weight. Deterministic, so the wheel looks the same on every render.
+ */
+function mixWheel(slots: WheelSlotRow[]): WheelSlotRow[] {
+  const groups = new Map<string, WheelSlotRow[]>()
+  for (const s of slots) { const r = itemById(s.item)?.rarity ?? '?'; groups.set(r, [...(groups.get(r) ?? []), s]) }
+  const out: WheelSlotRow[] = []
+  const rarityOf = (s?: WheelSlotRow) => (s ? itemById(s.item)?.rarity ?? '?' : null)
+  while (out.length < slots.length) {
+    const prev = rarityOf(out[out.length - 1])
+    const first = rarityOf(out[0])
+    const last = out.length === slots.length - 1
+    const left = [...groups.entries()].filter(([, g]) => g.length > 0).sort((a, b) => b[1].length - a[1].length)
+    const pick = left.find(([r]) => r !== prev && !(last && r === first)) ?? left.find(([r]) => r !== prev) ?? left[0]
+    out.push(pick[1].shift()!)
+  }
+  return out
+}
+const wheelsTodayMixed = () => api.wheelsToday().then((t): WheelsToday => ({ ...t, slots: Object.fromEntries(Object.entries(t.slots).map(([k, v]) => [k, mixWheel(v)])) }))
+
 /**
  * Three stacked layers: back (rim), spinning slots, front (bulbs, hub, pointer).
  * Only the slots layer rotates, and it is an HTML element so the browser spins it on the GPU:
@@ -431,7 +454,7 @@ function WheelModal({ wheel, slots: liveSlots, owned: liveOwned, onClose }: { wh
     catch (e) { setFrozen(null); throw e }
     // if the wheels rotated (new UTC day) since the page loaded, show today's slots
     if (!snap.slots.some((s) => s.item === res.item)) {
-      const today = await api.wheelsToday()
+      const today = await wheelsTodayMixed()
       snap.slots = today.slots[wheel.id] ?? snap.slots
       setFrozen({ ...snap })
     }
@@ -537,7 +560,7 @@ export default function Shop() {
   const decoFeatured = decoRarity === 'all' && !showAllDeco
   const decorations = decoFeatured ? FEATURED_DECORATIONS : byRarity(DECORATIONS.filter((d) => decoRarity === 'all' || d.rarity === decoRarity))
   const [openWheel, setOpenWheel] = useState<WheelDef | null>(null)
-  const { data: today, reload: reloadWheels } = useLive(() => api.wheelsToday(), [], { day: '', slots: {} } as WheelsToday)
+  const { data: today, reload: reloadWheels } = useLive(() => wheelsTodayMixed(), [], { day: '', slots: {} } as WheelsToday)
   const [gift, setGift] = useState<{ items: ShopItem[]; initial: ShopItem | null } | null>(null)
   const featuredMode = style === 'all' && rarity === 'all' && !showAll
   const avatars = useMemo(
