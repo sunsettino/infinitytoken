@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { api } from './api'
 import { BRAND, DEMO_MODE, GAMES, PLATFORM_FEE, SOCIALS, gameById, sizeLabel } from './config'
-import { ago, prizeFor, useAuth, useLive } from './lib'
+import { ago, prizeFor, useAuth, useLive, useToast } from './lib'
+import { KindIcon, NOTIF_META, notifKind, notifText } from './notify'
 import { itemById } from './shop/catalog'
 import { AvatarImg, DecorationLayer } from './shop/art'
-import { isStaff, type Match, type Role } from './types'
+import { isStaff, type Match, type Notification, type Role } from './types'
 import { Select } from './ui/Select'
 import { LoginButton, useLogin } from './loginModal'
 import { ModeArt } from './modeArt'
@@ -40,34 +41,81 @@ export function Avatar({ name, size = 32, avatar, decoration }: { name: string; 
 
 function Bell() {
   const { me } = useAuth()
+  const toast = useToast()
   const [open, setOpen] = useState(false)
+  const [ring, setRing] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
-  const { data } = useLive(() => api.notifications(), [me?.id], [])
+  const { data, loading } = useLive(() => api.notifications(), [me?.id], [] as Notification[])
   const unread = data.filter((n) => !n.read).length
+  const markAll = useCallback(() => { if (data.some((n) => !n.read)) api.markNotificationsRead().catch(() => {}) }, [data])
+  // unread ones are highlighted while the panel is open and marked read when it closes
+  const close = useCallback(() => { if (open) markAll(); setOpen(false) }, [open, markAll])
   useEffect(() => {
-    const close = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false) }
-    document.addEventListener('mousedown', close)
-    return () => document.removeEventListener('mousedown', close)
-  }, [])
-  const toggle = () => {
-    setOpen((o) => !o)
-    if (!open && unread) api.markNotificationsRead().catch(() => {})
+    const onDown = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) close() }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close() }
+    document.addEventListener('mousedown', onDown); document.addEventListener('keydown', onKey)
+    return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey) }
+  }, [close])
+  // live: a notification that arrives while the site is open pops up as a toast and rings the bell
+  // (what is already there when the page opens is only counted on the bell, not popped again)
+  const seen = useRef<{ uid: string; ids: Set<string> } | null>(null)
+  useEffect(() => {
+    if (!me || loading || data.some((n) => n.user_id !== me.id)) return
+    if (seen.current?.uid !== me.id) { seen.current = { uid: me.id, ids: new Set(data.map((n) => n.id)) }; return }
+    const ids = seen.current.ids
+    // wheel prizes come from your own spin: no toast, it would spoil the wheel before it stops
+    const fresh = data.filter((n) => !n.read && !ids.has(n.id) && notifKind(n) !== 'prize' && Date.now() - new Date(n.created_at).getTime() < 120_000)
+    data.forEach((n) => ids.add(n.id))
+    if (!fresh.length) return
+    fresh.slice(0, 3).reverse().forEach((n) => {
+      const m = NOTIF_META[notifKind(n)]
+      toast(notifText(n.text), 'info', { title: m.label, icon: m.icon, color: m.color, link: n.link || undefined })
+    })
+    setRing(true)
+    const t = setTimeout(() => setRing(false), 1200)
+    return () => clearTimeout(t)
+  }, [data, loading, me, toast])
+  const fresh = data.filter((n) => !n.read)
+  const earlier = data.filter((n) => n.read)
+  const row = (n: Notification) => {
+    const m = NOTIF_META[notifKind(n)]
+    return (
+      <Link key={n.id} to={n.link || '/'} className={`notif ${n.read ? '' : 'unread'}`} onClick={close}>
+        <KindIcon icon={m.icon} color={m.color} />
+        <span className="notif-main">
+          <span className="notif-text">{notifText(n.text)}</span>
+          <small><span style={{ color: m.color }}>{m.label}</span> · {ago(n.created_at)}</small>
+        </span>
+        {!n.read && <i className="notif-dot" aria-label="unread" />}
+      </Link>
+    )
   }
   return (
     <div className="bell" ref={ref}>
-      <button className="icon-btn" onClick={toggle} aria-label={`Notifications${unread ? `, ${unread} unread` : ''}`} aria-expanded={open}>
+      <button className={`icon-btn ${ring ? 'ring' : ''} ${open ? 'on' : ''}`} onClick={() => (open ? close() : setOpen(true))} aria-label={`Notifications${unread ? `, ${unread} unread` : ''}`} aria-expanded={open}>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></svg>
         {unread > 0 && <span className="dot">{unread > 9 ? '9+' : unread}</span>}
       </button>
       {open && (
         <div className="dropdown notif-list">
-          <div className="dropdown-title">Notifications</div>
-          {data.length === 0 && <p className="muted pad">Nothing yet. Matches, invites and payouts show up here.</p>}
-          {data.map((n) => (
-            <Link key={n.id} to={n.link || '/'} className={`notif ${n.read ? '' : 'unread'}`} onClick={() => setOpen(false)}>
-              <span>{n.text}</span><small>{ago(n.created_at)}</small>
-            </Link>
-          ))}
+          <div className="notif-head">
+            <b>Notifications</b>
+            {unread > 0 && <span className="notif-count">{unread} new</span>}
+            {unread > 0 && <button className="notif-readall" onClick={() => { markAll(); setOpen(false) }}>Mark all read</button>}
+          </div>
+          <div className="notif-scroll">
+            {data.length === 0 && (
+              <div className="notif-empty">
+                <KindIcon icon={NOTIF_META.info.icon} color="#7c5cff" size={44} />
+                <b>You're all caught up</b>
+                <span className="muted small">Matches, invites, gifts and payouts show up here.</span>
+              </div>
+            )}
+            {fresh.length > 0 && <div className="notif-group">New</div>}
+            {fresh.map(row)}
+            {earlier.length > 0 && fresh.length > 0 && <div className="notif-group">Earlier</div>}
+            {earlier.map(row)}
+          </div>
         </div>
       )}
     </div>

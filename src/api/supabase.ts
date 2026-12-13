@@ -268,7 +268,7 @@ export class SupabaseBackend implements Backend {
   async transactions() {
     const me = await this.uid()
     if (!me) return []
-    return (this.check(await this.sb.from('transactions').select('*').eq('user_id', me).order('created_at', { ascending: false }).limit(100)) as Row[])
+    return (this.check(await this.sb.from('transactions').select('*').eq('user_id', me).order('created_at', { ascending: false }).limit(1000)) as Row[])
       .map((t) => ({ ...t, amount: Number(t.amount) })) as Transaction[]
   }
   async demoDeposit(amount: number) { await this.rpc('demo_deposit', { p_amount: amount }) }

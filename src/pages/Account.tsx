@@ -1,14 +1,88 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api } from '../api'
 import { Avatar, Empty, MatchCard, identityHidden } from '../components'
 import { DEMO_MODE, MIN_WITHDRAW } from '../config'
 import { ago, level, useAction, useAuth, useLive } from '../lib'
-import type { Profile as P } from '../types'
+import type { Profile as P, Transaction } from '../types'
+import { KindIcon, TX_META, txKind, txNote } from '../notify'
 import { TitleText, resolveTitle } from '../shop/title'
 import { Tok, TokenIcon } from '../token'
 
-const TX_LABEL: Record<string, string> = { deposit: 'Deposit', withdraw: 'Withdrawal', entry: 'Match entry', refund: 'Refund', payout: 'Winnings', admin: 'Adjustment' }
+const PREVIEW = 10
+const PAGE_SIZE = 25
+
+/** Wallet history: the last 10, then "Show more" opens pages of 25. */
+function TxHistory({ txs }: { txs: Transaction[] }) {
+  const [expanded, setExpanded] = useState(false)
+  const [page, setPage] = useState(0)
+  const top = useRef<HTMLDivElement>(null)
+  const pages = Math.max(1, Math.ceil(txs.length / PAGE_SIZE))
+  const p = Math.min(page, pages - 1)
+  const rows = expanded ? txs.slice(p * PAGE_SIZE, (p + 1) * PAGE_SIZE) : txs.slice(0, PREVIEW)
+  const go = (n: number) => { setPage(n); top.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }
+  return (
+    <>
+      <div className="section-head history-head" ref={top}>
+        <h2 className="section-title">History</h2>
+        {txs.length > 0 && <small className="muted">{txs.length} transaction{txs.length === 1 ? '' : 's'}</small>}
+      </div>
+      {txs.length === 0 ? (
+        <div className="card tx-empty"><KindIcon icon={TX_META.deposit.icon} color="#7c5cff" size={44} /><b>No transactions yet</b><span className="muted small">Buy tokens or join a match and it shows up here.</span></div>
+      ) : (
+        <div className="table-wrap">
+          <table className="table tx-table">
+            <thead><tr><th>Type</th><th>Details</th><th>When</th><th className="right">Amount</th></tr></thead>
+            <tbody>
+              {rows.map((t) => {
+                const m = TX_META[txKind(t)]
+                return (
+                  <tr key={t.id}>
+                    <td><span className="tx-badge" style={{ ['--kc' as string]: m.color }}>{m.icon}{m.label}</span></td>
+                    <td>{t.match_id ? <Link to={`/match/${t.match_id}`} className="link">{txNote(t.note)}</Link> : txNote(t.note)}</td>
+                    <td className="muted nowrap" title={new Date(t.created_at).toLocaleString()}>{ago(t.created_at)}</td>
+                    <td className={`right ${t.amount >= 0 ? 'cash' : 'neg'}`}><Tok v={t.amount} signed /></td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+          {(txs.length > PREVIEW || expanded) && (
+            <div className="tx-foot">
+              {expanded && pages > 1 ? (
+                <>
+                  <small className="muted">{p * PAGE_SIZE + 1}–{Math.min(txs.length, (p + 1) * PAGE_SIZE)} of {txs.length}</small>
+                  <Pager page={p} pages={pages} onPage={go} />
+                </>
+              ) : <small className="muted">{expanded ? `All ${txs.length}` : `Last ${Math.min(PREVIEW, txs.length)} of ${txs.length}`}</small>}
+              <button className="btn btn-ghost btn-sm" onClick={() => { setExpanded(!expanded); setPage(0); if (expanded) top.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}>
+                {expanded ? 'Show less' : 'Show more'}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+    </>
+  )
+}
+
+/** 1 … 4 5 [6] 7 8 … 20 */
+function Pager({ page, pages, onPage }: { page: number; pages: number; onPage: (n: number) => void }) {
+  const nums: (number | '…')[] = []
+  for (let i = 0; i < pages; i++) {
+    if (i === 0 || i === pages - 1 || Math.abs(i - page) <= 1) nums.push(i)
+    else if (nums[nums.length - 1] !== '…') nums.push('…')
+  }
+  return (
+    <nav className="pager" aria-label="History pages">
+      <button className="pg" disabled={page === 0} onClick={() => onPage(page - 1)} aria-label="Previous page">‹</button>
+      {nums.map((n, i) => n === '…'
+        ? <span key={`e${i}`} className="pg-gap">…</span>
+        : <button key={n} className={`pg ${n === page ? 'on' : ''}`} aria-current={n === page ? 'page' : undefined} onClick={() => onPage(n)}>{n + 1}</button>)}
+      <button className="pg" disabled={page === pages - 1} onClick={() => onPage(page + 1)} aria-label="Next page">›</button>
+    </nav>
+  )
+}
 
 export function Wallet() {
   const { me } = useAuth()
@@ -50,24 +124,7 @@ export function Wallet() {
           <button className="btn btn-ghost btn-block" disabled={busy}>Request withdrawal</button>
         </form>
       </div>
-      <h2 className="section-title">History</h2>
-      {txs.length === 0 ? <p className="muted">No transactions yet.</p> : (
-        <div className="table-wrap">
-          <table className="table">
-            <thead><tr><th>Type</th><th>Details</th><th>When</th><th className="right">Amount</th></tr></thead>
-            <tbody>
-              {txs.map((t) => (
-                <tr key={t.id}>
-                  <td>{TX_LABEL[t.type]}</td>
-                  <td>{t.match_id ? <Link to={`/match/${t.match_id}`} className="link">{t.note}</Link> : t.note}</td>
-                  <td className="muted">{ago(t.created_at)}</td>
-                  <td className={`right ${t.amount >= 0 ? 'cash' : 'neg'}`}><Tok v={t.amount} signed /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <TxHistory txs={txs} />
     </>
   )
 }

@@ -1,5 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { api } from './api'
+import { ICONS } from './notify'
 import type { Me } from './types'
 
 export const prizeFor = (entry: number, size: number, fee: number) => Math.floor((entry * size * 2 - Math.round(entry * size * 2 * fee)) / size)
@@ -41,20 +43,47 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 export const useAuth = () => useContext(AuthContext)
 
 // ---------- toasts ----------
-interface Toast { id: number; text: string; kind: 'ok' | 'err' }
-const ToastContext = createContext<(text: string, kind?: 'ok' | 'err') => void>(() => {})
+export type ToastKind = 'ok' | 'err' | 'info'
+export interface ToastOpts { title?: string; icon?: ReactNode; color?: string; link?: string; ms?: number }
+interface Toast extends ToastOpts { id: number; text: string; kind: ToastKind; ms: number }
+type Push = (text: string, kind?: ToastKind, opts?: ToastOpts) => void
+const ToastContext = createContext<Push>(() => {})
+const TOAST_LOOK: Record<ToastKind, { icon: ReactNode; color: string }> = {
+  ok: { icon: ICONS.check, color: '#c6ff3d' },
+  err: { icon: ICONS.alert, color: '#ff4d6a' },
+  info: { icon: ICONS.bell, color: '#7c5cff' },
+}
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([])
-  const push = useCallback((text: string, kind: 'ok' | 'err' = 'ok') => {
+  const nav = useNavigate()
+  const close = useCallback((id: number) => setToasts((t) => t.filter((x) => x.id !== id)), [])
+  const push = useCallback<Push>((text, kind = 'ok', opts = {}) => {
     const id = Date.now() + Math.random()
-    setToasts((t) => [...t, { id, text, kind }])
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), kind === 'err' ? 6000 : 3500)
-  }, [])
+    const ms = opts.ms ?? (kind === 'err' ? 6000 : kind === 'info' ? 7000 : 3500)
+    setToasts((t) => [...t.slice(-3), { id, text, kind, ms, ...opts }]) // max 4 on screen
+    setTimeout(() => close(id), ms)
+  }, [close])
   return (
     <ToastContext.Provider value={push}>
       {children}
       <div className="toasts" role="status" aria-live="polite">
-        {toasts.map((t) => <div key={t.id} className={`toast toast-${t.kind}`}>{t.text}</div>)}
+        {toasts.map((t) => {
+          const look = TOAST_LOOK[t.kind]
+          const color = t.color ?? look.color
+          const open = t.link ? () => { close(t.id); nav(t.link!) } : undefined
+          return (
+            <div key={t.id} className={`toast toast-${t.kind} ${open ? 'clickable' : ''}`} style={{ ['--kc' as string]: color, ['--ms' as string]: `${t.ms}ms` }}
+              onClick={open} onKeyDown={open && ((e) => { if (e.key === 'Enter') open() })} role={open ? 'link' : undefined} tabIndex={open ? 0 : undefined}>
+              <span className="kind-icon" style={{ width: 32, height: 32 }}>{t.icon ?? look.icon}</span>
+              <div className="toast-body">
+                {t.title && <b>{t.title}</b>}
+                <span>{t.text}</span>
+              </div>
+              <button className="toast-x" aria-label="Dismiss" onClick={(e) => { e.stopPropagation(); close(t.id) }}>×</button>
+              <i className="toast-bar" aria-hidden="true" />
+            </div>
+          )
+        })}
       </div>
     </ToastContext.Provider>
   )
