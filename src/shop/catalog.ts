@@ -78,6 +78,7 @@ const special = (file: string, bg: string, name = file.replace(/-/g, ' ')): Avat
 export const SPECIAL_AVATARS: AvatarItem[] = [
   special('jackson', '1f6feb'), special('lamine', 'b91c1c', 'lamine yamal'), special('neymar', '0f9f5a'),
   special('billie-eilish', '9b5de5'), special('khabib', '00bbf9'), special('kobe', '7c3aed'), special('mcgregor', 'ff7a1a'),
+  special('kai', '0ea5e9', 'Kai'), special('messi', 'e11d48'),
 ]
 
 export const AVATARS: AvatarItem[] = [...GENERATED_AVATARS, ...SPECIAL_AVATARS]
