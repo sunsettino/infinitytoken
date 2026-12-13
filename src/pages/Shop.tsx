@@ -535,7 +535,7 @@ export default function Shop() {
   const [decoRarity, setDecoRarity] = useState<Rarity | 'all'>('all')
   const [showAllDeco, setShowAllDeco] = useState(false)
   const decoFeatured = decoRarity === 'all' && !showAllDeco
-  const decorations = decoFeatured ? FEATURED_DECORATIONS : DECORATIONS.filter((d) => decoRarity === 'all' || d.rarity === decoRarity)
+  const decorations = decoFeatured ? FEATURED_DECORATIONS : byRarity(DECORATIONS.filter((d) => decoRarity === 'all' || d.rarity === decoRarity))
   const [openWheel, setOpenWheel] = useState<WheelDef | null>(null)
   const { data: today, reload: reloadWheels } = useLive(() => api.wheelsToday(), [], { day: '', slots: {} } as WheelsToday)
   const [gift, setGift] = useState<{ items: ShopItem[]; initial: ShopItem | null } | null>(null)
@@ -667,7 +667,7 @@ export function Locker() {
   const { data: customs } = useLive(() => api.myCustomTitles(), [me?.id], [] as CustomTitle[])
   if (!me) return <p className="muted"><LoginButton next="/dashboard?tab=locker" className="linklike">Log in</LoginButton> to see your items.</p>
   const avs = byRarity(AVATARS.filter((a) => owned.includes(a.id)))
-  const decs = DECORATIONS.filter((d) => owned.includes(d.id))
+  const decs = byRarity(DECORATIONS.filter((d) => owned.includes(d.id)))
   const tits = TITLES.filter((t) => owned.includes(t.id))
   const stks = STICKERS.filter((x) => owned.includes(x.id))
   const myTitle = resolveTitle(me)

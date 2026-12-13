@@ -100,18 +100,42 @@ export const DECORATIONS: DecoItem[] = [
   deco('dec_neon_arcs', 'Neon Arcs', 'common', 'neon-arcs.gif'),
   deco('dec_sticker_party', 'Sticker Party', 'common', 'sticker-party.gif'),
   deco('dec_golden_crown', 'Golden Crown', 'common', 'golden-crown.gif'),
+  deco('dec_flower_doodles', 'Flower Doodles', 'common', 'flower-doodles.gif'),
+  deco('dec_heads_up', 'Heads Up', 'common', 'heads-up.gif'),
+  deco('dec_shadow_burst', 'Shadow Burst', 'common', 'shadow-burst.gif'),
   deco('dec_pastel_web', 'Pastel Web', 'rare', 'pastel-web.gif'),
   deco('dec_void_beast', 'Void Beast', 'rare', 'void-beast.gif'),
   deco('dec_heartbeat', 'Heartbeat', 'rare', 'heartbeat.gif'),
+  deco('dec_ggez', 'GGEZ', 'rare', 'ggez.gif'),
+  deco('dec_lilac_flow', 'Lilac Flow', 'rare', 'lilac-flow.gif'),
+  deco('dec_aqua_flow', 'Aqua Flow', 'rare', 'aqua-flow.gif'),
+  deco('dec_big_question', 'Big Question', 'rare', 'big-question.gif'),
+  deco('dec_sparkle_burst', 'Sparkle Burst', 'rare', 'sparkle-burst.gif'),
+  deco('dec_autumn_branch', 'Autumn Branch', 'rare', 'autumn-branch.gif'),
   deco('dec_kitsune', 'Kitsune', 'epic', 'kitsune.gif'),
   deco('dec_fairy_lights', 'Fairy Lights', 'epic', 'fairy-lights.gif'),
   deco('dec_black_widow', 'Black Widow', 'epic', 'black-widow.gif'),
+  deco('dec_lovestruck', 'Lovestruck', 'epic', 'lovestruck.gif'),
+  deco('dec_golden_hex', 'Golden Hex', 'epic', 'golden-hex.gif'),
+  deco('dec_oni_mask', 'Oni Mask', 'epic', 'oni-mask.gif'),
+  deco('dec_cat_ears', 'Cat Ears', 'epic', 'cat-ears.gif'),
+  deco('dec_crimson_web', 'Crimson Web', 'epic', 'crimson-web.gif'),
   deco('dec_wildfire', 'Wildfire', 'mythic', 'wildfire.gif'),
   deco('dec_royal_throne', 'Royal Throne', 'mythic', 'royal-throne.gif'),
   deco('dec_frostbite', 'Frostbite', 'mythic', 'frostbite.gif'),
+  deco('dec_angel_and_devil', 'Angel & Devil', 'mythic', 'angel-and-devil.gif'),
+  deco('dec_fangs', 'Fangs', 'mythic', 'fangs.gif'),
+  deco('dec_rage_mode', 'Rage Mode', 'mythic', 'rage-mode.gif'),
+  deco('dec_reaper_scythe', 'Reaper Scythe', 'mythic', 'reaper-scythe.gif'),
+  deco('dec_moonlit_crows', 'Moonlit Crows', 'mythic', 'moonlit-crows.gif'),
+  deco('dec_blood_moon', 'Blood Moon', 'mythic', 'blood-moon.gif'),
   deco('dec_ink_blossom', 'Ink Blossom', 'legendary', 'ink-blossom.gif'),
   deco('dec_sakura_tree', 'Sakura Tree', 'legendary', 'sakura-tree.gif'),
   deco('dec_clown_fiesta', 'Clown Fiesta', 'legendary', 'clown-fiesta.gif'),
+  deco('dec_angel_wings', 'Angel Wings', 'legendary', 'angel-wings.gif'),
+  deco('dec_twin_katanas', 'Twin Katanas', 'legendary', 'twin-katanas.gif'),
+  deco('dec_sakura_blade', 'Sakura Blade', 'legendary', 'sakura-blade.gif'),
+  deco('dec_shattered_butterfly', 'Shattered Butterfly', 'legendary', 'shattered-butterfly.gif'),
 ]
 
 /** title prices: common 0.50 · rare 1.50 · legendary 2.50 */
@@ -155,8 +179,9 @@ export const FEATURED_AVATARS: AvatarItem[] = byRarity([
   ...AVATARS.filter((a) => a.price === 0).slice(0, 1),
 ]).slice(0, 12)
 
-/** Shown before "Show all": the legendaries, the newest mythics and one epic. */
-export const FEATURED_DECORATIONS: DecoItem[] = ['dec_sakura_tree', 'dec_clown_fiesta', 'dec_ink_blossom', 'dec_royal_throne', 'dec_frostbite', 'dec_kitsune']
+/** Shown before "Show all": 12 decorations, the newest ones from legendary down. */
+export const FEATURED_DECORATIONS: DecoItem[] = ['dec_angel_wings', 'dec_twin_katanas', 'dec_sakura_blade', 'dec_shattered_butterfly', 'dec_reaper_scythe', 'dec_blood_moon', 'dec_fangs',
+  'dec_oni_mask', 'dec_cat_ears', 'dec_crimson_web', 'dec_ggez', 'dec_sparkle_burst']
   .map((id) => DECORATIONS.find((d) => d.id === id)!)
 
 /* ---------- stickers ---------- */
