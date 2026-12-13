@@ -127,13 +127,22 @@ export const CUSTOM_TITLE_GLOW_PRICE = 100
 export const customTitlePrice = (glow: boolean) => CUSTOM_TITLE_PRICE + (glow ? CUSTOM_TITLE_GLOW_PRICE : 0)
 export const CUSTOM_TITLE_MAX = 9
 
-/** Shown under "All" before "Show all": every legendary, a couple of epics and two free ones. */
-export const FEATURED_AVATARS: AvatarItem[] = [
-  ...SPECIAL_AVATARS,
-  ...AVATARS.filter((a) => a.rarity === 'legendary'),
+/** Rarest first: special, legendary, mythic, epic, rare, common. */
+export const RARITY_RANK: Record<Rarity, number> = { special: 0, legendary: 1, mythic: 2, epic: 3, rare: 4, common: 5 }
+/** Sorts by rarity (rarest first); within a rarity, paid before free, otherwise catalog order. */
+export const byRarity = <T extends { rarity: Rarity; price: number }>(items: T[]): T[] =>
+  items.map((it, i) => ({ it, i }))
+    .sort((a, b) => RARITY_RANK[a.it.rarity] - RARITY_RANK[b.it.rarity] || Number(a.it.price === 0) - Number(b.it.price === 0) || a.i - b.i)
+    .map((x) => x.it)
+
+/** Shown under "All" before "Show all": 12 avatars, the newest specials plus a few of each top rarity and a free one. */
+export const FEATURED_AVATARS: AvatarItem[] = byRarity([
+  ...SPECIAL_AVATARS.slice(-6).reverse(),
+  ...AVATARS.filter((a) => a.rarity === 'legendary').slice(0, 1),
+  ...AVATARS.filter((a) => a.rarity === 'mythic').slice(0, 2),
   ...AVATARS.filter((a) => a.rarity === 'epic').slice(0, 2),
-  ...AVATARS.filter((a) => a.price === 0).filter((_, i) => i % 6 === 0),
-]
+  ...AVATARS.filter((a) => a.price === 0).slice(0, 1),
+]).slice(0, 12)
 
 /** Shown before "Show all": the legendaries, the newest mythics and one epic. */
 export const FEATURED_DECORATIONS: DecoItem[] = ['dec_sakura_tree', 'dec_clown_fiesta', 'dec_ink_blossom', 'dec_royal_throne', 'dec_frostbite', 'dec_kitsune']

@@ -7,7 +7,7 @@ import { DEMO_MODE } from '../config'
 import { Select } from '../ui/Select'
 import {
   ANIMATED_STICKERS, STATIC_STICKERS, STICKERS, STICKER_ANIM_PRICE, STICKER_STATIC_PRICE, type StickerItem, type WearableItem,
-  AVATARS, CUSTOM_TITLE_GLOW_PRICE, CUSTOM_TITLE_MAX, CUSTOM_TITLE_PRICE, DECORATIONS, customTitlePrice, FEATURED_AVATARS, FEATURED_DECORATIONS, RARITY_COLOR, TITLES, WHEELS, itemById,
+  AVATARS, byRarity, CUSTOM_TITLE_GLOW_PRICE, CUSTOM_TITLE_MAX, CUSTOM_TITLE_PRICE, DECORATIONS, customTitlePrice, FEATURED_AVATARS, FEATURED_DECORATIONS, RARITY_COLOR, TITLES, WHEELS, itemById,
   type AvatarItem, type AvatarStyle, type DecoItem, type Rarity, type ShopItem, type TitleItem, type WheelDef,
 } from '../shop/catalog'
 import { TitleText, resolveTitle } from '../shop/title'
@@ -541,7 +541,7 @@ export default function Shop() {
   const [gift, setGift] = useState<{ items: ShopItem[]; initial: ShopItem | null } | null>(null)
   const featuredMode = style === 'all' && rarity === 'all' && !showAll
   const avatars = useMemo(
-    () => (featuredMode ? FEATURED_AVATARS : AVATARS.filter((a) => (style === 'all' || a.style === style) && (rarity === 'all' || a.rarity === rarity))),
+    () => (featuredMode ? FEATURED_AVATARS : byRarity(AVATARS.filter((a) => (style === 'all' || a.style === style) && (rarity === 'all' || a.rarity === rarity)))),
     [featuredMode, style, rarity],
   )
   const [customOpen, setCustomOpen] = useState(false)
@@ -666,7 +666,7 @@ export function Locker() {
   const { data: owned } = useLive(() => api.myItems(), [me?.id], [] as string[])
   const { data: customs } = useLive(() => api.myCustomTitles(), [me?.id], [] as CustomTitle[])
   if (!me) return <p className="muted"><LoginButton next="/dashboard?tab=locker" className="linklike">Log in</LoginButton> to see your items.</p>
-  const avs = AVATARS.filter((a) => owned.includes(a.id))
+  const avs = byRarity(AVATARS.filter((a) => owned.includes(a.id)))
   const decs = DECORATIONS.filter((d) => owned.includes(d.id))
   const tits = TITLES.filter((t) => owned.includes(t.id))
   const stks = STICKERS.filter((x) => owned.includes(x.id))
