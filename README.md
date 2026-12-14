@@ -49,7 +49,7 @@ npm run dev
 - **Decorazioni** animate: GIF fornite dal proprietario del sito in `public/decorations/` (quadrate, l'avatar occupa l'83% centrale; vengono disegnate al 120% dell'avatar, centrate e sopra). Prezzi per rarità: Common €1 · Rare €2 · Epic €3 · Mythic €4 · Legendary €5,50.
 - **Ruote della fortuna**: danno solo cosmetici (mai crediti), l'estrazione avviene nel database e non si vince mai un oggetto già posseduto.
 - Il catalogo è in `src/shop/catalog.ts`. Dopo averlo modificato esegui `npm run gen:shop` e lancia nel SQL Editor `supabase/shop_seed.sql` (prezzi lato server).
-- Database da zero: esegui `schema.sql`, poi `shop.sql`, `shop_seed.sql`, `leaderboard.sql`, `epic_unlink.sql`, `perks.sql` (upgrade: snipe, anti snipe, scudi, reset) e per ultimo `match_privacy.sql` (le partite aperte nascondono chi le ha create).
+- Database da zero: esegui `schema.sql`, poi `shop.sql`, `shop_seed.sql`, `leaderboard.sql`, `epic_unlink.sql`, `perks.sql` (upgrade: snipe, anti snipe, scudi, reset), `paypal.sql`, `referrals.sql` (inviti; dopo `shop.sql`, perché sostituisce `spin_wheel` con i giri gratis) e per ultimo `match_privacy.sql` (le partite aperte nascondono chi le ha create).
 
 ## Pagamenti token (USDC su Solana, CryptAPI)
 
@@ -81,6 +81,13 @@ npm run dev
   3. Secrets: `PAYPAL_EMAIL` = l'email del conto PayPal del sito; `DISCORD_PAYPAL_WEBHOOK` = l'URL del webhook Discord. Mai nel repo.
   4. PayPal → Impostazioni → Notifiche di pagamento istantanee (IPN): URL `https://qygguouphtbpfleyivjt.supabase.co/functions/v1/paypal`, attiva i messaggi.
   5. `PAYPAL_ME` in `src/config.ts` = il nome dopo paypal.me/ (vuoto = PayPal nascosto sul sito).
+
+## Referrals (`/referrals`)
+
+- Ogni giocatore genera un link fisso `clutchvs.com/r/CODICE` (`public/404.html` lo porta a `/#/r/CODICE`, il codice resta nel browser 7 giorni).
+- Un account **nuovo** (creato da meno di 72 ore) aperto da quel link diventa amico di chi l'ha condiviso; diventa **valido** quando collega Discord **e** Epic Games.
+- Premi automatici, una volta sola: 1 amico = 5 Snipe, 3 = 0,50 token, 5 = 1 giro gratis della Legend Wheel, 10 = in arrivo.
+- Controllo: quando si collega Epic, quando si apre la pagina e ogni 5 minuti (pg_cron). SQL: `supabase/migrations/047_referrals.sql`.
 
 ## Pannello staff (`/admin`)
 

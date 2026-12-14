@@ -2,7 +2,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from '../config'
 import type {
   GiftTarget, LeaderBoard, LeaderPeriod, LeaderRow, PlayerStats, SpinResult, WheelsToday, CreateMatchInput, Match, MatchFilter, MatchMessage, Me, Notification, Profile,
-  RegisterInput, Report, Team, TeamInvite, Transaction, CustomTitle, CryptoOrder, CryptoQuote, PaypalClaim, PaypalOrder, AdminPaypalOrder, Withdrawal, AdminOverview, AdminUserDetail, AdminCryptoOrder, AdminLogRow,
+  RegisterInput, Report, Team, TeamInvite, Transaction, CustomTitle, CryptoOrder, CryptoQuote, ReferralInfo, PaypalClaim, PaypalOrder, AdminPaypalOrder, Withdrawal, AdminOverview, AdminUserDetail, AdminCryptoOrder, AdminLogRow,
   Perks, SnipeResult,
 } from '../types'
 import type { Backend } from './backend'
@@ -360,6 +360,18 @@ export class SupabaseBackend implements Backend {
       .select('id, tokens, price_eur, address_in, qr, quote_usdc, rate_eur, quoted_at, status, received_usdc, credited, created_at, paid_at, payments:crypto_payments(txid_in, value_usdc, status, rule, credited, created_at, credited_at)')
       .eq('user_id', me).order('created_at', { ascending: false }).limit(20)) as Row[]
     return rows.map((r) => this.cryptoNum(r))
+  }
+
+  // referrals
+  async referralGenerate() { return this.rpc<string>('referral_generate') }
+  async referralAttach(code: string) { return this.rpc<boolean>('referral_attach', { p_code: code }) }
+  async myReferrals() {
+    const r = await this.rpc<Row>('my_referrals')
+    return { ...(r as unknown as ReferralInfo), waiting: Number(r.waiting ?? 0), qualified: Number(r.qualified ?? 0), rewards: ((r.rewards as number[]) ?? []).map(Number) }
+  }
+  async myFreeSpins() {
+    if (!(await this.uid())) return {}
+    try { return (await this.rpcRead<Record<string, number>>('my_free_spins')) ?? {} } catch { return {} }
   }
 
   // token purchases: Edge Function "paypal" (claims) + own orders read directly

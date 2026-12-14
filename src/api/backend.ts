@@ -1,6 +1,6 @@
 import type {
   GiftTarget, LeaderBoard, LeaderPeriod, LeaderRow, PlayerStats, SpinResult, WheelsToday, CreateMatchInput, Match, MatchFilter, MatchMessage, Me, Notification, Profile,
-  RegisterInput, Report, Team, TeamInvite, Transaction, CustomTitle, CryptoOrder, CryptoQuote, PaypalClaim, PaypalOrder, AdminPaypalOrder, Withdrawal, AdminOverview, AdminUserDetail, AdminCryptoOrder, AdminLogRow,
+  RegisterInput, Report, Team, TeamInvite, Transaction, CustomTitle, CryptoOrder, CryptoQuote, ReferralInfo, PaypalClaim, PaypalOrder, AdminPaypalOrder, Withdrawal, AdminOverview, AdminUserDetail, AdminCryptoOrder, AdminLogRow,
   Perks, SnipeResult,
 } from '../types'
 import type { PerkId, ResetKind } from '../shop/perks'
@@ -124,6 +124,17 @@ export interface Backend {
   paypalOrders(): Promise<PaypalOrder[]>
   /** demo only: pretend PayPal notified a payment */
   paypalSimulate?(email: string, eur: number, opts?: { gs?: boolean; note?: string }): Promise<void>
+
+  // referrals
+  /** your permanent invite code (created on first call) */
+  referralGenerate(): Promise<string>
+  /** a new account opened from an invite link: links it to the inviter (false = doesn't apply) */
+  referralAttach(code: string): Promise<boolean>
+  myReferrals(): Promise<ReferralInfo>
+  /** free wheel spins you own, by wheel id */
+  myFreeSpins(): Promise<Record<string, number>>
+  /** demo only: a friend joins with your link (and qualifies if `qualified`) */
+  referralSimulate?(qualified: boolean): Promise<void>
 
   // notifications
   notifications(): Promise<Notification[]>

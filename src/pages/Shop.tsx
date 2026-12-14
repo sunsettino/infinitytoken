@@ -428,7 +428,7 @@ function WheelSvg({ wheel, slots, owned, rotation, spinning, idle }: { wheel: Wh
   )
 }
 
-function WheelModal({ wheel, slots: liveSlots, owned: liveOwned, onClose }: { wheel: WheelDef; slots: WheelSlotRow[]; owned: string[]; onClose: () => void }) {
+function WheelModal({ wheel, slots: liveSlots, owned: liveOwned, free = 0, onClose }: { wheel: WheelDef; slots: WheelSlotRow[]; owned: string[]; free?: number; onClose: () => void }) {
   const { me } = useAuth()
   const { busy, run } = useAction()
   const [rotation, setRotation] = useState(0)
@@ -499,8 +499,8 @@ function WheelModal({ wheel, slots: liveSlots, owned: liveOwned, onClose }: { wh
           </div>
         )}
         {!me ? <LoginButton next="/shop" className="btn btn-primary btn-block btn-lg spin-btn"><>Spin · <Tok v={wheel.price} /></></LoginButton> : (
-          <button className="btn btn-primary btn-block btn-lg spin-btn" disabled={busy || spinning || me.balance < wheel.price} onClick={spin}>
-            {spinning ? 'Spinning…' : me.balance < wheel.price ? <>Need <Tok v={wheel.price} /></> : result ? <>Spin again · <Tok v={wheel.price} /></> : <>Spin · <Tok v={wheel.price} /></>}
+          <button className={`btn btn-primary btn-block btn-lg spin-btn ${free > 0 ? 'free' : ''}`} disabled={busy || spinning || (free === 0 && me.balance < wheel.price)} onClick={spin}>
+            {spinning ? 'Spinning…' : free > 0 ? <>🎁 Free spin · {free} left</> : me.balance < wheel.price ? <>Need <Tok v={wheel.price} /></> : result ? <>Spin again · <Tok v={wheel.price} /></> : <>Spin · <Tok v={wheel.price} /></>}
           </button>
         )}
         <details className="odds">
@@ -555,6 +555,7 @@ export default function Shop() {
   const tab: ShopTab = tabParam === 'tokens' || tabParam === 'stickers' || tabParam === 'upgrades' ? tabParam : 'cosmetics'
   const setTab = (t: ShopTab) => { const n = new URLSearchParams(sp); if (t === 'cosmetics') n.delete('tab'); else n.set('tab', t); setSp(n, { replace: true }) }
   const { data: owned } = useLive(() => api.myItems(), [me?.id], [] as string[])
+  const { data: freeSpins } = useLive(() => api.myFreeSpins(), [me?.id], {} as Record<string, number>)
   const [style, setStyle] = useState<AvatarStyle | 'all'>('all')
   const [rarity, setRarity] = useState<Rarity | 'all'>('all')
   const [showAll, setShowAll] = useState(false)
@@ -614,7 +615,7 @@ export default function Shop() {
           <div className="wheel-grid">
             {WHEELS.map((w) => (
               <button key={w.id} className="wheel-card" style={{ ['--wc' as string]: w.color }} onClick={() => setOpenWheel(w)}>
-                <div className="wheel-card-head"><b>{w.name}</b><span className="price-pill"><Tok v={w.price} /></span></div>
+                <div className="wheel-card-head"><b>{w.name}</b>{(freeSpins[w.id] ?? 0) > 0 ? <span className="price-pill free-pill">🎁 {freeSpins[w.id]} free</span> : <span className="price-pill"><Tok v={w.price} /></span>}</div>
                 <div className="wheel-card-wheel"><WheelSvg wheel={w} slots={today.slots[w.id] ?? []} owned={owned} rotation={0} idle /></div>
                 <span className="wheel-cta">Spin now</span>
                 <small className="muted">{w.tagline}</small>
@@ -682,7 +683,7 @@ export default function Shop() {
       )}
 
       {customOpen && <CustomTitleModal onClose={() => setCustomOpen(false)} />}
-      {openWheel && <WheelModal wheel={openWheel} slots={today.slots[openWheel.id] ?? []} owned={owned} onClose={() => setOpenWheel(null)} />}
+      {openWheel && <WheelModal wheel={openWheel} slots={today.slots[openWheel.id] ?? []} owned={owned} free={freeSpins[openWheel.id] ?? 0} onClose={() => setOpenWheel(null)} />}
       {gift && <GiftModal items={gift.items} initial={gift.initial} onClose={() => setGift(null)} />}
     </>
   )

@@ -189,6 +189,7 @@ const Icon = {
   leaderboard: <path d="M3 3v18h18M8 17V11M13 17V7M18 17v-4" />,
   shop: <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4zM3 6h18M16 10a4 4 0 0 1-8 0" />,
   rules: <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V2H6.5A2.5 2.5 0 0 0 4 4.5v15zM4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5" />,
+  referrals: <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM19 8v6M22 11h-6" />,
   plus: <path d="M12 5v14M5 12h14" />,
 }
 const NavIcon = ({ d }: { d: ReactNode }) => (
@@ -235,6 +236,8 @@ function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
         <NavLink to="/leaderboard" className="sb-link"><NavIcon d={Icon.leaderboard} />Leaderboard</NavLink>
         <div className="sb-section">Shop</div>
         <NavLink to="/shop" className="sb-link sb-shop"><NavIcon d={Icon.shop} />Shop<span className="sb-shop-spark" aria-hidden="true" /></NavLink>
+        <div className="sb-section">Referrals</div>
+        <NavLink to="/referrals" className="sb-link"><NavIcon d={Icon.referrals} />Referrals</NavLink>
         {/* pinned to the bottom of the sidebar */}
         <div className="sb-bottom">
           <div className="sb-section">Info</div>

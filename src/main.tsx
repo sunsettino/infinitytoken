@@ -13,6 +13,8 @@ import MatchRoom from './pages/MatchRoom'
 import { CreateMatch, Lobby } from './pages/Matches'
 import Rules from './pages/Rules'
 import Shop from './pages/Shop'
+import Referrals from './pages/Referrals'
+import { ReferralLanding, rememberRef, useReferralAttach } from './referral'
 import { EpicCallback, useEpicAutoSync } from './epic'
 import { LoginModalProvider, peekNext, takeNext } from './loginModal'
 import { Privacy, Terms } from './pages/Legal'
@@ -23,11 +25,19 @@ import './styles.css'
 function OnboardingGate() {
   const { me } = useAuth()
   useEpicAutoSync()
+  useReferralAttach()
   const { pathname } = useLocation()
   if (needsOnboarding(me) && pathname !== '/welcome' && pathname !== '/rules' && pathname !== '/terms' && pathname !== '/privacy') return <Navigate to="/welcome" replace />
   // back from the Discord login (lands on "/"): continue where the player clicked "log in"
   if (me && pathname === '/' && peekNext()) return <Navigate to={takeNext()!} replace />
   return null
+}
+
+// invite link in the query string (clutchvs.com/?ref=CODE): remember it and clean the address bar
+{
+  const u = new URL(window.location.href)
+  const ref = u.searchParams.get('ref')
+  if (ref) { rememberRef(ref); u.searchParams.delete('ref'); window.history.replaceState(null, '', u.toString()) }
 }
 
 createRoot(document.getElementById('root')!).render(
@@ -53,6 +63,8 @@ createRoot(document.getElementById('root')!).render(
               <Route path="/u/:username" element={<Profile />} />
               <Route path="/rules" element={<Rules />} />
               <Route path="/shop" element={<Shop />} />
+              <Route path="/referrals" element={<Referrals />} />
+              <Route path="/r/:code" element={<ReferralLanding />} />
               <Route path="/privacy" element={<Privacy />} />
               <Route path="/epic-callback" element={<EpicCallback />} />
               <Route path="/terms" element={<Terms />} />

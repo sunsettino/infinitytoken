@@ -58,7 +58,7 @@ export function notifKind(n: Pick<Notification, 'text' | 'link'>): NotifKind {
   if (t.includes('cancelled')) return 'cancel'
   if (t.includes('disputed')) return 'dispute'
   if (t.includes('gifted you')) return 'gift'
-  if (t.startsWith('you won')) return 'prize'
+  if (t.startsWith('you won') || t.startsWith('referral reward') || t.includes('joined with your link')) return 'prize'
   if (t.includes('staff') || t.includes('admin')) return 'staff'
   if (n.link.includes('/team') || t.includes('invited you') || t.includes('joined') || t.includes('removed from')) return 'team'
   if (n.link.includes('/match')) return 'match'
@@ -73,7 +73,7 @@ export function KindIcon({ icon, color, size = 34 }: { icon: ReactNode; color: s
 }
 
 /* ---------- transactions ---------- */
-export type TxKind = 'deposit' | 'withdraw' | 'entry' | 'refund' | 'payout' | 'admin' | 'purchase' | 'upgrade' | 'spin' | 'gift'
+export type TxKind = 'deposit' | 'withdraw' | 'entry' | 'refund' | 'payout' | 'admin' | 'bonus' | 'purchase' | 'upgrade' | 'spin' | 'gift'
 export const TX_META: Record<TxKind, { icon: ReactNode; color: string; label: string }> = {
   deposit: { icon: ICONS.plus, color: '#4ade80', label: 'Deposit' },
   withdraw: { icon: ICONS.up, color: '#ff9f1c', label: 'Withdrawal' },
@@ -81,6 +81,7 @@ export const TX_META: Record<TxKind, { icon: ReactNode; color: string; label: st
   refund: { icon: ICONS.undo, color: '#35a2ff', label: 'Refund' },
   payout: { icon: ICONS.trophy, color: '#c6ff3d', label: 'Winnings' },
   admin: { icon: ICONS.pencil, color: '#b06bff', label: 'Adjustment' },
+  bonus: { icon: ICONS.gift, color: '#ffc439', label: 'Referral reward' },
   purchase: { icon: ICONS.bag, color: '#ffb547', label: 'Purchase' },
   upgrade: { icon: ICONS.bolt, color: '#ff8a4c', label: 'Upgrade' },
   spin: { icon: ICONS.wheel, color: '#ffd23f', label: 'Wheel spin' },

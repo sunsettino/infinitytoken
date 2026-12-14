@@ -6,7 +6,7 @@
 import { EPIC_UNLINK_PRICE, MAX_ENTRY, MIN_ENTRY, MIN_WITHDRAW, PLATFORM_FEE, XP_PLAY, XP_WIN, gameById, mapCode } from '../config'
 import type {
   CreateMatchInput, Match, MatchFilter, MatchMessage, MatchPlayer, Me, Notification, Profile,
-  RegisterInput, Report, Team, TeamInvite, Transaction, TxType, CustomTitle, CryptoOrder, CryptoPayment, CryptoQuote, PaypalClaim, PaypalOrder, AdminPaypalOrder, Withdrawal, AdminOverview, AdminUserDetail, AdminCryptoOrder, AdminLogRow,
+  RegisterInput, Report, Team, TeamInvite, Transaction, TxType, CustomTitle, CryptoOrder, CryptoPayment, CryptoQuote, ReferralInfo, PaypalClaim, PaypalOrder, AdminPaypalOrder, Withdrawal, AdminOverview, AdminUserDetail, AdminCryptoOrder, AdminLogRow,
   Perks, SnipeResult,
 } from '../types'
 import { PERKS, RESETS, type PerkId, type ResetKind } from '../shop/perks'
@@ -43,6 +43,10 @@ interface DB {
   paypal_orders?: (Omit<PaypalOrder, 'missing'> & { user_id: string })[]
   paypal_payments?: PPRow[]
   paypal_emails?: Record<string, string>
+  referral_codes?: Record<string, string> // user id -> code
+  referrals?: { referrer_id: string; username: string; joined_at: string; qualified_at: string | null; epic: boolean; discord: boolean }[]
+  referral_rewards?: Record<string, number[]>
+  free_spins?: Record<string, Record<string, number>>
 }
 type PPRow = { txn_id: string; amount: number; currency: string; ff: boolean; memo: string | null; email: string; paid_at: string
   state: 'unclaimed' | 'counted' | 'held'; rule: 'paid' | 'part' | 'extra' | null; order_id: string | null }
@@ -969,7 +973,10 @@ export class LocalBackend implements Backend {
     const total = slots.reduce((a, s) => a + s.weight, 0)
     let roll = Math.random() * total
     const hit = slots.find((s) => (roll -= s.weight) < 0) ?? slots[slots.length - 1]
-    this.tx(me.id, -w.price, 'shop', null, 'Spin: ' + w.name)
+    const free = ((this.db.free_spins ??= {})[me.id] ??= {})
+    const usedFree = (free[w.id] ?? 0) > 0
+    if (usedFree) free[w.id] -= 1
+    else this.tx(me.id, -w.price, 'shop', null, 'Spin: ' + w.name)
     const name = itemById(hit.item)!.name
     let result: 'won' | 'lost' | 'refund' = 'won'
     if (this.owned(me.id).includes(hit.item)) {
@@ -979,7 +986,63 @@ export class LocalBackend implements Backend {
       this.notify(me.id, `You won ${name} from the ${w.name}!`, '/dashboard?tab=locker')
     }
     this.save()
-    return { item: hit.item, result, refund: result === 'refund' ? w.ownedRefund : 0 }
+    return { item: hit.item, result, refund: result === 'refund' ? w.ownedRefund : 0, free: usedFree }
+  }
+
+  // ---------- referrals (demo: friends are simulated) ----------
+  async referralGenerate() {
+    const me = this.requireUser()
+    const codes = (this.db.referral_codes ??= {})
+    codes[me.id] ??= uid().replace(/-/g, '').slice(0, 10).toUpperCase()
+    this.save()
+    return codes[me.id]
+  }
+  async referralAttach() { return false }
+  private referralGrant(userId: string) {
+    const n = (this.db.referrals ?? []).filter((r) => r.referrer_id === userId && r.qualified_at).length
+    const got = ((this.db.referral_rewards ??= {})[userId] ??= [])
+    if (n >= 1 && !got.includes(1)) {
+      got.push(1); const p = ((this.db.user_perks ??= {})[userId] ??= { snipes: 0, antisnipes: 0, shields: 0 }); p.snipes += 5
+      this.notify(userId, 'Referral reward: 1 friend qualified, +5 Snipes!', '/referrals')
+    }
+    if (n >= 3 && !got.includes(3)) {
+      got.push(3); this.tx(userId, 50, 'bonus', null, 'Referral reward: 3 friends')
+      this.notify(userId, 'Referral reward: 3 friends qualified, +0.50 tokens!', '/referrals')
+    }
+    if (n >= 5 && !got.includes(5)) {
+      got.push(5); const f = ((this.db.free_spins ??= {})[userId] ??= {}); f.wheel_legend = (f.wheel_legend ?? 0) + 1
+      this.notify(userId, 'Referral reward: 5 friends qualified, 1 free Legend Wheel spin!', '/shop')
+    }
+  }
+  async myReferrals(): Promise<ReferralInfo> {
+    const me = this.requireUser()
+    const list = (this.db.referrals ?? []).filter((r) => r.referrer_id === me.id)
+    return structuredClone({
+      code: this.db.referral_codes?.[me.id] ?? null,
+      waiting: list.filter((r) => !r.qualified_at).length, qualified: list.filter((r) => r.qualified_at).length,
+      rewards: [...(this.db.referral_rewards?.[me.id] ?? [])].sort((a, b) => a - b),
+      friends: list.map((r) => ({ username: r.username, avatar: null, joined_at: r.joined_at, qualified_at: r.qualified_at, epic: r.epic, discord: r.discord })).reverse(),
+    })
+  }
+  async myFreeSpins() {
+    const id = this.sessionId()
+    return id ? Object.fromEntries(Object.entries(this.db.free_spins?.[id] ?? {}).filter(([, n]) => n > 0)) : {}
+  }
+  async referralSimulate(qualified: boolean) {
+    const me = this.requireUser()
+    if (!this.db.referral_codes?.[me.id]) fail('Generate your referral link first.')
+    const list = (this.db.referrals ??= [])
+    const pending = list.find((r) => r.referrer_id === me.id && !r.qualified_at)
+    if (qualified && pending) {
+      Object.assign(pending, { qualified_at: now(), epic: true, discord: true })
+      this.notify(me.id, `${pending.username} joined with your link and linked Discord and Epic Games: qualified friend!`, '/referrals')
+    } else {
+      const r = { referrer_id: me.id, username: `Friend${list.length + 1}`, joined_at: now(), qualified_at: qualified ? now() : null, epic: qualified, discord: qualified }
+      list.push(r)
+      if (qualified) this.notify(me.id, `${r.username} joined with your link and linked Discord and Epic Games: qualified friend!`, '/referrals')
+    }
+    this.referralGrant(me.id)
+    this.save()
   }
 
   async giftSearch(itemId: string, query: string) {
