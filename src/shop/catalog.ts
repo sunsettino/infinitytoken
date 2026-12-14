@@ -182,10 +182,9 @@ export const byRarity = <T extends { rarity: Rarity; price: number }>(items: T[]
     .sort((a, b) => RARITY_RANK[a.it.rarity] - RARITY_RANK[b.it.rarity] || Number(a.it.price === 0) - Number(b.it.price === 0) || a.i - b.i)
     .map((x) => x.it)
 
-/** Shown under "All" before "Show all": 12 avatars, the newest specials plus a few of each top rarity and a free one. */
+/** Shown under "All" before "Show all": 12 avatars, the 7 newest specials plus a few of each top rarity and a free one (fan avatars only under "Show all"). */
 export const FEATURED_AVATARS: AvatarItem[] = byRarity([
-  ...SPECIAL_AVATARS.slice(-5).reverse(),
-  ...FAN_AVATARS.slice(-2).reverse(),
+  ...SPECIAL_AVATARS.slice(-7).reverse(),
   ...AVATARS.filter((a) => a.rarity === 'legendary').slice(0, 1),
   ...AVATARS.filter((a) => a.rarity === 'mythic').slice(0, 2),
   ...AVATARS.filter((a) => a.rarity === 'epic').slice(0, 1),
