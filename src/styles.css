@@ -293,7 +293,19 @@ input[type="checkbox"]:disabled { cursor: default; opacity: .5; }
 .wallet-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 16px; }
 .wallet-grid > * { min-width: 0; }
 .wallet-grid .card + .card { margin-top: 0; }
-.balance-card { display: flex; flex-direction: column; justify-content: center; }
+.balance-card { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: center; gap: 6px; isolation: isolate;
+  background: radial-gradient(120% 90% at 100% 0%, #ffcf5a26, transparent 55%), radial-gradient(90% 80% at 0% 100%, #c6ff3d14, transparent 60%), var(--surface);
+  border-color: #ffcf5a55; box-shadow: 0 0 0 1px #ffcf5a1a inset, 0 18px 40px -26px #ffb547; }
+.bal-watermark { position: absolute; right: -34px; top: -30px; z-index: -1; opacity: .14; transform: rotate(-14deg); filter: blur(.3px); }
+.bal-chip { align-self: flex-start; display: inline-flex; align-items: center; gap: 7px; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase;
+  color: #ffd86b; padding: 4px 10px; border-radius: 999px; background: #ffcf5a18; border: 1px solid #ffcf5a44; }
+.bal-chip i { width: 7px; height: 7px; border-radius: 50%; background: var(--cash); box-shadow: 0 0 8px var(--cash); }
+.bal-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
+.bal-stats > div { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 10px; background: #0b0d14aa; border: 1px solid var(--line); min-width: 0; }
+.bal-stats small { font-size: 10px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.bal-stats b { font-size: 14px; white-space: nowrap; }
+.bal-stats em { font-style: normal; font-size: 10px; color: #8fc6ff; }
+.bal-net { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; padding-top: 8px; border-top: 1px dashed var(--line); margin-top: 4px; }
 .balance-big { font-family: var(--head); font-size: 44px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
 .table { width: 100%; border-collapse: collapse; font-size: 14px; }

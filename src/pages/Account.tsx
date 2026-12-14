@@ -92,15 +92,29 @@ export function Wallet() {
   const [addr, setAddr] = useState('')
   const { data: withdrawals, reload: reloadWd } = useLive(() => api.myWithdrawals(), [me?.id], [] as Withdrawal[])
   const { busy, run } = useAction()
+  // totals for the balance card (deposits incl. token purchases, match winnings, paid / in-review withdrawals)
+  const sums = {
+    deposited: txs.filter((t) => t.type === 'deposit' && t.amount > 0).reduce((a, t) => a + t.amount, 0),
+    won: txs.filter((t) => t.type === 'payout').reduce((a, t) => a + t.amount, 0),
+    withdrawn: withdrawals.filter((w) => w.status === 'paid').reduce((a, w) => a + w.amount, 0),
+    pending: withdrawals.filter((w) => w.status === 'pending').reduce((a, w) => a + w.amount, 0),
+  }
   if (!me) return null
   return (
     <>
       <div className="page-head"><div><h1>Wallet</h1><p className="muted">Your tokens, withdrawals and every transaction. 1 token = €1.</p></div></div>
       <div className="wallet-grid">
         <div className="card balance-card">
-          <small className="muted">Available balance</small>
-          <div className="balance-big cash"><Tok v={me.balance} /></div>
-          <small className="muted">Lifetime net earnings: <Tok v={me.earnings} /></small>
+          <TokenIcon size={150} className="bal-watermark" />
+          <span className="bal-chip"><i /> Available balance</span>
+          <div className="balance-big cash"><Tok v={me.balance} size={40} /></div>
+          <small className="muted">≈ €{(me.balance / 100).toFixed(2)} · 1 token = €1</small>
+          <div className="bal-stats">
+            <div><small>Deposited</small><b><Tok v={sums.deposited} size={13} /></b></div>
+            <div><small>Winnings</small><b className="cash"><Tok v={sums.won} size={13} /></b></div>
+            <div><small>Withdrawn</small><b><Tok v={sums.withdrawn} size={13} /></b>{sums.pending > 0 && <em><Tok v={sums.pending} size={10} /> in review</em>}</div>
+          </div>
+          <div className="bal-net"><span className="muted">Lifetime net earnings</span><b className={me.earnings >= 0 ? 'cash' : 'neg'}><Tok v={me.earnings} signed size={14} /></b></div>
         </div>
         <div className="card">
           <h3>Get tokens</h3>

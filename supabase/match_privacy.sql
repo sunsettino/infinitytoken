@@ -42,7 +42,8 @@ left join lateral (
   select
     jsonb_agg(jsonb_build_object(
       'user_id', mp.user_id, 'side', mp.side, 'paid_by', mp.paid_by, 'take_win', mp.take_win,
-      'username', pr.username, 'epic_name', pr.epic_name, 'avatar', pr.avatar, 'decoration', pr.decoration
+      'username', pr.username, 'epic_name', pr.epic_name, 'avatar', pr.avatar, 'decoration', pr.decoration,
+      'title', pr.title, 'title_text', pr.title_text, 'title_color', pr.title_color, 'title_glow', pr.title_glow
     ) order by mp.side, pr.username) as players,
     jsonb_agg(jsonb_build_object('side', mp.side) order by mp.side) as hidden,   -- how many, not who
     array_agg(mp.user_id) as ids

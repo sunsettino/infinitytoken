@@ -79,6 +79,11 @@ export interface MatchPlayer {
   take_win: boolean
   avatar?: string | null
   decoration?: string | null
+  /** equipped title (tag under the name) */
+  title?: string | null
+  title_text?: string | null
+  title_color?: string | null
+  title_glow?: boolean | null
 }
 
 export interface Match {

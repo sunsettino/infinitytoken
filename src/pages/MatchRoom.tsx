@@ -14,6 +14,7 @@ import { PlayerCard } from '../PlayerCard'
 import { Tok } from '../token'
 import { STICKERS, stickerById } from '../shop/catalog'
 import { StickerArt } from '../shop/stickerArt'
+import { TitleText, resolveTitle } from '../shop/title'
 
 const I = {
   globe: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18',
@@ -77,6 +78,7 @@ function TeamBlock({ title, players, side, m, name, teamId, hidden, onStats }: {
                 <Link to={`/u/${p.username}`} className="tb-name">{p.username}</Link>
                 <button type="button" className="icon-btn mini" aria-label={`Statistics of ${p.username}`} title="Statistics" onClick={() => onStats(p.user_id)}><Ico d={I.chart} size={14} /></button>
               </div>
+              <TitleText look={resolveTitle(p)} size={12} className="tb-ptitle" />
               <div className="tb-epic"><EpicLogo size={11} /><span>{p.epic_name || '—'}</span>{p.epic_name && <CopyButton text={p.epic_name} label="Epic name" />}</div>
               {p.paid_by && p.paid_by !== p.user_id && (
                 <small className="covered">covered by {players.find((x) => x.user_id === p.paid_by)?.username ?? 'teammate'}{p.take_win ? ' · takes win' : ''}</small>

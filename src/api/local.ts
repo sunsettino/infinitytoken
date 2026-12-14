@@ -162,7 +162,7 @@ export class LocalBackend implements Backend {
   private hydrate(m: MatchRow): Match {
     const players: MatchPlayer[] = this.db.match_players.filter((p) => p.match_id === m.id).map((p) => {
       const u = this.user(p.user_id)
-      return { user_id: u.id, username: u.username, epic_name: u.epic_name, avatar: u.avatar ?? null, decoration: u.decoration ?? null, side: p.side, paid_by: p.paid_by ?? null, take_win: !!p.take_win }
+      return { user_id: u.id, username: u.username, epic_name: u.epic_name, avatar: u.avatar ?? null, decoration: u.decoration ?? null, title: u.title ?? null, title_text: u.title_text ?? null, title_color: u.title_color ?? null, title_glow: u.title_glow ?? null, side: p.side, paid_by: p.paid_by ?? null, take_win: !!p.take_win }
     })
     return { ...m, players }
   }
