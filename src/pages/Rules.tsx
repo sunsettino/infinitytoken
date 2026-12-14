@@ -63,12 +63,24 @@ export default function Rules() {
         </table>
       </div>
       <h3>How do I buy tokens?</h3>
-      <p>In <b>Shop → Tokens</b> pick a pack and pay with <b>USDC on the Solana network</b> (from Phantom, Solflare or an exchange such as Binance or Coinbase).
-        You get your own payment address and the exact amount, updated live. Tokens arrive automatically, usually in under a minute after the payment reaches our wallet.</p>
-      <h3>What if I send the wrong amount, network or address?</h3>
-      <p>Crypto payments can't be reversed, so mistakes are <b>not refunded</b>. Another network or token, or another address: the money is lost.
-        <b>Too little:</b> nothing is credited until you send the rest to the same address (payments add up). <b>Too much:</b> you get only the tokens you ordered, the extra is kept.
-        Payments under 1 USDC are lost. Details in the <Link to="/terms" className="link">Terms of Service</Link>.</p>
+      <p>In <b>Shop → Tokens</b> choose <b>PayPal</b> or <b>USDC</b>, then pick a pack (1 token = €1).</p>
+      <ul>
+        <li><b>PayPal:</b> send the exact price in euros to the paypal.me shown at checkout as <b>Friends &amp; Family</b>, with <b>no note</b>.
+          Then type the email of the PayPal account you paid from. Tokens arrive automatically, usually within a minute.</li>
+        <li><b>USDC on the Solana network</b> (from Phantom, Solflare or an exchange such as Binance or Coinbase): you get your own payment address and the exact amount, updated live.
+          Tokens arrive automatically, usually in under a minute after the payment reaches our wallet.</li>
+      </ul>
+      <h3>What if I pay the wrong amount or the wrong way?</h3>
+      <p>Mistakes are <b>not refunded</b>. <b>Too little:</b> nothing is credited until the rest arrives (payments add up). <b>Too much:</b> you get only the tokens of your pack, the extra is kept.</p>
+      <ul>
+        <li><b>PayPal:</b> send the rest from the <b>same PayPal account</b>. Payments sent as Goods &amp; Services, in another currency or to another account are held for a staff check.
+          A PayPal email can be used by one ClutchVS account only.</li>
+        <li><b>USDC:</b> send the rest to the <b>same address</b>. Another network or token, or another address: the money is lost. Payments under 1 USDC are lost.</li>
+      </ul>
+      <p>Details in the <Link to="/terms" className="link">Terms of Service</Link>.</p>
+      <h3>How do referrals work?</h3>
+      <p>In <b>Referrals</b> generate your link and share it. A friend counts once they've created a new account from it and linked <b>Discord</b> and <b>Epic Games</b>.
+        Rewards arrive automatically: 1 friend = 5 Snipes, 3 friends = 0.50 tokens, 5 friends = 1 free Legend Wheel spin.</p>
       <h3>Is there a minimum entry or withdrawal?</h3>
       <p>Every match has an entry fee of at least <Tok v={MIN_ENTRY} />. Withdrawals start from <Tok v={MIN_WITHDRAW} />.</p>
       <h3>Which games are supported?</h3>
