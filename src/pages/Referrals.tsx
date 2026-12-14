@@ -19,7 +19,7 @@ const WheelGlyph = () => (
   </svg>
 )
 const LockGlyph = () => (
-  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
+  <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
 )
 
 type Milestone = { at: number; name: string; icon: ReactNode; color: string; soon?: boolean }
@@ -57,6 +57,7 @@ export default function Referrals() {
   }
   const q = data.qualified
   const next = MILESTONES.find((m) => !m.soon && q < m.at)
+  const stateOf = (m: Milestone) => (m.soon ? 'soon' : data.rewards.includes(m.at) || q >= m.at ? 'got' : next?.at === m.at ? 'next' : 'locked')
 
   return (
     <>
@@ -100,25 +101,38 @@ export default function Referrals() {
         <div><b>{data.rewards.length}<span className="muted">/3</span></b><small>Rewards unlocked</small></div>
       </section>
 
-      <section className="ref-pass">
-        <div className="ref-pass-head">
-          <h2>Your progress</h2>
-          <small className="muted"><b className="ref-count">{Math.min(q, 10)}/10</b> · {next ? `${next.at - q} more ${next.at - q === 1 ? 'friend' : 'friends'} for ${next.name}` : 'All rewards unlocked, more coming soon'}</small>
+      <section className="rp">
+        <div className="rp-head">
+          <div>
+            <h2>Your progress</h2>
+            <small className="muted">{next
+              ? <>Next reward: <b style={{ color: next.color }}>{next.name}</b> · {next.at - q} more {next.at - q === 1 ? 'friend' : 'friends'}</>
+              : 'All rewards unlocked, more coming soon'}</small>
+          </div>
+          <div className="rp-count" aria-label={`${q} qualified friends`}><b>{Math.min(q, 10)}</b><span>/10</span></div>
         </div>
-        <div className="ref-track" role="progressbar" aria-valuemin={0} aria-valuemax={10} aria-valuenow={q} aria-label="Qualified friends">
-          <div className="ref-track-bar"><i style={{ width: `${trackFill(q)}%` }} /></div>
+
+        <div className="rp-road" role="progressbar" aria-valuemin={0} aria-valuemax={10} aria-valuenow={q} aria-label="Qualified friends">
+          <div className="rp-rail"><i className="rp-fill" style={{ width: `${trackFill(q)}%` }} /></div>
+          {MILESTONES.map((m, i) => {
+            const st = stateOf(m)
+            return <span key={m.at} className={`rp-dot ${st}`} style={{ left: `${((i + 0.5) / MILESTONES.length) * 100}%`, ['--mc' as string]: m.color }}>{st === 'got' ? '✓' : m.at}</span>
+          })}
+          {me && <span className="rp-you" style={{ left: `${trackFill(q)}%` }}><Avatar name={me.username} size={26} avatar={me.avatar} /></span>}
         </div>
-        <ol className="ref-nodes">
-          {MILESTONES.map((m) => {
-            const got = data.rewards.includes(m.at) || (!m.soon && q >= m.at)
-            const isNext = next?.at === m.at
-            const state = m.soon ? 'soon' : got ? 'got' : isNext ? 'next' : 'locked'
+
+        <ol className="rp-cards">
+          {MILESTONES.map((m, i) => {
+            const st = stateOf(m)
+            const from = i === 0 ? 0 : MILESTONES[i - 1].at
             return (
-              <li key={m.at} className={`ref-node ${state}`} style={{ ['--mc' as string]: m.color }}>
-                <span className="ref-node-icon">{m.icon}{!got && !isNext && <span className="ref-lock"><LockGlyph /></span>}{got && <span className="ref-check">✓</span>}</span>
-                <small className="ref-node-at">{m.at} {m.at === 1 ? 'friend' : 'friends'}</small>
+              <li key={m.at} className={`rp-card ${st}`} style={{ ['--mc' as string]: m.color }}>
+                <span className="rp-glow" aria-hidden="true" />
+                <span className="rp-icon">{m.icon}</span>
                 <b>{m.name}</b>
-                <small className="ref-node-state">{m.soon ? 'Soon' : got ? 'Unlocked' : isNext ? `${m.at - q} more to invite` : 'Locked'}</small>
+                <small className="rp-at">{m.at} {m.at === 1 ? 'friend' : 'friends'}</small>
+                {st === 'next' && <span className="rp-mini" aria-hidden="true"><i style={{ width: `${Math.max(6, ((q - from) / (m.at - from)) * 100)}%` }} /></span>}
+                <span className="rp-pill">{st === 'got' ? '✓ Unlocked' : st === 'next' ? `${m.at - q} to go` : st === 'soon' ? 'Soon' : <><LockGlyph /> Locked</>}</span>
               </li>
             )
           })}
@@ -154,17 +168,6 @@ export default function Referrals() {
           )}
         </section>
       )}
-
-      <section className="ref-how">
-        <h2>How it works</h2>
-        <ol>
-          <li>Press <b>Generate referral</b> and share your link.</li>
-          <li>Your friend opens it and creates a <b>new</b> ClutchVS account.</li>
-          <li>They link <b>Discord</b> and <b>Epic Games</b> in their profile: now they count as a qualified friend.</li>
-          <li>Rewards land on your account by themselves: Snipes in your Upgrades, tokens on your balance, the Legend spin in the Shop wheels.</li>
-        </ol>
-        <p className="muted small">One invite per account. Your own accounts don't count: each Discord and Epic Games account can be linked to one ClutchVS account only.</p>
-      </section>
     </>
   )
 }
