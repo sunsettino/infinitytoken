@@ -1188,3 +1188,12 @@ a.acc-discord:hover { filter: brightness(1.15); box-shadow: 0 0 0 2px #5865f255;
   .pay-steps li:not(.now) span:last-child { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .pay-spinner, .pay-live i, .pay-done-icon { animation: none; } }
+
+/* pinned alert (payment incomplete) */
+.dot.dot-alert { background: var(--danger); box-shadow: 0 0 0 2px var(--bg), 0 0 10px var(--danger); animation: pay-blink 1.6s ease-in-out infinite; }
+.notif-group.pinned { color: #ff6b7d; }
+.notif-pinned { background: #ff4d6a14; border-left: 3px solid var(--danger); }
+.notif-pinned .notif-text { font-weight: 600; }
+.notif-pinned .notif-text b { color: #ff8a9a; }
+.notif-cta { align-self: flex-start; margin-top: 6px; }
+.toast.sticky { box-shadow: 0 14px 34px #000a, inset 3px 0 0 var(--kc), 0 0 0 1px color-mix(in srgb, var(--kc) 45%, transparent); }

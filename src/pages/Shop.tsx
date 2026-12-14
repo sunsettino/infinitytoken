@@ -12,7 +12,7 @@ import {
 import { TitleText, resolveTitle } from '../shop/title'
 import { isHexColor, titleProblem } from '../moderation'
 import { AvatarImg, AvatarSvgImage, decorationUrl } from '../shop/art'
-import type { CryptoQuote, CustomTitle, GiftTarget, SpinResult, WheelSlotRow, WheelsToday } from '../types'
+import type { CryptoOrder, CryptoQuote, CustomTitle, GiftTarget, SpinResult, WheelSlotRow, WheelsToday } from '../types'
 import { CryptoCheckout, PaymentRules, UsdcIcon, usdc } from '../checkout'
 import { LoginButton } from '../loginModal'
 import { Tok, TokenIcon } from '../token'
@@ -737,7 +737,19 @@ const POPULAR_PACK = 10
 
 function TokenShop() {
   const { me } = useAuth()
-  const [checkout, setCheckout] = useState<{ tokens: number } | null>(null)
+  const [checkout, setCheckout] = useState<{ tokens: number; order?: CryptoOrder } | null>(null)
+  // "Complete payment" links: /shop?tab=tokens&pay=10 opens that pack's checkout (same unfinished order)
+  const [sp, setSp] = useSearchParams()
+  useEffect(() => {
+    const n = Number(sp.get('pay'))
+    if (!me || !TOKEN_PACKS.includes(n)) return
+    // an unfinished order for that pack opens straight on the payment screen
+    api.cryptoOrders().catch(() => [] as CryptoOrder[]).then((list) => {
+      const o = list.find((x) => x.tokens === n && ['awaiting', 'confirming', 'underpaid'].includes(x.status))
+      setCheckout({ tokens: n, order: o })
+    })
+    const next = new URLSearchParams(sp); next.delete('pay'); setSp(next, { replace: true })
+  }, [sp, me]) // eslint-disable-line react-hooks/exhaustive-deps
   // live USDC price of every pack (refreshed every minute)
   const { data: quote, reload: reloadQuote } = useLive(() => api.cryptoQuote().catch(() => null), [], null as CryptoQuote | null)
   useEffect(() => { const t = setInterval(reloadQuote, 60_000); return () => clearInterval(t) }, [reloadQuote])
@@ -786,7 +798,7 @@ function TokenShop() {
         </details>
       </div>
 
-      {checkout && <CryptoCheckout tokens={checkout.tokens} quote={quote} onClose={close} />}
+      {checkout && <CryptoCheckout key={checkout.order?.id ?? checkout.tokens} tokens={checkout.tokens} quote={quote} initial={checkout.order ?? null} onClose={close} />}
     </>
   )
 }

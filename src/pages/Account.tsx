@@ -2,7 +2,7 @@ import { useRef, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api } from '../api'
 import { Avatar, Empty, MatchCard, identityHidden } from '../components'
-import { DEMO_MODE, MIN_WITHDRAW } from '../config'
+import { MIN_WITHDRAW } from '../config'
 import { ago, level, useAction, useAuth, useLive } from '../lib'
 import type { Profile as P, Transaction } from '../types'
 import { KindIcon, TX_META, txKind, txNote } from '../notify'
@@ -104,18 +104,14 @@ export function Wallet() {
           <h3>Get tokens</h3>
           <p className="muted small">1 token = €1. Buy token packs in the Shop.</p>
           <Link to="/shop?tab=tokens" className="btn btn-primary btn-block"><TokenIcon size={18} /> Buy tokens</Link>
-          {api.isDemo || DEMO_MODE ? (
+          {api.isDemo && (
             <>
-              <p className="muted small wallet-test">Test mode: add free test tokens to try matches. Real payments are not connected yet.</p>
+              <p className="muted small wallet-test">Local demo only: add free test tokens to try matches.</p>
               <div className="quick">{['5', '10', '25', '50'].map((v) => <button key={v} className={`chip-btn ${amount === v ? 'on' : ''}`} onClick={() => setAmount(v)}><Tok v={Number(v) * 100} /></button>)}</div>
               <button className="btn btn-ghost btn-block" disabled={busy} onClick={() => run(() => api.demoDeposit(Math.round(Number(amount) * 100)), 'Test tokens added')}>Add <Tok v={Number(amount) * 100} /> test tokens</button>
             </>
-          ) : (
-            <>
-              <p className="muted small wallet-test">Test tokens (only while test mode is enabled on the server).</p>
-              <button className="btn btn-ghost btn-block" disabled={busy} onClick={() => run(() => api.demoDeposit(1000), 'Test tokens added')}>Add <Tok v={1000} /> test tokens</button>
-            </>
           )}
+          {!api.isDemo && <p className="muted small wallet-test">Pay with USDC on the Solana network. Tokens arrive automatically once your payment reaches our wallet.</p>}
         </div>
         <form className="card form" onSubmit={(e: FormEvent) => { e.preventDefault(); run(() => api.requestWithdraw(Math.round(Number(wd) * 100)), 'Withdrawal requested').then((ok) => ok && setWd('')) }}>
           <h3>Withdraw</h3>

@@ -6,7 +6,7 @@ import { ago, prizeFor, useAuth, useLive, useToast } from './lib'
 import { KindIcon, NOTIF_META, notifKind, notifText } from './notify'
 import { itemById } from './shop/catalog'
 import { AvatarImg, DecorationLayer } from './shop/art'
-import { isStaff, type Match, type Notification, type Role } from './types'
+import { isStaff, type CryptoOrder, type Match, type Notification, type Role } from './types'
 import { Select } from './ui/Select'
 import { LoginButton, useLogin } from './loginModal'
 import { ModeArt } from './modeArt'
@@ -47,6 +47,10 @@ function Bell() {
   const ref = useRef<HTMLDivElement>(null)
   const { data, loading } = useLive(() => api.notifications(), [me?.id], [] as Notification[])
   const unread = data.filter((n) => !n.read).length
+  // pinned: payments that arrived short stay on top (and on the badge) until the rest is paid
+  const { data: orders } = useLive(() => (me ? api.cryptoOrders().catch(() => []) : Promise.resolve([])), [me?.id], [] as CryptoOrder[])
+  const pinned = orders.filter((o) => o.status === 'underpaid')
+  const badge = unread + pinned.length
   const markAll = useCallback(() => { if (data.some((n) => !n.read)) api.markNotificationsRead().catch(() => {}) }, [data])
   // unread ones are highlighted while the panel is open and marked read when it closes
   const close = useCallback(() => { if (open) markAll(); setOpen(false) }, [open, markAll])
@@ -69,7 +73,8 @@ function Bell() {
     if (!fresh.length) return
     fresh.slice(0, 3).reverse().forEach((n) => {
       const m = NOTIF_META[notifKind(n)]
-      toast(notifText(n.text), 'info', { title: m.label, icon: m.icon, color: m.color, link: n.link || undefined })
+      const alert = notifKind(n) === 'alert' // important: red, stays until closed
+      toast(notifText(n.text), alert ? 'err' : 'info', { title: m.label, icon: m.icon, color: m.color, link: n.link || undefined, ms: alert ? 0 : undefined })
     })
     setRing(true)
     const t = setTimeout(() => setRing(false), 1200)
@@ -92,9 +97,9 @@ function Bell() {
   }
   return (
     <div className="bell" ref={ref}>
-      <button className={`icon-btn ${ring ? 'ring' : ''} ${open ? 'on' : ''}`} onClick={() => (open ? close() : setOpen(true))} aria-label={`Notifications${unread ? `, ${unread} unread` : ''}`} aria-expanded={open}>
+      <button className={`icon-btn ${ring ? 'ring' : ''} ${open ? 'on' : ''}`} onClick={() => (open ? close() : setOpen(true))} aria-label={`Notifications${unread ? `, ${unread} unread` : ''}${pinned.length ? `, ${pinned.length} incomplete payment${pinned.length > 1 ? 's' : ''}` : ''}`} aria-expanded={open}>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></svg>
-        {unread > 0 && <span className="dot">{unread > 9 ? '9+' : unread}</span>}
+        {badge > 0 && <span className={`dot ${pinned.length ? 'dot-alert' : ''}`}>{badge > 9 ? '9+' : badge}</span>}
       </button>
       {open && (
         <div className="dropdown notif-list">
@@ -104,7 +109,21 @@ function Bell() {
             {unread > 0 && <button className="notif-readall" onClick={() => { markAll(); setOpen(false) }}>Mark all read</button>}
           </div>
           <div className="notif-scroll">
-            {data.length === 0 && (
+            {pinned.length > 0 && <div className="notif-group pinned">📌 Pinned</div>}
+            {pinned.map((o) => {
+              const missing = Math.max(0, Math.ceil((o.quote_usdc - o.received_usdc) * 100 - 1e-9) / 100)
+              return (
+                <div key={o.id} className="notif notif-pinned" role="alert">
+                  <KindIcon icon={NOTIF_META.alert.icon} color={NOTIF_META.alert.color} />
+                  <span className="notif-main">
+                    <span className="notif-text">Payment incomplete: <b>{missing.toFixed(2)} USDC missing</b></span>
+                    <small>We received {o.received_usdc.toFixed(2)} of {o.quote_usdc.toFixed(2)} USDC for {o.tokens} tokens. Send the rest to the same address.</small>
+                    <Link to={`/shop?tab=tokens&pay=${o.tokens}`} className="btn btn-danger btn-sm notif-cta" onClick={close}>Complete payment</Link>
+                  </span>
+                </div>
+              )
+            })}
+            {data.length === 0 && pinned.length === 0 && (
               <div className="notif-empty">
                 <KindIcon icon={NOTIF_META.info.icon} color="#7c5cff" size={44} />
                 <b>You're all caught up</b>

@@ -14,7 +14,7 @@ create table if not exists public.settings (
 );
 insert into public.settings(key, value) values
   ('platform_fee', '0.10'),
-  ('demo_deposits', 'true'),      -- set to false when real payments go live
+  ('demo_deposits', 'false'),     -- real payments are live: no free test tokens
   ('welcome_bonus', '2500')       -- cents given at signup while demo_deposits = true
 on conflict (key) do nothing;
 
@@ -610,9 +610,8 @@ end $$;
 create or replace function public.demo_deposit(p_amount bigint) returns void
 language plpgsql security definer set search_path = public as $$
 begin
-  if (_setting('demo_deposits'))::text <> 'true' then raise exception 'Test deposits are disabled.'; end if;
-  if p_amount <= 0 or p_amount > 100000 then raise exception 'Invalid amount.'; end if;
-  perform _tx(_uid(), p_amount, 'deposit', null, 'Test deposit (fake money)');
+  -- test mode is over: tokens are bought with real payments only
+  raise exception 'Test deposits are disabled.';
 end $$;
 
 create or replace function public.request_withdraw(p_amount bigint) returns void

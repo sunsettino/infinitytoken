@@ -704,9 +704,9 @@ export class LocalBackend implements Backend {
     if (rule === 'paid') { o.status = 'paid'; o.paid_at = now() } else if (rule === 'part') o.status = 'underpaid'
     if (rule === 'paid') {
       this.tx(me.id, cents, 'deposit', null, `USDC payment: ${total} USDC (${o.tokens} token pack)`)
-      this.notify(me.id, `Payment received: +${o.tokens} tokens credited.`, '/shop?tab=tokens')
+      this.notify(me.id, `Payment received: +${o.tokens} tokens credited.`, '/dashboard?tab=wallet')
     } else if (rule === 'part') {
-      this.notify(me.id, `Received ${total} of ${o.quote_usdc} USDC for ${o.tokens} tokens: send ${(Math.ceil((o.quote_usdc - total) * 100) / 100).toFixed(2)} USDC more to the same address to complete it.`, '/shop?tab=tokens')
+      this.notify(me.id, `Payment incomplete: ${(Math.ceil((o.quote_usdc - total) * 100) / 100).toFixed(2)} USDC missing. We received ${total} of ${o.quote_usdc} USDC: send the rest to the same address to get your ${o.tokens} tokens.`, `/shop?tab=tokens&pay=${o.tokens}`)
     } else {
       this.notify(me.id, `Extra payment of ${usdc} USDC received for an order that was already paid: nothing more is credited.`, '/shop?tab=tokens')
     }

@@ -5,7 +5,7 @@ import type { Notification, Transaction } from './types'
  * Notification + transaction look: an icon and a colour per kind.
  * The server only stores text + link, so the kind is read from them (no DB change needed).
  */
-export type NotifKind = 'win' | 'loss' | 'match' | 'cancel' | 'dispute' | 'gift' | 'prize' | 'team' | 'wallet' | 'staff' | 'info'
+export type NotifKind = 'alert' | 'win' | 'loss' | 'match' | 'cancel' | 'dispute' | 'gift' | 'prize' | 'team' | 'wallet' | 'staff' | 'info'
 
 const P = (d: ReactNode) => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>
@@ -33,6 +33,7 @@ export const ICONS = {
 }
 
 export const NOTIF_META: Record<NotifKind, { icon: ReactNode; color: string; label: string }> = {
+  alert: { icon: ICONS.alert, color: '#ff4d6a', label: 'Action needed' },
   win: { icon: ICONS.trophy, color: '#c6ff3d', label: 'Victory' },
   loss: { icon: ICONS.down, color: '#ff6b7d', label: 'Match lost' },
   match: { icon: ICONS.swords, color: '#7c5cff', label: 'Match' },
@@ -48,6 +49,7 @@ export const NOTIF_META: Record<NotifKind, { icon: ReactNode; color: string; lab
 
 export function notifKind(n: Pick<Notification, 'text' | 'link'>): NotifKind {
   const t = n.text.toLowerCase()
+  if (t.startsWith('payment incomplete')) return 'alert'
   if (t.startsWith('victory')) return 'win'
   if (t.startsWith('match lost')) return 'loss'
   if (t.includes('cancelled')) return 'cancel'

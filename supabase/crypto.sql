@@ -1,5 +1,5 @@
 -- Token purchases with USDC on Solana through CryptAPI.
--- Safe to run again. Latest version: supabase/migrations/036_crypto_rules.sql.
+-- Safe to run again. Latest version: supabase/migrations/037_live_mode.sql.
 --
 -- How a payment is trusted (nothing a user or a fake webhook sends is believed):
 --   1. the "crypto" Edge Function asks CryptAPI for a unique deposit address per order (forwarding to the site wallet);
@@ -132,11 +132,12 @@ begin
   if v_rule = 'paid' then
     perform _tx(o.user_id, v_cents, 'deposit', null,
       'USDC payment: ' || trim_scale(v_total)::text || ' USDC (' || o.tokens || ' token pack)');
-    perform _notify(o.user_id, 'Payment received: +' || o.tokens || ' tokens credited.', '/shop?tab=tokens');
+    perform _notify(o.user_id, 'Payment received: +' || o.tokens || ' tokens credited.', '/dashboard?tab=wallet');
   elsif v_rule = 'part' then
     v_missing := ceil((o.quote_usdc - v_total) * 100) / 100;
-    perform _notify(o.user_id, 'Received ' || trim_scale(v_total)::text || ' of ' || trim_scale(o.quote_usdc)::text
-      || ' USDC for ' || o.tokens || ' tokens: send ' || trim_scale(v_missing)::text || ' USDC more to the same address to complete it.', '/shop?tab=tokens');
+    perform _notify(o.user_id, 'Payment incomplete: ' || to_char(v_missing, 'FM999999990.00') || ' USDC missing. We received '
+      || trim_scale(v_total)::text || ' of ' || trim_scale(o.quote_usdc)::text || ' USDC: send the rest to the same address to get your '
+      || o.tokens || ' tokens.', '/shop?tab=tokens&pay=' || o.tokens);
   else
     perform _notify(o.user_id, 'Extra payment of ' || trim_scale(p_value)::text || ' USDC received for an order that was already paid: nothing more is credited.', '/shop?tab=tokens');
   end if;

@@ -44,7 +44,7 @@ export const useAuth = () => useContext(AuthContext)
 
 // ---------- toasts ----------
 export type ToastKind = 'ok' | 'err' | 'info'
-export interface ToastOpts { title?: string; icon?: ReactNode; color?: string; link?: string; ms?: number }
+export interface ToastOpts { title?: string; icon?: ReactNode; color?: string; link?: string; /** 0 = sticky */ ms?: number }
 interface Toast extends ToastOpts { id: number; text: string; kind: ToastKind; ms: number }
 type Push = (text: string, kind?: ToastKind, opts?: ToastOpts) => void
 const ToastContext = createContext<Push>(() => {})
@@ -61,7 +61,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     const id = Date.now() + Math.random()
     const ms = opts.ms ?? (kind === 'err' ? 6000 : kind === 'info' ? 7000 : 3500)
     setToasts((t) => [...t.slice(-3), { id, text, kind, ms, ...opts }]) // max 4 on screen
-    setTimeout(() => close(id), ms)
+    if (ms > 0) setTimeout(() => close(id), ms) // ms 0 = stays until closed (important alerts)
   }, [close])
   return (
     <ToastContext.Provider value={push}>
@@ -72,7 +72,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           const color = t.color ?? look.color
           const open = t.link ? () => { close(t.id); nav(t.link!) } : undefined
           return (
-            <div key={t.id} className={`toast toast-${t.kind} ${open ? 'clickable' : ''}`} style={{ ['--kc' as string]: color, ['--ms' as string]: `${t.ms}ms` }}
+            <div key={t.id} className={`toast toast-${t.kind} ${open ? 'clickable' : ''} ${t.ms > 0 ? '' : 'sticky'}`} style={{ ['--kc' as string]: color, ['--ms' as string]: `${t.ms}ms` }}
               onClick={open} onKeyDown={open && ((e) => { if (e.key === 'Enter') open() })} role={open ? 'link' : undefined} tabIndex={open ? 0 : undefined}>
               <span className="kind-icon" style={{ width: 32, height: 32 }}>{t.icon ?? look.icon}</span>
               <div className="toast-body">
@@ -80,7 +80,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 <span>{t.text}</span>
               </div>
               <button className="toast-x" aria-label="Dismiss" onClick={(e) => { e.stopPropagation(); close(t.id) }}>×</button>
-              <i className="toast-bar" aria-hidden="true" />
+              {t.ms > 0 && <i className="toast-bar" aria-hidden="true" />}
             </div>
           )
         })}

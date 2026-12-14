@@ -60,7 +60,7 @@ npm run dev
 - **Regole**: i pagamenti allo stesso indirizzo si sommano; quando il totale raggiunge l'importo (±1%) si accredita il pacchetto, una volta sola. Troppo poco = niente finché non arriva la differenza; troppo = solo il pacchetto (nessun rimborso).
 - **Setup** (una volta):
   1. Verifica il dominio `clutchvs.com` su <https://cryptapi.io/verify_domain/> (metodo file: il valore va in `public/.well-known/cryptapi-verification.txt`).
-  2. SQL Editor: esegui `supabase/migrations/036_crypto_rules.sql` (include la 035) (tabelle + controllo automatico ogni minuto con pg_cron).
+  2. SQL Editor: esegui `supabase/migrations/037_live_mode.sql` (include 035/036 e spegne la modalità test) (tabelle + controllo automatico ogni minuto con pg_cron).
   3. Edge Functions → Deploy a new function → Via Editor, nome **`crypto`**, incolla `supabase/functions/crypto/index.ts`, **Verify JWT OFF**.
   4. (Opzionale) secret `SOLANA_RPC_URL` con un RPC tuo (Helius/QuickNode) se quelli pubblici rallentano.
 
