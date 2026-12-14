@@ -91,6 +91,8 @@ export const SPECIAL_AVATARS: AvatarItem[] = [
   special('twilight-sparkle', '4b207a', 'Twilight Sparkle'), special('jake', '2c358f', 'Jake the Dog'), special('perry', '0d6e73', 'Perry the Platypus'),
   special('rick', '4f257a', 'Rick Sanchez'), special('charlie', '263583', 'Charlie'), special('stewie', '00338d', 'Stewie Griffin'),
   special('kaneki', '7e9ab3', 'Ken Kaneki'), special('rabbid', '481a92', 'Rabbid'),
+  special('venom', '340412', 'Venom'), special('goblin', '471275', 'Goblin'), special('silver-surfer', '1a1a1a', 'Silver Surfer'),
+  special('baldwin-iv', '262b31', 'Baldwin IV'), special('achilles', '582816', 'Achilles'),
 ]
 
 export const AVATARS: AvatarItem[] = [...GENERATED_AVATARS, ...SPECIAL_AVATARS]
