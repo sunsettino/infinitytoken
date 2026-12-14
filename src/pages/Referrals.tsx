@@ -90,7 +90,6 @@ export default function Referrals() {
           ) : (
             <button className="btn ref-gen" disabled={busy} onClick={generate}>{busy ? 'Generating…' : 'Generate referral'}</button>
           )}
-          {data.code && <small className="muted">Your link never changes. Rewards arrive automatically.</small>}
         </div>
       </section>
       {error && <p className="form-error">{error}</p>}
