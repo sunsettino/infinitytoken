@@ -15,7 +15,8 @@ export function Lobby() {
   const { me } = useAuth()
   const size = Number(sp.get('size') || 0)
   const region = sp.get('region') || ''
-  const status = (sp.get('status') || 'open') as MatchStatus | 'active'
+  // the Matches section lists only open and live matches; finished ones stay visible on players' profiles
+  const status: MatchStatus = sp.get('status') === 'in_progress' ? 'in_progress' : 'open'
   const { data, loading, error } = useLive(
     () => api.listMatches({ game: 'fortnite', team_size: size || undefined, region: region || undefined, status }),
     [size, region, status], [],
@@ -50,7 +51,7 @@ export function Lobby() {
         </div>
         <Select ariaLabel="Region" value={region} onChange={(v) => setParam('region', v)} options={[{ value: '', label: 'All regions' }, ...opts(REGIONS)]} />
         <Select ariaLabel="Status" value={status} onChange={(v) => setParam('status', v === 'open' ? '' : v)}
-          options={[{ value: 'open', label: 'Open', color: '#c6ff3d' }, { value: 'in_progress', label: 'Live', color: '#35d0ff' }, { value: 'completed', label: 'Completed', color: '#8c93a8' }]} />
+          options={[{ value: 'open', label: 'Open', color: '#c6ff3d' }, { value: 'in_progress', label: 'Live', color: '#35d0ff' }]} />
       </div>
       {error && <p className="form-error">{error}</p>}
       {loading && data.length === 0 ? <div className="loading">Loading matches…</div> : data.length === 0 ? (
