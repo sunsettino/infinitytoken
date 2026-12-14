@@ -9,7 +9,7 @@ import { KindIcon, TX_META, txKind, txNote } from '../notify'
 import { TitleText, resolveTitle } from '../shop/title'
 import { LiveTag } from '../live'
 import { Tok, TokenIcon } from '../token'
-import { TipButton, TipModal } from '../tip'
+import { TipButton } from '../tip'
 
 const PREVIEW = 10
 const PAGE_SIZE = 25
@@ -92,7 +92,6 @@ export function Wallet() {
   const [amount, setAmount] = useState('10')
   const [wd, setWd] = useState('')
   const [addr, setAddr] = useState('')
-  const [tipping, setTipping] = useState(false)
   const { data: withdrawals, reload: reloadWd } = useLive(() => api.myWithdrawals(), [me?.id], [] as Withdrawal[])
   const { busy, run } = useAction()
   // totals for the balance card (deposits incl. token purchases, match winnings, paid / in-review withdrawals)
@@ -131,12 +130,6 @@ export function Wallet() {
             </>
           )}
           {!api.isDemo && <p className="muted small wallet-test">Pay with USDC on the Solana network. Tokens arrive automatically once your payment reaches our wallet.</p>}
-        </div>
-        <div className="card tip-card">
-          <h3>Tip a player</h3>
-          <p className="muted small">Send tokens to another player, for a good match or just to say thanks. They arrive instantly.</p>
-          <button className="btn btn-tip btn-block" onClick={() => setTipping(true)}><TokenIcon size={18} /> Send a tip</button>
-          {tipping && <TipModal onClose={() => setTipping(false)} />}
         </div>
         <form className="card form" onSubmit={(e: FormEvent) => {
           e.preventDefault()

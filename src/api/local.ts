@@ -3,7 +3,7 @@
  * It mirrors the rules implemented in supabase/schema.sql so the UI behaves the same.
  * NOT secure — for trying the product only.
  */
-import { EPIC_UNLINK_PRICE, MAX_ENTRY, MIN_ENTRY, MIN_WITHDRAW, PLATFORM_FEE, XP_PLAY, XP_WIN, gameById, mapCode } from '../config'
+import { EPIC_UNLINK_PRICE, MAX_ENTRY, MIN_ENTRY, MIN_WITHDRAW, PLATFORM_FEE, TIP_FEE, XP_PLAY, XP_WIN, gameById, mapCode } from '../config'
 import type {
   CreateMatchInput, Match, MatchFilter, MatchMessage, MatchPlayer, Me, Notification, Profile,
   RegisterInput, Report, Team, TeamInvite, Transaction, TxType, CustomTitle, CryptoOrder, CryptoPayment, CryptoQuote, ReferralInfo, LiveStream, PaypalClaim, PaypalOrder, AdminPaypalOrder, Withdrawal, AdminOverview, AdminUserDetail, AdminCryptoOrder, AdminLogRow,
@@ -1088,9 +1088,10 @@ export class LocalBackend implements Backend {
     if (this.db.transactions.filter((t) => t.user_id === me.id && t.type === 'tip' && t.amount < 0 && Date.parse(t.created_at) > hourAgo).length >= 20) fail('You sent 20 tips in the last hour. Try again later.')
     if (me.balance < amount) fail("You don't have enough tokens for this tip.")
     const msg = (message ?? '').replace(/\s+/g, ' ').trim().slice(0, 80)
-    this.tx(me.id, -amount, 'tip', null, `Tip to ${to.username}${msg ? `: ${msg}` : ''}`)
-    this.tx(to.id, amount, 'tip', null, `Tip from ${me.username}${msg ? `: ${msg}` : ''}`)
-    this.notify(to.id, `💸 ${me.username} tipped you ${(amount / 100).toFixed(2)} tokens${msg ? `: "${msg}"` : '!'}`, '/dashboard?tab=wallet')
+    const fee = Math.round(amount * TIP_FEE), net = amount - fee
+    this.tx(me.id, -amount, 'tip', null, `Tip to ${to.username} (10% fee ${(fee / 100).toFixed(2)})${msg ? `: ${msg}` : ''}`)
+    this.tx(to.id, net, 'tip', null, `Tip from ${me.username}${msg ? `: ${msg}` : ''}`)
+    this.notify(to.id, `💸 ${me.username} tipped you ${(net / 100).toFixed(2)} tokens${msg ? `: "${msg}"` : '!'}`, '/dashboard?tab=wallet')
     this.save()
   }
 

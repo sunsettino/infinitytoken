@@ -82,8 +82,8 @@ export default function Rules() {
       <p>In <b>Referrals</b> generate your link and share it. A friend counts once they've created a new account from it and linked <b>Discord</b> and <b>Epic Games</b>.
         Rewards arrive automatically: 1 friend = 5 Snipes, 3 friends = 0.50 tokens, 5 friends = 1 free Legend Wheel spin.</p>
       <h3>Can I tip other players?</h3>
-      <p>Yes: press <b>Tip</b> on a player's card or profile, or <b>Send a tip</b> in your Wallet. From <Tok v={10} /> to <Tok v={50000} /> per tip, with an optional message.
-        Tips arrive instantly and can't be undone. They don't count in wins, earnings or leaderboards.</p>
+      <p>Yes: press <b>Tip</b> on a player's card or profile. From <Tok v={10} /> to <Tok v={50000} /> per tip, with an optional message.
+        A 10% fee applies: tip <Tok v={1000} /> and the player receives <Tok v={900} />. Tips arrive instantly and can't be undone. They don't count in wins, earnings or leaderboards.</p>
       <h3>Is there a minimum entry or withdrawal?</h3>
       <p>Every match has an entry fee of at least <Tok v={MIN_ENTRY} />. Withdrawals start from <Tok v={MIN_WITHDRAW} />.</p>
       <h3>Which games are supported?</h3>

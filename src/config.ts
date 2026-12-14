@@ -33,6 +33,8 @@ export const bannerUrl = (file: string) => `${import.meta.env.BASE_URL}banners/$
 
 /** Platform fee taken from every cash match pot (0.10 = 10%). Must match supabase/schema.sql */
 export const PLATFORM_FEE = 0.1
+/** fee on tips: the sender pays the amount, the receiver gets 90% (same as supabase/tips.sql) */
+export const TIP_FEE = 0.1
 /** XP given per match played / won */
 export const XP_PLAY = 10
 export const XP_WIN = 25

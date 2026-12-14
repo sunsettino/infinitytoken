@@ -1578,6 +1578,4 @@ h1 .live-tag { font-size: 12px; vertical-align: 4px; }
 .tip-sum { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; font-size: 13px; padding: 10px 12px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line); }
 .tip-sum .tok { justify-self: end; }
 .tip-modal .center { text-align: center; }
-.tip-card { display: flex; flex-direction: column; gap: 8px; }
-.tip-card .btn { margin-top: auto; }
 @media (max-width: 560px) { .profile-side { margin-left: 0; width: 100%; justify-content: space-between; } }

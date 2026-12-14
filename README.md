@@ -99,7 +99,7 @@ npm run dev
   deploy della funzione `twitch` (Verify JWT OFF); SQL `supabase/migrations/048_twitch.sql`.
 
 ## Tip tra giocatori
-Pulsante **Tip** sulla scheda giocatore e sul profilo, **Send a tip** nel Wallet. Da 0.10 a 500 token per tip, max 20 tip all'ora, messaggio facoltativo (80 caratteri, parole vietate nascoste).
+Pulsante **Tip** sulla scheda giocatore e sul profilo. Tassa del 10% (chi manda paga l'importo, chi riceve prende il 90%). Da 0.10 a 500 token per tip, max 20 tip all'ora, messaggio facoltativo (80 caratteri, parole vietate nascoste).
 Entrambi vedono una transazione "Tip" nello storico, chi riceve ha una notifica. Non conta nelle statistiche/classifiche.
 Setup: esegui `supabase/migrations/049_tips.sql` nel SQL Editor.
 

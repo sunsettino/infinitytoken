@@ -1,7 +1,8 @@
--- Tips: send tokens from your balance to another player (Tip button on the player card, the profile and in the Wallet).
+-- Tips: send tokens from your balance to another player (Tip button on the player card and the profile).
 -- Safe to run again. Latest version: supabase/migrations/049_tips.sql.
 --
 --   * 0.10 to 500 tokens per tip, at most 20 tips per hour, never to yourself;
+--   * 10% fee: you pay the amount, the player receives 90% (the fee is kept by the site);
 --   * optional short message (80 characters, banned words hidden like in the chat);
 --   * both sides get a "tip" transaction in their wallet history, the receiver gets a notification;
 --   * tips don't count in wins, earnings or leaderboards.
@@ -12,7 +13,7 @@ alter table public.transactions add constraint transactions_type_check
 
 create or replace function public.send_tip(p_to uuid, p_amount bigint, p_message text default null) returns void
 language plpgsql security definer set search_path = public as $$
-declare me uuid := _uid(); v_me text; v_to text; v_msg text; v_amt text;
+declare me uuid := _uid(); v_me text; v_to text; v_msg text; v_amt text; v_fee bigint; v_net bigint;
 begin
   if p_amount is null or p_amount < 10 then raise exception 'The smallest tip is 0.10 tokens.'; end if;
   if p_amount > 50000 then raise exception 'The biggest tip is 500 tokens.'; end if;
@@ -29,9 +30,11 @@ begin
     begin v_msg := _mod_censor(v_msg); exception when undefined_function then null; end;
   end if;
   select username into v_me from profiles where id = me;
-  v_amt := to_char(p_amount / 100.0, 'FM999999990.00');
-  perform _tx(me, -p_amount, 'tip', null, 'Tip to ' || v_to || coalesce(': ' || v_msg, ''));
-  perform _tx(p_to, p_amount, 'tip', null, 'Tip from ' || v_me || coalesce(': ' || v_msg, ''));
+  v_fee := round(p_amount * 0.10);
+  v_net := p_amount - v_fee;
+  v_amt := to_char(v_net / 100.0, 'FM999999990.00');
+  perform _tx(me, -p_amount, 'tip', null, 'Tip to ' || v_to || ' (10% fee ' || to_char(v_fee / 100.0, 'FM999999990.00') || ')' || coalesce(': ' || v_msg, ''));
+  perform _tx(p_to, v_net, 'tip', null, 'Tip from ' || v_me || coalesce(': ' || v_msg, ''));
   perform _notify(p_to, '💸 ' || v_me || ' tipped you ' || v_amt || ' tokens' || coalesce(': "' || v_msg || '"', '!'), '/dashboard?tab=wallet');
 end $$;
 

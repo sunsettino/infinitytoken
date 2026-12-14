@@ -2,7 +2,8 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { api } from './api'
 import { Avatar } from './components'
-import { errMsg, useAction, useAuth } from './lib'
+import { TIP_FEE } from './config'
+import { useAction, useAuth } from './lib'
 import { LoginButton } from './loginModal'
 import { Tok, TokenIcon } from './token'
 
@@ -27,10 +28,9 @@ export function TipButton({ to, className = 'btn btn-tip', label = 'Tip' }: { to
   )
 }
 
-/** the tip window; without `to` it starts with a player search (Wallet) */
-export function TipModal({ to: initial, onClose }: { to?: TipTarget; onClose: () => void }) {
+/** the tip window */
+export function TipModal({ to, onClose }: { to: TipTarget; onClose: () => void }) {
   const { me, refresh } = useAuth()
-  const [to, setTo] = useState<TipTarget | undefined>(initial)
   const [amount, setAmount] = useState('1')
   const [message, setMessage] = useState('')
   const { busy, run } = useAction()
@@ -44,10 +44,12 @@ export function TipModal({ to: initial, onClose }: { to?: TipTarget; onClose: ()
   const cents = Math.round(Number(amount.replace(',', '.')) * 100)
   const valid = Number.isFinite(cents) && cents >= MIN && cents <= MAX
   const enough = !!me && me.balance >= cents
+  const fee = valid ? Math.round(cents * TIP_FEE) : 0
+  const net = valid ? cents - fee : 0
   const send = (e: FormEvent) => {
     e.preventDefault()
-    if (!to || !valid || !enough) return
-    run(() => api.sendTip(to.id, cents, message), `💸 You tipped ${to.username} ${(cents / 100).toFixed(2)} tokens`).then((ok) => { if (ok) { refresh(); onClose() } })
+    if (!valid || !enough) return
+    run(() => api.sendTip(to.id, cents, message), `💸 ${to.username} received ${(net / 100).toFixed(2)} tokens from you`).then((ok) => { if (ok) { refresh(); onClose() } })
   }
 
   return createPortal(
@@ -58,13 +60,11 @@ export function TipModal({ to: initial, onClose }: { to?: TipTarget; onClose: ()
           <button className="icon-btn" onClick={onClose} aria-label="Close">✕</button>
         </div>
         {!me ? <LoginButton className="btn btn-primary btn-block">Log in to send tips</LoginButton>
-          : !to ? <PlayerSearch onPick={setTo} />
           : (
             <form className="tip-form" onSubmit={send}>
               <div className="tip-to">
                 <Avatar name={to.username} size={46} avatar={to.avatar ?? null} decoration={to.decoration ?? null} />
                 <div className="grow"><small className="muted">Tip to</small><b>{to.username}</b></div>
-                {!initial && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setTo(undefined)}>Change</button>}
               </div>
               <div className="tip-quick" role="group" aria-label="Amount">
                 {QUICK.map((v) => (
@@ -78,53 +78,20 @@ export function TipModal({ to: initial, onClose }: { to?: TipTarget; onClose: ()
                 <input value={message} onChange={(e) => setMessage(e.target.value)} maxLength={80} placeholder="gg, well played!" />
               </label>
               <div className="tip-sum">
-                <span className="muted">Your balance</span><Tok v={me.balance} />
-                {valid && enough && <><span className="muted">After the tip</span><Tok v={me.balance - cents} /></>}
+                <span className="muted">{to.username} receives</span><b className="cash"><Tok v={net} /></b>
+                <span className="muted">Fee ({Math.round(TIP_FEE * 100)}%)</span><Tok v={fee} />
+                <span className="muted">Your balance after</span><Tok v={enough ? me.balance - cents : me.balance} />
               </div>
               {!valid && amount !== '' && <p className="form-error">Tips go from <Tok v={MIN} /> to <Tok v={MAX} />.</p>}
               {valid && !enough && <p className="form-error">You don't have enough tokens.</p>}
               <button className="btn btn-tip btn-block" disabled={busy || !valid || !enough}>
                 {busy ? 'Sending…' : <>Send tip · <Tok v={valid ? cents : 0} /></>}
               </button>
-              <small className="muted center">Tips go straight to {to.username}'s balance and can't be undone.</small>
+              <small className="muted center">A {Math.round(TIP_FEE * 100)}% fee applies. Tips go straight to {to.username}'s balance and can't be undone.</small>
             </form>
           )}
       </div>
     </div>,
     document.body,
-  )
-}
-
-function PlayerSearch({ onPick }: { onPick: (t: TipTarget) => void }) {
-  const [query, setQuery] = useState('')
-  const [results, setResults] = useState<TipTarget[]>([])
-  const [searching, setSearching] = useState(false)
-  const [error, setError] = useState('')
-  useEffect(() => {
-    if (query.trim().length < 2) { setResults([]); return }
-    setSearching(true)
-    const t = setTimeout(() => {
-      api.giftSearch('', query).then((r) => { setResults(r); setError('') }).catch((e) => setError(errMsg(e))).finally(() => setSearching(false))
-    }, 250)
-    return () => clearTimeout(t)
-  }, [query])
-  const short = query.trim().length < 2
-  return (
-    <>
-      <input className="gift-search" type="search" placeholder="Search for player" value={query} autoFocus onChange={(e) => setQuery(e.target.value)} aria-label="Search for player" />
-      <div className="gift-results">
-        {short && <p className="muted small">Type at least 2 letters of a username.</p>}
-        {searching && !short && results.length === 0 && <p className="muted small">Searching…</p>}
-        {!searching && !short && results.length === 0 && !error && <p className="muted small">No players found.</p>}
-        {error && <p className="form-error">{error}</p>}
-        {results.map((p) => (
-          <div key={p.id} className="gift-row">
-            <Avatar name={p.username} size={32} avatar={p.avatar ?? null} decoration={p.decoration ?? null} />
-            <b className="grow">{p.username}</b>
-            <button className="btn btn-tip btn-sm" onClick={() => onPick(p)}><TipIcon size={14} /> Tip</button>
-          </div>
-        ))}
-      </div>
-    </>
   )
 }
