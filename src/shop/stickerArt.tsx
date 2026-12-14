@@ -1,7 +1,7 @@
 import { useId } from 'react'
 import type { StaticShape, StickerIcon, StickerItem } from './catalog'
 
-/** Animated stickers: animated WebP files in public/stickers. */
+/** Image stickers (static emoji pack and animated memes): WebP files in public/stickers. */
 export const stickerFileUrl = (file: string) => `${import.meta.env.BASE_URL}stickers/${file}`
 
 // Shapes drawn in a 120x120 box. The white outline gives the "die-cut sticker" look.
@@ -61,7 +61,7 @@ function StaticSticker({ item, size }: { item: StickerItem; size: number }) {
 
 /** Any sticker, static or animated. */
 export function StickerArt({ item, size = 96 }: { item: StickerItem; size?: number }) {
-  if (item.anim && item.file) {
+  if (item.file) {
     return <img className="sticker-gif" src={stickerFileUrl(item.file)} width={size} height={size} alt={`${item.name} sticker`} loading="lazy" decoding="async" draggable={false} />
   }
   return <StaticSticker item={item} size={size} />

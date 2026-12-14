@@ -19,7 +19,7 @@ export interface DecoItem { id: string; kind: 'decoration'; name: string; price:
 export interface TitleItem { id: string; kind: 'title'; name: string; price: number; rarity: Rarity; color: string; glow: boolean; listPrice?: number }
 /**
  * Chat sticker: bought once, then sent in match chats as often as you like.
- * Static = original ClutchVS vector art (see shop/stickerArt.tsx).
+ * Static = emoji pack supplied by the site owner, one transparent WebP each in public/stickers (e-*.webp).
  * Animated = meme GIFs supplied by the site owner, stored as small animated WebP in public/stickers.
  */
 export type StaticShape = 'burst' | 'pill' | 'shield' | 'bubble' | 'circle' | 'tag'
@@ -27,7 +27,7 @@ export type StickerIcon = 'crown' | 'skull' | 'bolt' | 'target' | 'flame' | 'wif
 export interface StickerItem {
   id: string; kind: 'sticker'; name: string; price: number; rarity: Rarity; anim: boolean
   /** static art */ text?: string; shape?: StaticShape; c1?: string; c2?: string; icon?: StickerIcon
-  /** animated: file name in public/stickers */ file?: string
+  /** image: file name in public/stickers */ file?: string
 }
 export type ShopItem = AvatarItem | DecoItem | TitleItem | StickerItem
 /** items you can wear (have a slot on the profile) */
@@ -200,27 +200,18 @@ export const FEATURED_DECORATIONS: DecoItem[] = ['dec_angel_wings', 'dec_twin_ka
 /* ---------- stickers ---------- */
 export const STICKER_STATIC_PRICE = 20 // 0.20 tokens
 export const STICKER_ANIM_PRICE = 40 // 0.40 tokens
-const st = (id: string, text: string, shape: StaticShape, c1: string, c2: string, icon?: StickerIcon, name?: string): StickerItem =>
-  ({ id: `stk_${id}`, kind: 'sticker', name: name ?? text, price: STICKER_STATIC_PRICE, rarity: 'common', anim: false, text, shape, c1, c2, ...(icon ? { icon } : {}) })
+/** static stickers: the owner's emoji pack, cut into one transparent WebP each (public/stickers/e-*.webp) */
+const em = (slug: string, name: string): StickerItem =>
+  ({ id: `stk_e_${slug.replace(/-/g, '_')}`, kind: 'sticker', name, price: STICKER_STATIC_PRICE, rarity: 'common', anim: false, file: `e-${slug}.webp` })
 export const STATIC_STICKERS: StickerItem[] = [
-  st('gg', 'GG', 'burst', '#c6ff3d', '#5fd400', 'star'),
-  st('ez', 'EZ', 'pill', '#ffe14d', '#ff9f1c', 'crown'),
-  st('w', 'W', 'circle', '#4ade80', '#0f9f5a'),
-  st('l', 'L', 'circle', '#ff6b7d', '#c81e3a'),
-  st('clutch', 'CLUTCH', 'shield', '#b394ff', '#6a3dff', 'bolt'),
-  st('1v1', '1V1 ME', 'bubble', '#ffb24d', '#ff6a1f', undefined, '1v1 Me'),
-  st('nt', 'NT', 'pill', '#6cc4ff', '#2563eb'),
-  st('ggwp', 'GG WP', 'tag', '#5ff2d6', '#0ea5a0'),
-  st('boxed', 'BOXED', 'tag', '#ffd166', '#f08c00', 'box', 'Boxed'),
-  st('cracked', 'CRACKED', 'burst', '#ff7a7a', '#e11d48', 'bolt', 'Cracked'),
-  st('sweaty', 'SWEATY', 'bubble', '#7de3ff', '#0891b2', 'drop', 'Sweaty'),
-  st('cope', 'COPE', 'pill', '#ff9ad5', '#db2777', undefined, 'Cope'),
-  st('lag', 'LAG!', 'tag', '#cbd5e1', '#64748b', 'wifi', 'Lag'),
-  st('runit', 'RUN IT', 'bubble', '#d9ff6b', '#65a30d', undefined, 'Run It'),
-  st('noshot', 'NO SHOT', 'burst', '#ffc061', '#ea580c', 'target', 'No Shot'),
-  st('cooked', 'COOKED', 'circle', '#ffad5c', '#dc2626', 'flame', 'Cooked'),
-  st('goat', 'GOAT', 'shield', '#ffe27a', '#d4a106', 'crown', 'GOAT'),
-  st('rip', 'RIP', 'shield', '#d4d4d8', '#52525b', 'skull'),
+  em('shut-the-duck-up', 'Shut The Duck Up'), em('bruh', 'Bruh'), em('banana-style', 'Banana Style'), em('deal-with-it', 'Deal With It'), em('im-busy', "I'm Busy"), em('boba-duck', 'Boba Duck'),
+  em('good-vibes', 'Good Vibes'), em('lol', 'LOL'), em('nope', 'Nope'), em('king-duck', 'King Duck'), em('boo', 'Boo!'), em('boom', 'Boom!'),
+  em('chill', 'Chill'), em('pizza-time', 'Pizza Time!'), em('what', 'What?!'), em('zzz', 'Zzz'), em('rage-mode', 'Rage Mode'), em('thug-life', 'Thug Life'),
+  em('duck-life', 'Duck Life'), em('peace', 'Peace'), em('huh', 'Huh?'), em('just-roll-with-it', 'Just Roll With It'), em('good-trip', 'Good Trip'), em('sus', 'Sus'),
+  em('hype', 'Hype'), em('i-see-you', 'I See You'), em('love-cat', 'Love Cat'), em('pixel-heart', 'Pixel Heart'), em('game-on', 'Game On'), em('cool-duck', 'Cool Duck'),
+  em('heart-cat', 'Heart Cat'), em('oops', 'Oops!'), em('vortex', 'Vortex'), em('wtf', 'WTF?!'), em('crying-cat', 'Crying Cat'), em('meh', 'Meh...'),
+  em('spicy', 'Spicy'), em('magic', 'Magic'), em('skull', 'Skull'), em('pixel-shades', 'Pixel Shades'), em('loading', 'Loading...'), em('censored', 'Censored'),
+  em('skip', 'Skip'), em('poop', 'Poop'), em('hang-loose', 'Hang Loose'), em('pixel-question', 'Question'), em('heartbroken', 'Heartbroken'), em('neon-crown', 'Neon Crown'),
 ]
 const an = (slug: string, name: string): StickerItem =>
   ({ id: `stk_m_${slug.replace(/-/g, '_')}`, kind: 'sticker', name, price: STICKER_ANIM_PRICE, rarity: 'rare', anim: true, file: `${slug}.webp` })
