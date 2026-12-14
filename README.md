@@ -63,6 +63,7 @@ npm run dev
   2. SQL Editor: esegui `supabase/migrations/038_admin_panel.sql` (include 035-037: pagamenti, modalità test spenta, pannello admin) (tabelle + controllo automatico ogni minuto con pg_cron).
   3. Edge Functions → Deploy a new function → Via Editor, nome **`crypto`**, incolla `supabase/functions/crypto/index.ts`, **Verify JWT OFF**.
   4. (Opzionale) secret `SOLANA_RPC_URL` con un RPC tuo (Helius/QuickNode) se quelli pubblici rallentano.
+  5. (Opzionale) ogni pagamento USDC accreditato arriva su Discord: usa il secret `DISCORD_USDC_WEBHOOK`, oppure lo stesso `DISCORD_PAYPAL_WEBHOOK`.
 
 ## Pagamenti token (PayPal, Amici e familiari)
 

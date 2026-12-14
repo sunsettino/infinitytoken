@@ -1,6 +1,7 @@
 // Supabase Edge Function "crypto" — token purchases with USDC on Solana through CryptAPI.
 // No secrets needed: SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided automatically.
 // Optional secret SOLANA_RPC_URL: your own Solana RPC (e.g. Helius/QuickNode) if the public ones rate-limit.
+// Optional secret DISCORD_USDC_WEBHOOK (falls back to DISCORD_PAYPAL_WEBHOOK): every credited payment is posted there as an embed.
 // Deploy with "Verify JWT" OFF: the function checks the caller's session itself.
 //
 // POST { action: 'quote' }                 live price: how much USDC each pack costs right now
@@ -89,6 +90,60 @@ async function verifyOnChain(txid: string, forwarded: number): Promise<'ok' | 'w
   return delta >= need && delta > 0n ? 'ok' : 'bad'
 }
 
+/** The wallet that sent the USDC of txid_in: the owner whose USDC balance went down (else the fee payer). */
+async function senderWallet(txid: string): Promise<string | null> {
+  try {
+    const tx = await rpc('getTransaction', [txid, { encoding: 'jsonParsed', commitment: 'confirmed', maxSupportedTransactionVersion: 0 }])
+    if (!tx) return null
+    const pre = (tx.meta?.preTokenBalances ?? []) as TokenBal[], post = (tx.meta?.postTokenBalances ?? []) as TokenBal[]
+    const amt = (list: TokenBal[], owner?: string) => list.filter((b) => b.owner === owner && b.mint === USDC_MINT).reduce((a, b) => a + BigInt(b.uiTokenAmount.amount), 0n)
+    const from = pre.filter((b) => b.mint === USDC_MINT && b.owner && amt(post, b.owner) < amt(pre, b.owner)).map((b) => b.owner!)[0]
+    if (from) return from
+    const keys = tx.transaction?.message?.accountKeys as ({ pubkey: string; signer?: boolean } | string)[] | undefined
+    const k = keys?.[0]
+    return typeof k === 'string' ? k : k?.pubkey ?? null
+  } catch (e) { console.error('senderWallet', txid, e); return null }
+}
+
+/* ---------- Discord ---------- */
+const short = (s: string, n = 6) => (s.length > n * 2 + 1 ? `${s.slice(0, n)}…${s.slice(-n)}` : s)
+async function discordPayment(sb: Db, orderId: unknown, txIn: string, txOut: string, value: number, result: string) {
+  const url = Deno.env.get('DISCORD_USDC_WEBHOOK') ?? Deno.env.get('DISCORD_PAYPAL_WEBHOOK')
+  if (!url) return
+  try {
+    const { data: o } = await sb.from('crypto_orders').select('user_id, tokens, quote_usdc, received_usdc, rate_eur, status').eq('id', String(orderId)).single()
+    const { data: p } = await sb.from('crypto_payments').select('rule').eq('txid_in', txIn).maybeSingle()
+    const { data: u } = o ? await sb.from('profiles').select('username').eq('id', o.user_id).single() : { data: null }
+    const from = await senderWallet(txIn)
+    const rule = result === 'review' ? 'review' : String(p?.rule ?? '')
+    const usd = (v: unknown) => `${Number(v ?? 0).toFixed(2)} USDC`
+    const eur = o ? ` (≈ €${(value * Number(o.rate_eur)).toFixed(2)})` : ''
+    const [title, color] =
+      rule === 'paid' ? [`✅ USDC payment ${usd(value)}: tokens credited`, 0x22c55e]
+      : rule === 'part' ? [`🟠 USDC payment ${usd(value)}: still incomplete`, 0xf59e0b]
+      : rule === 'extra' ? [`🟣 USDC payment ${usd(value)}: extra on a paid order`, 0x8b5cf6]
+      : [`⚠️ USDC payment ${usd(value)}: on hold for review`, 0xef4444]
+    const order = !o ? '—' : `${o.tokens} token pack · received **${usd(o.received_usdc)}** of ${usd(o.quote_usdc)}` +
+      (o.status === 'paid' ? ' · ✅ credited' : o.status === 'review' ? ' · ⚠️ review' : ` · ${usd(Math.max(0, Number(o.quote_usdc) - Number(o.received_usdc)))} missing`)
+    const res = await fetch(url, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(8000),
+      body: JSON.stringify({ username: 'ClutchVS Payments', allowed_mentions: { parse: [] }, embeds: [{
+        title, color, url: `https://solscan.io/tx/${txIn}`,
+        fields: [
+          { name: 'Player', value: u?.username ? `**${u.username}**` : '—', inline: true },
+          { name: 'Amount', value: `**${usd(value)}**${eur}`, inline: true },
+          { name: 'Network', value: 'Solana · USDC', inline: true },
+          { name: 'From wallet', value: from ? `[${short(from)}](https://solscan.io/account/${from})\n\`${from}\`` : 'unknown', inline: false },
+          { name: 'Transaction', value: `[${short(txIn, 8)}](https://solscan.io/tx/${txIn}) · forwarded to our wallet: [${short(txOut, 8)}](https://solscan.io/tx/${txOut})`, inline: false },
+          { name: 'Order', value: order, inline: false },
+        ],
+        footer: { text: 'ClutchVS · USDC' }, timestamp: new Date().toISOString(),
+      }] }),
+    })
+    if (!res.ok) console.error('discord', res.status, await res.text())
+  } catch (e) { console.error('discord', e) }
+}
+
 /* ---------- orders ---------- */
 const PUBLIC_COLS = 'id, user_id, tokens, price_eur, address_in, qr, quote_usdc, rate_eur, quoted_at, status, received_usdc, credited, created_at, paid_at'
 async function publicOrder(sb: Db, id: string) {
@@ -121,8 +176,12 @@ async function reconcile(sb: Db, o: Row) {
       const check = await verifyOnChain(String(c.txid_out), forwarded)
       if (check === 'wait') { await sb.rpc('crypto_record_pending', { p_order: o.id, p_txid_in: txIn, p_value: value }); continue }
       if (check === 'bad') { console.error('on-chain check failed', o.id, txIn, c.txid_out); continue }
-      const { error } = await sb.rpc('crypto_credit', { p_order: o.id, p_txid_in: txIn, p_value: value, p_txid_out: String(c.txid_out), p_forwarded: forwarded })
+      // already counted (or held) on an earlier check: nothing new to credit or announce
+      const { data: seen } = await sb.from('crypto_payments').select('status').eq('txid_in', txIn).maybeSingle()
+      if (seen && seen.status !== 'pending') continue
+      const { data: result, error } = await sb.rpc('crypto_credit', { p_order: o.id, p_txid_in: txIn, p_value: value, p_txid_out: String(c.txid_out), p_forwarded: forwarded })
       if (error) console.error('crypto_credit', o.id, txIn, error.message)
+      else await discordPayment(sb, o.id, txIn, String(c.txid_out), value, String(result))
     }
   }
 }
