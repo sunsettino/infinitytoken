@@ -57,7 +57,7 @@ export function notifKind(n: Pick<Notification, 'text' | 'link'>): NotifKind {
   if (t.includes('staff') || t.includes('admin')) return 'staff'
   if (n.link.includes('/team') || t.includes('invited you') || t.includes('joined') || t.includes('removed from')) return 'team'
   if (n.link.includes('/match')) return 'match'
-  if (n.link.includes('wallet') || t.includes('withdraw') || t.startsWith('welcome')) return 'wallet'
+  if (n.link.includes('wallet') || t.includes('withdraw') || t.startsWith('welcome') || t.includes('usdc') || t.startsWith('payment received')) return 'wallet'
   return 'info'
 }
 /** text without a leading emoji (the icon already says it) */

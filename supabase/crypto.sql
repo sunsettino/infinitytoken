@@ -1,5 +1,5 @@
 -- Token purchases with USDC on Solana through CryptAPI.
--- Safe to run again. Also in supabase/migrations/035_crypto_payments.sql.
+-- Safe to run again. Latest version: supabase/migrations/036_crypto_rules.sql.
 --
 -- How a payment is trusted (nothing a user or a fake webhook sends is believed):
 --   1. the "crypto" Edge Function asks CryptAPI for a unique deposit address per order (forwarding to the site wallet);
@@ -7,8 +7,9 @@
 --   3. a payment is credited only when CryptAPI reports it forwarded AND the Solana blockchain shows the USDC
 --      arriving in the site wallet (finalized transaction);
 --   4. crypto_credit() credits each incoming transaction (txid_in) at most once, under a row lock.
--- Rules: the exact amount (±1%) for the order = the full pack. Anything else (too little, too much, a second payment
--- to the same address) = tokens worth 50% of what arrived (Terms of Service → Token purchases).
+-- Rules: payments to an order's address add up. When the total reaches the order amount (1% tolerance) the pack is
+-- credited, once. Too little = nothing until the rest is sent; too much or extra payments = only the pack (no refunds).
+-- (Terms of Service → Token purchases.)
 
 create table if not exists public.crypto_orders (
   id uuid primary key default gen_random_uuid(),
@@ -23,8 +24,8 @@ create table if not exists public.crypto_orders (
   quote_usdc numeric(18,6) not null,        -- amount the user must send (refreshed while waiting)
   rate_eur numeric(18,10) not null,         -- EUR value of 1 USDC at the last quote
   quoted_at timestamptz not null default now(),
-  status text not null default 'awaiting' check (status in ('awaiting', 'confirming', 'paid', 'partial', 'review')),
-  received_usdc numeric(18,6) not null default 0,
+  status text not null default 'awaiting', -- awaiting | confirming | underpaid | paid | review
+  received_usdc numeric(18,6) not null default 0, -- confirmed USDC received for this order (all payments)
   credited bigint not null default 0,       -- token cents credited so far
   created_at timestamptz not null default now(),
   checked_at timestamptz,
@@ -41,12 +42,17 @@ create table if not exists public.crypto_payments (
   forwarded_usdc numeric(18,6),
   txid_out text unique,                     -- CryptAPI → site wallet transaction (checked on-chain)
   status text not null default 'pending' check (status in ('pending', 'credited', 'review')),
-  rule text check (rule in ('full', 'half')),
+  rule text, -- paid: completed the order · part: counted, order still short · extra: order already paid, nothing credited
   credited bigint not null default 0,
   created_at timestamptz not null default now(),
   credited_at timestamptz
 );
 create index if not exists crypto_payments_order on public.crypto_payments (order_id);
+-- status/rule values (also updates tables created by an older version of this file)
+alter table public.crypto_orders drop constraint if exists crypto_orders_status_check;
+alter table public.crypto_orders add constraint crypto_orders_status_check check (status in ('awaiting', 'confirming', 'underpaid', 'paid', 'partial', 'review'));
+alter table public.crypto_payments drop constraint if exists crypto_payments_rule_check;
+alter table public.crypto_payments add constraint crypto_payments_rule_check check (rule in ('paid', 'part', 'extra', 'full', 'half'));
 
 -- users read their own orders/payments (without the secret callback URL); only the server writes
 alter table public.crypto_orders enable row level security;
@@ -75,12 +81,13 @@ begin
   if o.status = 'awaiting' then update crypto_orders set status = 'confirming' where id = o.id; end if;
 end $$;
 
--- a payment confirmed by CryptAPI AND verified on the Solana chain by the Edge Function: credit it exactly once
+-- a payment confirmed by CryptAPI AND verified on the Solana chain by the Edge Function: count it exactly once.
+-- Payments to the same order add up; the pack is credited (once) when the total reaches the order amount.
 create or replace function public.crypto_credit(p_order uuid, p_txid_in text, p_value numeric, p_txid_out text, p_forwarded numeric) returns text
 language plpgsql security definer set search_path = public as $$
 declare
   o crypto_orders; p crypto_payments;
-  v_full boolean; v_cents bigint; v_rule text; v_note text; v_tokens text;
+  v_total numeric; v_need numeric; v_rule text; v_cents bigint := 0; v_missing numeric;
 begin
   if p_value is null or p_value <= 0 or coalesce(p_txid_in, '') = '' or coalesce(p_txid_out, '') = '' then raise exception 'Bad payment data.'; end if;
   -- one order at a time: concurrent calls for the same order wait here
@@ -89,7 +96,7 @@ begin
   select * into p from crypto_payments where txid_in = p_txid_in for update;
   if found then
     if p.order_id <> o.id then raise exception 'Transaction belongs to another order.'; end if;
-    if p.status <> 'pending' then return p.status; end if; -- already credited (or held): never twice
+    if p.status <> 'pending' then return p.status; end if; -- already counted (or held): never twice
   end if;
   -- the same forwarding transaction can't pay two different incoming payments: hold for staff
   if exists (select 1 from crypto_payments where txid_out = p_txid_out and txid_in <> p_txid_in) then
@@ -100,34 +107,39 @@ begin
     return 'review';
   end if;
 
-  v_full := o.status in ('awaiting', 'confirming')
-    and not exists (select 1 from crypto_payments where order_id = o.id and status = 'credited')
-    and abs(p_value - o.quote_usdc) <= greatest(o.quote_usdc * 0.01, 0.02);
-  if v_full then
-    v_cents := o.tokens * 100; v_rule := 'full';
+  v_total := o.received_usdc + p_value;
+  v_need := o.quote_usdc - greatest(o.quote_usdc * 0.01, 0.02); -- 1% tolerance (rounding, exchange rate)
+  if o.status in ('paid', 'partial') or o.credited > 0 then
+    v_rule := 'extra';                       -- order already paid: too much, nothing more (no refunds)
+  elsif v_total >= v_need then
+    v_rule := 'paid'; v_cents := o.tokens * 100;
   else
-    v_cents := floor(p_value * o.rate_eur * 0.5 * 100); v_rule := 'half';
+    v_rule := 'part';                        -- not enough yet: wait for the rest
   end if;
-  v_tokens := to_char(v_cents / 100.0, 'FM999999990.00');
 
   insert into crypto_payments (txid_in, order_id, user_id, value_usdc, forwarded_usdc, txid_out, status, rule, credited, credited_at)
   values (p_txid_in, o.id, o.user_id, p_value, p_forwarded, p_txid_out, 'credited', v_rule, v_cents, now())
   on conflict (txid_in) do update set value_usdc = excluded.value_usdc, forwarded_usdc = excluded.forwarded_usdc, txid_out = excluded.txid_out,
     status = 'credited', rule = excluded.rule, credited = excluded.credited, credited_at = now();
 
-  v_note := 'USDC payment: ' || trim_scale(p_value)::text || ' USDC'
-    || case when v_full then ' (' || o.tokens || ' token pack)' else ' (amount did not match the order: 50% rule)' end;
-  if v_cents > 0 then perform _tx(o.user_id, v_cents, 'deposit', null, v_note); end if;
-
   update crypto_orders set
-    status = case when v_full or o.status = 'paid' then 'paid' else 'partial' end,
-    received_usdc = received_usdc + p_value, credited = credited + v_cents, paid_at = coalesce(paid_at, now())
+    received_usdc = v_total,
+    credited = credited + v_cents,
+    status = case v_rule when 'paid' then 'paid' when 'part' then 'underpaid' else status end,
+    paid_at = case when v_rule = 'paid' then now() else paid_at end
   where id = o.id;
 
-  perform _notify(o.user_id,
-    case when v_full then 'Payment received: +' || v_tokens || ' tokens credited.'
-         else 'Payment received, but the amount did not match the order: +' || v_tokens || ' tokens credited (50% rule).' end,
-    '/dashboard?tab=wallet');
+  if v_rule = 'paid' then
+    perform _tx(o.user_id, v_cents, 'deposit', null,
+      'USDC payment: ' || trim_scale(v_total)::text || ' USDC (' || o.tokens || ' token pack)');
+    perform _notify(o.user_id, 'Payment received: +' || o.tokens || ' tokens credited.', '/shop?tab=tokens');
+  elsif v_rule = 'part' then
+    v_missing := ceil((o.quote_usdc - v_total) * 100) / 100;
+    perform _notify(o.user_id, 'Received ' || trim_scale(v_total)::text || ' of ' || trim_scale(o.quote_usdc)::text
+      || ' USDC for ' || o.tokens || ' tokens: send ' || trim_scale(v_missing)::text || ' USDC more to the same address to complete it.', '/shop?tab=tokens');
+  else
+    perform _notify(o.user_id, 'Extra payment of ' || trim_scale(p_value)::text || ' USDC received for an order that was already paid: nothing more is credited.', '/shop?tab=tokens');
+  end if;
   return 'credited';
 end $$;
 

@@ -57,10 +57,10 @@ npm run dev
   (`PAYOUT_ADDRESS` in `supabase/functions/crypto/index.ts`). Fee CryptAPI 1% + fee di rete (pagate dal sito).
 - **Sicurezza**: i webhook non vengono usati. La funzione legge i pagamenti dall'API di CryptAPI e accredita solo quando la blockchain Solana
   mostra gli USDC arrivati nel wallet (transazione finalizzata). Ogni transazione (`txid_in`) è accreditata una sola volta (`crypto_credit`).
-- **Regole**: importo esatto (±1%) = pacchetto intero; importo diverso, secondo pagamento o altri errori = token pari al 50% di quanto arrivato.
+- **Regole**: i pagamenti allo stesso indirizzo si sommano; quando il totale raggiunge l'importo (±1%) si accredita il pacchetto, una volta sola. Troppo poco = niente finché non arriva la differenza; troppo = solo il pacchetto (nessun rimborso).
 - **Setup** (una volta):
   1. Verifica il dominio `clutchvs.com` su <https://cryptapi.io/verify_domain/> (metodo file: il valore va in `public/.well-known/cryptapi-verification.txt`).
-  2. SQL Editor: esegui `supabase/migrations/035_crypto_payments.sql` (tabelle + controllo automatico ogni minuto con pg_cron).
+  2. SQL Editor: esegui `supabase/migrations/036_crypto_rules.sql` (include la 035) (tabelle + controllo automatico ogni minuto con pg_cron).
   3. Edge Functions → Deploy a new function → Via Editor, nome **`crypto`**, incolla `supabase/functions/crypto/index.ts`, **Verify JWT OFF**.
   4. (Opzionale) secret `SOLANA_RPC_URL` con un RPC tuo (Helius/QuickNode) se quelli pubblici rallentano.
 

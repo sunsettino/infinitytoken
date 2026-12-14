@@ -67,9 +67,10 @@ export function Terms() {
       <ul>
         <li><b>Wrong network or token.</b> USDC sent on any other network (Ethereum, Base, BNB Chain, Tron…) or any other token or coin cannot be received and is <b>not refunded</b>.</li>
         <li><b>Wrong address.</b> Money sent to any address other than the one shown for your payment is lost and is <b>not refunded</b>.</li>
-        <li><b>Wrong amount.</b> Sending more or less than the exact amount shown (a tolerance of 1% applies) is <b>not refunded</b>. If the payment still reaches our wallet, you receive tokens worth <b>50%</b> of the value that arrived.</li>
-        <li><b>Repeated payments.</b> A second payment to an address that was already used, or a payment sent long after the order, is treated the same way: no refund, and if it reaches our wallet you receive tokens worth <b>50%</b> of the value that arrived.</li>
-        <li><b>Any other mistake</b> made when sending (for example sending from an exchange that takes its withdrawal fee out of the amount, so less than the exact amount arrives) follows the same rule: no refund, and 50% of the value that reaches our wallet is credited in tokens.</li>
+        <li><b>Too little.</b> If less than the amount shown arrives (a tolerance of 1% applies), no tokens are credited until the rest reaches the same payment address: payments to it add up. This includes sending from an exchange that takes its withdrawal fee out of the amount. Partial payments are <b>not refunded</b>.</li>
+        <li><b>Too much.</b> If more than the amount shown arrives, you receive only the tokens of the pack you ordered (for example, 7 € sent for a 5-token pack = 5 tokens). The extra is <b>not refunded</b>.</li>
+        <li><b>Repeated payments.</b> Payments sent to the address of an order that has already been paid credit nothing more and are <b>not refunded</b>.</li>
+        <li><b>Any other mistake</b> made when sending is the sender's responsibility and is <b>not refunded</b>.</li>
         <li>Payments under 1 USDC are ignored by the payment provider and are lost.</li>
         <li>Network fees are paid by the sender. The value that arrived is converted to euros at the rate used for your order.</li>
         <li>Token purchases are final: tokens credited for a payment cannot be converted back into the crypto you sent, except through a normal withdrawal under these terms.</li>

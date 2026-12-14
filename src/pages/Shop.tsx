@@ -742,7 +742,7 @@ function TokenShop() {
   const { data: quote, reload: reloadQuote } = useLive(() => api.cryptoQuote().catch(() => null), [], null as CryptoQuote | null)
   useEffect(() => { const t = setInterval(reloadQuote, 60_000); return () => clearInterval(t) }, [reloadQuote])
   const { data: orders, reload: reloadOrders } = useLive(() => (me ? api.cryptoOrders().catch(() => []) : Promise.resolve([])), [me?.id], [] as CryptoOrder[])
-  const open = orders.filter((o) => o.status === 'awaiting' || o.status === 'confirming')
+  const open = orders.filter((o) => o.status === 'awaiting' || o.status === 'confirming' || o.status === 'underpaid')
   const close = () => { setCheckout(null); reloadOrders() }
   return (
     <>
@@ -761,8 +761,10 @@ function TokenShop() {
             <div key={o.id} className="pay-open-row">
               <span className="pay-spinner small" aria-hidden="true" />
               <div className="grow">
-                <b>{o.status === 'confirming' ? 'Payment detected, confirming' : 'Waiting for your payment'}: {o.tokens} tokens</b>
-                <small className="muted">{usdc(o.quote_usdc)} USDC on Solana · started {ago(o.created_at)}</small>
+                <b>{o.status === 'confirming' ? 'Payment detected, confirming' : o.status === 'underpaid' ? 'Payment incomplete' : 'Waiting for your payment'}: {o.tokens} tokens</b>
+                <small className="muted">{o.status === 'underpaid'
+                  ? `Received ${usdc(o.received_usdc)} of ${usdc(o.quote_usdc)} USDC: send ${usdc(Math.max(0, Math.ceil((o.quote_usdc - o.received_usdc) * 100 - 1e-9) / 100))} USDC more`
+                  : `${usdc(o.quote_usdc)} USDC on Solana`} · started {ago(o.created_at)}</small>
               </div>
               <button className="btn btn-primary btn-sm" onClick={() => setCheckout({ tokens: o.tokens, order: o })}>Continue</button>
             </div>

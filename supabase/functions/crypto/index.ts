@@ -10,7 +10,7 @@
 //
 // Nothing that arrives from outside is trusted: payments are read from CryptAPI's API over HTTPS (webhooks are not used)
 // and credited only when the Solana blockchain shows the USDC in the site wallet. crypto_credit() credits each
-// incoming transaction once.
+// incoming transaction once. Payments to an order add up; the pack is credited once the total reaches the amount.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
 /** Site wallet (USDC on Solana). Every payment is forwarded here by CryptAPI. */
@@ -148,10 +148,10 @@ Deno.serve(async (req) => {
     }
 
     if (action === 'reconcile') {
-      // open orders of the last 14 days, plus paid ones of the last day (a second payment gets the 50% rule)
+      // open orders of the last 14 days, plus paid ones of the last day (to record extra payments)
       const since = new Date(Date.now() - 14 * 86400e3).toISOString()
       const { data: open } = await sb.from('crypto_orders').select('id, address_in, callback_url, created_at, checked_at, status')
-        .in('status', ['awaiting', 'confirming', 'partial']).gte('created_at', since).order('checked_at', { ascending: true, nullsFirst: true }).limit(200)
+        .in('status', ['awaiting', 'confirming', 'underpaid']).gte('created_at', since).order('checked_at', { ascending: true, nullsFirst: true }).limit(200)
       const { data: recent } = await sb.from('crypto_orders').select('id, address_in, callback_url, created_at, checked_at, status')
         .eq('status', 'paid').gte('paid_at', new Date(Date.now() - 86400e3).toISOString()).limit(100)
       const todo = [...(open ?? []), ...(recent ?? [])].filter(due).slice(0, 25)

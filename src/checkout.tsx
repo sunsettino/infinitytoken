@@ -11,7 +11,7 @@ import type { CryptoOrder, CryptoQuote } from './types'
  * (and the server checks every minute even when this page is closed).
  */
 const POLL_MS = 15_000
-const FINAL = ['paid', 'partial', 'review']
+const FINAL = ['paid', 'review']
 export const usdc = (v: number) => v.toFixed(2)
 
 export const UsdcIcon = ({ size = 18 }: { size?: number }) => (
@@ -58,7 +58,7 @@ export function PaymentRules({ compact }: { compact?: boolean }) {
     <ul className={`pay-rules ${compact ? 'compact' : ''}`}>
       <li><b>Only USDC on the Solana network.</b> Any other token or network (Ethereum, Base, BNB, Tron…) is lost and is not refunded.</li>
       <li><b>Send the exact amount</b> shown, to the address of <b>this</b> payment. Network fees are paid by you on top: <b>from an exchange</b> (Binance, Coinbase…) add its withdrawal fee so the exact amount arrives.</li>
-      <li>A different amount (too little or too much), a second payment to the same address or any other mistake is <b>not refunded</b>: if the money still reaches our wallet you get tokens worth <b>50%</b> of what arrived.</li>
+      <li><b>Too little:</b> you get nothing until you send the rest to the same address; payments add up. <b>Too much</b> (or a second payment after the order is paid): you only get the tokens you paid for. Extra money is <b>not refunded</b>.</li>
       <li>Payments under 1 USDC are ignored by the network provider and lost.</li>
     </ul>
   )
@@ -112,7 +112,10 @@ export function CryptoCheckout({ tokens, quote, initial, onClose }: { tokens: nu
     try { await api.cryptoSimulate(order.id, amount); await check() } catch (e) { toast(errMsg(e), 'err') }
   }
 
-  const stepAt = !order ? 0 : order.status === 'awaiting' ? 0 : order.status === 'confirming' ? 1 : 3
+  const stepAt = !order ? 0 : order.status === 'confirming' ? 1 : 0
+  const underpaid = order?.status === 'underpaid'
+  /** still to send: the whole amount, or the rest after a payment that was too small */
+  const toSend = order ? Math.max(0, Math.ceil((order.quote_usdc - order.received_usdc) * 100 - 1e-9) / 100) : 0
   const pending = order?.payments.filter((p) => p.status === 'pending') ?? []
 
   return (
@@ -166,14 +169,14 @@ export function CryptoCheckout({ tokens, quote, initial, onClose }: { tokens: nu
                 <p className="muted">Something about this payment needs a manual check. Staff will look at it and credit the tokens. No action needed from you.</p>
               </div>
             ) : (
-              <div className={`pay-done ${order.status === 'partial' ? 'partial' : ''}`}>
-                <span className="pay-done-icon">{order.status === 'partial' ? '½' : '✓'}</span>
-                <b>{order.status === 'paid' ? 'Payment received!' : 'Payment received, amount did not match'}</b>
+              <div className="pay-done">
+                <span className="pay-done-icon">✓</span>
+                <b>Payment received!</b>
                 <div className="pay-done-amount cash">+<Tok v={order.credited} size={22} /></div>
                 <p className="muted small">
-                  {order.status === 'paid'
-                    ? `Received ${usdc(order.received_usdc)} USDC. The tokens are on your balance.`
-                    : `Received ${usdc(order.received_usdc)} USDC instead of ${usdc(order.quote_usdc)} USDC: you got tokens worth 50% of what arrived (payment rules).`}
+                  {order.received_usdc > order.quote_usdc * 1.01 + 0.01
+                    ? `You sent ${usdc(order.received_usdc)} USDC, more than the ${usdc(order.quote_usdc)} USDC needed: you get the ${order.tokens} tokens you paid for, the extra is not refunded.`
+                    : `Received ${usdc(order.received_usdc)} USDC. The tokens are on your balance.`}
                 </p>
               </div>
             )}
@@ -187,12 +190,14 @@ export function CryptoCheckout({ tokens, quote, initial, onClose }: { tokens: nu
           <>
             <Steps at={stepAt} />
             <div className="pay-amount">
-              <small className="muted">Send exactly</small>
+              <small className="muted">{underpaid ? 'Still to send' : 'Send exactly'}</small>
               <div className="pay-amount-row">
-                <span className="pay-amount-big"><UsdcIcon size={26} /> {usdc(order.quote_usdc)} <span className="muted">USDC</span></span>
-                <Copy text={usdc(order.quote_usdc)} label="Amount" />
+                <span className="pay-amount-big"><UsdcIcon size={26} /> {usdc(toSend)} <span className="muted">USDC</span></span>
+                <Copy text={usdc(toSend)} label="Amount" />
               </div>
-              <small className="muted">= €{order.price_eur.toFixed(2)} · 1 USDC = €{order.rate_eur.toFixed(4)} · <span className="pay-live"><i />live, updated {ago(order.quoted_at)}</span></small>
+              {underpaid
+                ? <small className="muted">Received {usdc(order.received_usdc)} of {usdc(order.quote_usdc)} USDC (= €{order.price_eur.toFixed(2)}). Send the rest to the <b>same address</b>: the amount is fixed for this order.</small>
+                : <small className="muted">= €{order.price_eur.toFixed(2)} · 1 USDC = €{order.rate_eur.toFixed(4)} · <span className="pay-live"><i />live, updated {ago(order.quoted_at)}</span></small>}
             </div>
 
             <div className="pay-address">
@@ -214,7 +219,9 @@ export function CryptoCheckout({ tokens, quote, initial, onClose }: { tokens: nu
             <div className={`pay-status ${order.status}`}>
               <span className="pay-spinner" aria-hidden="true" />
               <div className="grow">
-                {order.status === 'confirming' || pending.length ? (
+                {underpaid && !pending.length ? (
+                  <><b>Payment incomplete</b><small className="muted">We received {usdc(order.received_usdc)} USDC: send {usdc(toSend)} USDC more and the {order.tokens} tokens are credited.</small></>
+                ) : order.status === 'confirming' || pending.length ? (
                   <><b>Payment detected{pending[0] ? `: ${usdc(pending[0].value_usdc)} USDC` : ''}</b><small className="muted">Confirming on Solana and forwarding to our wallet. Usually under a minute.</small></>
                 ) : sent ? (
                   <><b>Looking for your payment…</b><small className="muted">It shows up here a few seconds after the network confirms it.</small></>
@@ -233,9 +240,9 @@ export function CryptoCheckout({ tokens, quote, initial, onClose }: { tokens: nu
               <div className="pay-demo">
                 <small className="muted">Demo: no real payment, try what happens:</small>
                 <div className="row gap-sm wrap-row">
-                  <button className="btn btn-ghost btn-sm" onClick={() => simulate(order.quote_usdc)}>Pay exact amount</button>
-                  <button className="btn btn-ghost btn-sm" onClick={() => simulate(Math.round(order.quote_usdc * 50) / 100)}>Pay half</button>
-                  <button className="btn btn-ghost btn-sm" onClick={() => simulate(Math.round(order.quote_usdc * 200) / 100)}>Pay double</button>
+                  <button className="btn btn-ghost btn-sm" onClick={() => simulate(toSend)}>Pay {underpaid ? 'the rest' : 'exact amount'}</button>
+                  <button className="btn btn-ghost btn-sm" onClick={() => simulate(Math.max(1, Math.round(toSend * 50) / 100))}>Pay too little</button>
+                  <button className="btn btn-ghost btn-sm" onClick={() => simulate(Math.round(toSend * 130) / 100)}>Pay too much</button>
                 </div>
               </div>
             )}

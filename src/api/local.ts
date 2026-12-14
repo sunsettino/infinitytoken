@@ -694,14 +694,22 @@ export class LocalBackend implements Backend {
     const me = this.requireUser()
     const o = (this.db.crypto_orders ?? []).find((x) => x.id === orderId && x.user_id === me.id) ?? fail('Payment not found.')
     if (!(usdc >= 1)) fail('Payments under 1 USDC are ignored by the network provider.')
-    const full = (o.status === 'awaiting' || o.status === 'confirming') && !o.payments.some((p) => p.status === 'credited')
-      && Math.abs(usdc - o.quote_usdc) <= Math.max(o.quote_usdc * 0.01, 0.02)
-    const cents = full ? o.tokens * 100 : Math.floor(usdc * o.rate_eur * 0.5 * 100)
-    o.payments.push({ txid_in: uid(), value_usdc: usdc, status: 'credited', rule: full ? 'full' : 'half', credited: cents, created_at: now(), credited_at: now() })
-    o.status = full || o.status === 'paid' ? 'paid' : 'partial'
-    o.received_usdc += usdc; o.credited += cents; o.paid_at ??= now()
-    if (cents > 0) this.tx(me.id, cents, 'deposit', null, `USDC payment: ${usdc.toFixed(2)} USDC${full ? ` (${o.tokens} token pack)` : ' (amount did not match the order: 50% rule)'}`)
-    this.notify(me.id, full ? `Payment received: +${(cents / 100).toFixed(2)} tokens credited.` : `Payment received, but the amount did not match the order: +${(cents / 100).toFixed(2)} tokens credited (50% rule).`, '/dashboard?tab=wallet')
+    // same rules as crypto_credit(): payments add up, the pack is credited once when the total reaches the amount
+    const total = Math.round((o.received_usdc + usdc) * 1e6) / 1e6
+    const need = o.quote_usdc - Math.max(o.quote_usdc * 0.01, 0.02)
+    const rule = o.status === 'paid' || o.credited > 0 ? 'extra' : total >= need ? 'paid' : 'part'
+    const cents = rule === 'paid' ? o.tokens * 100 : 0
+    o.payments.push({ txid_in: uid(), value_usdc: usdc, status: 'credited', rule, credited: cents, created_at: now(), credited_at: now() })
+    o.received_usdc = total; o.credited += cents
+    if (rule === 'paid') { o.status = 'paid'; o.paid_at = now() } else if (rule === 'part') o.status = 'underpaid'
+    if (rule === 'paid') {
+      this.tx(me.id, cents, 'deposit', null, `USDC payment: ${total} USDC (${o.tokens} token pack)`)
+      this.notify(me.id, `Payment received: +${o.tokens} tokens credited.`, '/shop?tab=tokens')
+    } else if (rule === 'part') {
+      this.notify(me.id, `Received ${total} of ${o.quote_usdc} USDC for ${o.tokens} tokens: send ${(Math.ceil((o.quote_usdc - total) * 100) / 100).toFixed(2)} USDC more to the same address to complete it.`, '/shop?tab=tokens')
+    } else {
+      this.notify(me.id, `Extra payment of ${usdc} USDC received for an order that was already paid: nothing more is credited.`, '/shop?tab=tokens')
+    }
     this.save()
   }
 

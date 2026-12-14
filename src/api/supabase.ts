@@ -324,7 +324,7 @@ export class SupabaseBackend implements Backend {
   async cryptoCreate(tokens: number) { return this.cryptoNum(await this.cryptoFn<Row>({ action: 'create', tokens })) }
   async cryptoStatus(orderId: string) {
     const o = this.cryptoNum(await this.cryptoFn<Row>({ action: 'status', order: orderId }))
-    if (o.status === 'paid' || o.status === 'partial') this.emitSoon() // balance + notifications
+    if (o.status === 'paid' || o.status === 'underpaid') this.emitSoon() // balance + notifications
     return o
   }
   async cryptoOrders() {
