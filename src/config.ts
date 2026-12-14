@@ -89,3 +89,9 @@ export const MAP_CODES: Record<string, Record<number, string>> = {
 }
 export const mapCode = (mode: string, size: number) => MAP_CODES[mode]?.[size] ?? ''
 export const modesForSize = (game: GameDef, size: number) => game.modes.filter((m) => !!mapCode(m, size))
+
+/**
+ * Site background. 'pattern' = CV line-art pattern drifting diagonally (top-left → bottom-right) with twinkling sparkles.
+ * 'classic' = the previous background (soft purple/green glow only). Switch back by changing this one line.
+ */
+export const BACKGROUND: 'pattern' | 'classic' = 'pattern'

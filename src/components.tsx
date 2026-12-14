@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { api } from './api'
-import { BRAND, DEMO_MODE, GAMES, PLATFORM_FEE, SOCIALS, gameById, sizeLabel } from './config'
+import { BACKGROUND, BRAND, DEMO_MODE, GAMES, PLATFORM_FEE, SOCIALS, gameById, sizeLabel } from './config'
 import { ago, prizeFor, useAuth, useLive, useToast } from './lib'
 import { KindIcon, NOTIF_META, notifKind, notifText } from './notify'
 import { itemById } from './shop/catalog'
@@ -11,6 +11,7 @@ import { Select } from './ui/Select'
 import { LoginButton, useLogin } from './loginModal'
 import { ModeArt } from './modeArt'
 import { Tok } from './token'
+import patternUrl from './assets/cv-pattern.svg'
 
 export function Logo() {
   return (
@@ -36,6 +37,17 @@ export function Avatar({ name, size = 32, avatar, decoration }: { name: string; 
         : <span className="avatar" style={{ background: `hsl(${h} 55% 32%)`, fontSize: size * 0.42 }}>{name.slice(0, 2).toUpperCase()}</span>}
       <DecorationLayer id={decoration} />
     </span>
+  )
+}
+
+/** Animated CV pattern behind the whole site (config BACKGROUND = 'pattern'). Purely decorative. */
+const TWINKLES: [number, number, number][] = [[8, 14, 0], [22, 62, 1.7], [37, 28, 3.1], [55, 80, .8], [68, 18, 2.4], [81, 52, 4.2], [92, 86, 1.2], [46, 46, 5.3], [14, 90, 3.7], [74, 70, .3]]
+function PatternBackground() {
+  return (
+    <div className="bg-pattern" aria-hidden="true">
+      <i className="bg-pattern-tile" style={{ backgroundImage: `url("${patternUrl}")` }} />
+      {TWINKLES.map(([x, y, d], i) => <i key={i} className="bg-twinkle" style={{ left: `${x}%`, top: `${y}%`, animationDelay: `${d}s` }} />)}
+    </div>
   )
 }
 
@@ -248,6 +260,7 @@ export function Layout({ children }: { children: ReactNode }) {
   const socials = Object.entries(SOCIALS).filter(([, url]) => url)
   return (
     <div className="app-shell">
+      {BACKGROUND === 'pattern' && <PatternBackground />}
       <Sidebar open={menu} onClose={() => setMenu(false)} />
       <div className="app-main">
         {DEMO_MODE && <div className="demo-banner">DEMO MODE · test tokens, data saved only in this browser · no real money</div>}

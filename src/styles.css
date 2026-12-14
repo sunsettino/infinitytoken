@@ -1309,3 +1309,13 @@ a.acc-discord:hover { filter: brightness(1.15); box-shadow: 0 0 0 2px #5865f255;
   .adm-users td:nth-child(5), .adm-users th:nth-child(5) { display: none; }
 }
 .adm-match header .status { margin-left: 0; }
+
+/* ---------- background: CV pattern drifting diagonally (config BACKGROUND = 'pattern') ---------- */
+.bg-pattern { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.bg-pattern-tile { position: absolute; top: -400px; left: -400px; right: 0; bottom: 0; background-size: 400px 400px; background-repeat: repeat;
+  opacity: .065; will-change: transform; animation: bg-drift 48s linear infinite; }
+@keyframes bg-drift { to { transform: translate3d(400px, 400px, 0); } } /* one tile per loop = seamless */
+.bg-twinkle { position: absolute; width: 12px; height: 12px; background: #fff; opacity: 0;
+  clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); animation: bg-twinkle 6s ease-in-out infinite; }
+@keyframes bg-twinkle { 0%, 70%, 100% { opacity: 0; transform: scale(.4) rotate(0deg); } 82% { opacity: .55; transform: scale(1) rotate(45deg); } }
+@media (prefers-reduced-motion: reduce) { .bg-pattern-tile, .bg-twinkle { animation: none; } }
