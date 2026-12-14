@@ -1077,6 +1077,23 @@ export class LocalBackend implements Backend {
     this.save()
   }
 
+  /** mirrors supabase/tips.sql */
+  async sendTip(toUserId: string, amount: number, message?: string) {
+    const me = this.requireUser()
+    if (!Number.isInteger(amount) || amount < 10) fail('The smallest tip is 0.10 tokens.')
+    if (amount > 50000) fail('The biggest tip is 500 tokens.')
+    if (toUserId === me.id) fail("You can't tip yourself.")
+    const to = this.db.users.find((u) => u.id === toUserId) ?? fail('Player not found.')
+    const hourAgo = Date.now() - 3600_000
+    if (this.db.transactions.filter((t) => t.user_id === me.id && t.type === 'tip' && t.amount < 0 && Date.parse(t.created_at) > hourAgo).length >= 20) fail('You sent 20 tips in the last hour. Try again later.')
+    if (me.balance < amount) fail("You don't have enough tokens for this tip.")
+    const msg = (message ?? '').replace(/\s+/g, ' ').trim().slice(0, 80)
+    this.tx(me.id, -amount, 'tip', null, `Tip to ${to.username}${msg ? `: ${msg}` : ''}`)
+    this.tx(to.id, amount, 'tip', null, `Tip from ${me.username}${msg ? `: ${msg}` : ''}`)
+    this.notify(to.id, `💸 ${me.username} tipped you ${(amount / 100).toFixed(2)} tokens${msg ? `: "${msg}"` : '!'}`, '/dashboard?tab=wallet')
+    this.save()
+  }
+
   // ---------- notifications ----------
   async notifications() {
     const id = this.sessionId()

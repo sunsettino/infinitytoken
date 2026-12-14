@@ -98,6 +98,11 @@ npm run dev
   Supabase → Authentication → Providers → Twitch (Client ID + Secret); secrets `TWITCH_CLIENT_ID` e `TWITCH_CLIENT_SECRET`;
   deploy della funzione `twitch` (Verify JWT OFF); SQL `supabase/migrations/048_twitch.sql`.
 
+## Tip tra giocatori
+Pulsante **Tip** sulla scheda giocatore e sul profilo, **Send a tip** nel Wallet. Da 0.10 a 500 token per tip, max 20 tip all'ora, messaggio facoltativo (80 caratteri, parole vietate nascoste).
+Entrambi vedono una transazione "Tip" nello storico, chi riceve ha una notifica. Non conta nelle statistiche/classifiche.
+Setup: esegui `supabase/migrations/049_tips.sql` nel SQL Editor.
+
 ## Pannello staff (`/admin`)
 
 - **Admin**: panoramica, match (dispute e live, risoluzione con conferma), giocatori (scheda con transazioni).

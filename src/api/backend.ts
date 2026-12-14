@@ -113,6 +113,8 @@ export interface Backend {
   giftSearch(itemId: string, query: string): Promise<GiftTarget[]>
   /** you pay, the other player receives the item */
   giftItem(itemId: string, username: string): Promise<void>
+  /** sends tokens from your balance to another player (0.10–500 per tip, optional short message) */
+  sendTip(toUserId: string, amount: number, message?: string): Promise<void>
 
   // token purchases (USDC on Solana)
   cryptoQuote(): Promise<CryptoQuote>

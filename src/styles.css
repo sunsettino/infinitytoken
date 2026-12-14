@@ -1560,3 +1560,24 @@ h1 .live-tag { font-size: 12px; vertical-align: 4px; }
 .dash-twitch { background: #9146ff; }
 .btn-twitch { background: #9146ff; color: #fff; border-color: #9146ff; }
 .btn-twitch:hover:not(:disabled) { background: #a970ff; }
+
+/* ---------- tips ---------- */
+.btn-tip { background: linear-gradient(180deg, #22c55e, #16a34a); color: #fff; border-color: #22c55e; box-shadow: 0 8px 22px -12px #22c55e; }
+.btn-tip:hover:not(:disabled) { background: linear-gradient(180deg, #2fd86a, #18b24f); color: #fff; }
+.btn-tip:disabled { opacity: .55; }
+.profile-side { display: flex; align-items: center; gap: 12px; margin-left: auto; }
+.tip-modal { width: min(440px, 100%); }
+.tip-modal h2 { display: flex; align-items: center; gap: 8px; }
+.tip-form { display: flex; flex-direction: column; gap: 12px; }
+.tip-form label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.tip-to { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); }
+.tip-to .grow { display: flex; flex-direction: column; }
+.tip-to b { font-family: var(--head); font-size: 18px; }
+.tip-quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.tip-quick .chip-btn { justify-content: center; }
+.tip-sum { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; font-size: 13px; padding: 10px 12px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line); }
+.tip-sum .tok { justify-self: end; }
+.tip-modal .center { text-align: center; }
+.tip-card { display: flex; flex-direction: column; gap: 8px; }
+.tip-card .btn { margin-top: auto; }
+@media (max-width: 560px) { .profile-side { margin-left: 0; width: 100%; justify-content: space-between; } }

@@ -348,6 +348,7 @@ export class SupabaseBackend implements Backend {
     return (await this.rpcRead<Row[]>('gift_search', { p_item: itemId, p_query: query })) as GiftTarget[]
   }
   async giftItem(itemId: string, username: string) { await this.rpc('gift_item', { p_item: itemId, p_username: username }) }
+  async sendTip(toUserId: string, amount: number, message?: string) { await this.rpc('send_tip', { p_to: toUserId, p_amount: amount, p_message: message?.trim() || null }) }
 
   // token purchases: Edge Function "crypto" (USDC on Solana via CryptAPI)
   private async cryptoFn<T>(body: Row): Promise<T> {

@@ -31,6 +31,7 @@ export const ICONS = {
   bolt: P(<><path d="M13 2 4 14h7l-1 8 9-12h-7z" /></>),
   up: P(<><path d="M12 19V5M5 12l7-7 7 7" /></>),
   pencil: P(<><path d="M4 20h4L19 9l-4-4L4 16z" /></>),
+  coin: P(<><circle cx="12" cy="12" r="9" /><path d="M14.8 9.2A3 3 0 0 0 12 8c-1.7 0-3 .9-3 2s1.3 1.7 3 2 3 .9 3 2-1.3 2-3 2a3 3 0 0 1-2.8-1.2M12 6.5V8M12 16v1.5" /></>),
 }
 
 export const NOTIF_META: Record<NotifKind, { icon: ReactNode; color: string; label: string }> = {
@@ -58,6 +59,7 @@ export function notifKind(n: Pick<Notification, 'text' | 'link'>): NotifKind {
   if (t.includes('cancelled')) return 'cancel'
   if (t.includes('disputed')) return 'dispute'
   if (t.includes('gifted you')) return 'gift'
+  if (t.includes('tipped you')) return 'wallet'
   if (t.startsWith('you won') || t.startsWith('referral reward') || t.includes('joined with your link')) return 'prize'
   if (t.includes('staff') || t.includes('admin')) return 'staff'
   if (n.link.includes('/team') || t.includes('invited you') || t.includes('joined') || t.includes('removed from')) return 'team'
@@ -73,7 +75,7 @@ export function KindIcon({ icon, color, size = 34 }: { icon: ReactNode; color: s
 }
 
 /* ---------- transactions ---------- */
-export type TxKind = 'deposit' | 'withdraw' | 'entry' | 'refund' | 'payout' | 'admin' | 'bonus' | 'purchase' | 'upgrade' | 'spin' | 'gift'
+export type TxKind = 'deposit' | 'withdraw' | 'entry' | 'refund' | 'payout' | 'admin' | 'bonus' | 'purchase' | 'upgrade' | 'spin' | 'gift' | 'tip'
 export const TX_META: Record<TxKind, { icon: ReactNode; color: string; label: string }> = {
   deposit: { icon: ICONS.plus, color: '#4ade80', label: 'Deposit' },
   withdraw: { icon: ICONS.up, color: '#ff9f1c', label: 'Withdrawal' },
@@ -86,6 +88,7 @@ export const TX_META: Record<TxKind, { icon: ReactNode; color: string; label: st
   upgrade: { icon: ICONS.bolt, color: '#ff8a4c', label: 'Upgrade' },
   spin: { icon: ICONS.wheel, color: '#ffd23f', label: 'Wheel spin' },
   gift: { icon: ICONS.gift, color: '#ff8ad8', label: 'Gift' },
+  tip: { icon: ICONS.coin, color: '#22c55e', label: 'Tip' },
 }
 export function txKind(t: Pick<Transaction, 'type' | 'note'>): TxKind {
   if (t.type === 'shop') return t.note.startsWith('Spin:') ? 'spin' : t.note.startsWith('Gift:') ? 'gift' : t.note.startsWith('Upgrade:') ? 'upgrade' : 'purchase'

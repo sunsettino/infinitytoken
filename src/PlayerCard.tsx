@@ -10,6 +10,7 @@ import { TitleText, resolveTitle } from './shop/title'
 import type { LeaderPeriod, PlayerStats } from './types'
 import { Select } from './ui/Select'
 import { Tok } from './token'
+import { TipButton } from './tip'
 
 const PERIODS: { value: LeaderPeriod; label: string }[] = [
   { value: 'all', label: 'All time' }, { value: 'week', label: 'This week' }, { value: 'month', label: 'This month' },
@@ -80,7 +81,10 @@ export function PlayerCard({ userId, rank, rankLabel, rankValue, onClose }: {
               </div>
               <div className="pcard-side">
                 <span className="streak">🔥 Best <b>{s.best_streak}</b> <i>|</i> Current <b>{s.current_streak}</b></span>
-                <Link to={`/u/${s.username}`} className="btn btn-ghost btn-sm" onClick={onClose}>View profile</Link>
+                <div className="row gap-sm">
+                  <Link to={`/u/${s.username}`} className="btn btn-ghost btn-sm" onClick={onClose}>View profile</Link>
+                  <TipButton to={s} className="btn btn-tip btn-sm" />
+                </div>
               </div>
             </section>
 

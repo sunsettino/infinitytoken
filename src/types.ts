@@ -133,7 +133,7 @@ export interface MatchMessage {
   sticker?: string | null
 }
 
-export type TxType = 'deposit' | 'withdraw' | 'entry' | 'refund' | 'payout' | 'admin' | 'shop' | 'bonus'
+export type TxType = 'deposit' | 'withdraw' | 'entry' | 'refund' | 'payout' | 'admin' | 'shop' | 'bonus' | 'tip'
 
 export interface Transaction {
   id: string
