@@ -390,7 +390,7 @@ input[type="checkbox"]:disabled { cursor: default; opacity: .5; }
 .app-shell { display: flex; min-height: 100vh; }
 .app-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .sidebar { position: sticky; top: 0; height: 100vh; width: 236px; flex: none; background: var(--bg-2); border-right: 1px solid var(--line);
-  padding: 20px 14px; display: flex; flex-direction: column; gap: 3px; overflow-y: auto; z-index: 40; }
+  padding: 20px 14px; display: flex; flex-direction: column; gap: 3px; overflow-y: auto; overflow-x: hidden; z-index: 40; }
 .sb-logo { padding: 2px 8px 18px; }
 .game-select select { background: var(--surface); font-weight: 700; margin-bottom: 8px; }
 .sb-section { display: flex; align-items: center; gap: 10px; font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); padding: 16px 8px 6px; }
@@ -1319,3 +1319,20 @@ a.acc-discord:hover { filter: brightness(1.15); box-shadow: 0 0 0 2px #5865f255;
   clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); animation: bg-twinkle 6s ease-in-out infinite; }
 @keyframes bg-twinkle { 0%, 70%, 100% { opacity: 0; transform: scale(.4) rotate(0deg); } 82% { opacity: .55; transform: scale(1) rotate(45deg); } }
 @media (prefers-reduced-motion: reduce) { .bg-pattern-tile, .bg-twinkle { animation: none; } }
+
+/* sidebar game switcher: menu fits the sidebar (no horizontal scrollbar), smaller rows */
+.game-select .ui-select { display: block; width: 100%; min-width: 0; }
+.game-select .ui-select-list { min-width: 0; padding: 5px; }
+.game-select .ui-opt { gap: 7px; padding: 7px 9px; font-size: 13px; }
+.game-select .ui-opt-label { overflow: hidden; text-overflow: ellipsis; }
+.game-select .ui-opt-hint { font-size: 10px; letter-spacing: .04em; text-transform: uppercase; }
+.game-select .ui-opt-dot { width: 7px; height: 7px; }
+
+/* chat sticker picker: 4 per row that always fit (no horizontal scrollbar) */
+.sticker-pop { overflow-x: hidden; }
+.sticker-pop-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.sticker-pop-item { padding: 3px; min-width: 0; }
+.sticker-pop-item > * { width: 100%; height: auto; max-width: 56px; aspect-ratio: 1; }
+
+/* footer always at the bottom of the window, even on short pages */
+.app-main .main { flex: 1 0 auto; }
