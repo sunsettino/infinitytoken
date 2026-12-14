@@ -32,6 +32,7 @@ function toMatch(r: Row): Match {
       user_id: p.user_id ?? '', side: p.side, paid_by: p.paid_by ?? null, take_win: !!p.take_win,
       username: p.username ?? '', epic_name: p.epic_name ?? '',
       avatar: p.avatar ?? null, decoration: p.decoration ?? null,
+      title: p.title ?? null, title_text: p.title_text ?? null, title_color: p.title_color ?? null, title_glow: p.title_glow ?? null,
     })),
   }
 }

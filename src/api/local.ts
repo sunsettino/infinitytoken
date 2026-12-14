@@ -159,6 +159,8 @@ export class LocalBackend implements Backend {
   private sysMsg(matchId: string, body: string) {
     this.db.messages.push({ id: uid(), match_id: matchId, user_id: null, username: 'SYSTEM', body, created_at: now() })
   }
+  /** money of a match counts in stats only once the match is completed */
+  private finished(matchId: string | null | undefined) { return !!matchId && this.db.matches.some((m) => m.id === matchId && m.status === 'completed') }
   private hydrate(m: MatchRow): Match {
     const players: MatchPlayer[] = this.db.match_players.filter((p) => p.match_id === m.id).map((p) => {
       const u = this.user(p.user_id)
@@ -310,9 +312,11 @@ export class LocalBackend implements Backend {
       if (p.side === m.winner_side) { wins++; run++; best = Math.max(best, run) } else { losses++; run = 0 }
     }
     const tx = this.db.transactions.filter((t) => t.user_id === userId && inP(t.created_at))
-    const earned = tx.filter((t) => t.type === 'payout').reduce((a, t) => a + t.amount, 0)
-    const wagered = -tx.filter((t) => t.type === 'entry').reduce((a, t) => a + t.amount, 0)
-    const profit = tx.filter((t) => t.type === 'entry' || t.type === 'payout' || (t.type === 'refund' && t.match_id)).reduce((a, t) => a + t.amount, 0)
+    // finished matches only: an open / live match is a "ghost" until it ends, a cancelled one doesn't count
+    const fin = tx.filter((t) => this.finished(t.match_id))
+    const earned = fin.filter((t) => t.type === 'payout').reduce((a, t) => a + t.amount, 0)
+    const wagered = -fin.filter((t) => t.type === 'entry').reduce((a, t) => a + t.amount, 0)
+    const profit = fin.filter((t) => t.type === 'entry' || t.type === 'payout' || (t.type === 'refund' && t.match_id)).reduce((a, t) => a + t.amount, 0)
     const meId = this.sessionId()
     let h2h: { wins: number; losses: number; profit: number } | { self: true } | null = null
     if (meId === userId) h2h = { self: true }
@@ -342,7 +346,7 @@ export class LocalBackend implements Backend {
     const add = (k: string, v: number) => sums.set(k, (sums.get(k) ?? 0) + v)
     if (board === 'earned' || board === 'profit') {
       for (const t of this.db.transactions) {
-        if (!inP(t.created_at)) continue
+        if (!inP(t.created_at) || !this.finished(t.match_id)) continue
         if (board === 'earned' ? t.type === 'payout' : t.type === 'entry' || t.type === 'payout' || (t.type === 'refund' && t.match_id)) add(t.user_id, t.amount)
       }
     } else if (board === 'wins') {

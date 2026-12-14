@@ -27,6 +27,7 @@ begin
       select (row_number() over (order by x.v desc, p.username))::int, p.id, p.username, null::text, p.avatar, p.decoration, x.v
       from (select t.user_id, sum(t.amount)::bigint as v from transactions t
             where t.created_at >= v_since and (t.type in ('entry','payout') or (t.type = 'refund' and t.match_id is not null))
+              and exists (select 1 from matches mm where mm.id = t.match_id and mm.status = 'completed') -- finished matches only
             group by t.user_id) x
       join profiles p on p.id = x.user_id
       order by x.v desc, p.username limit 50;
@@ -77,11 +78,15 @@ begin
     if r.won then v_wins := v_wins + 1; v_run := v_run + 1; v_best := greatest(v_best, v_run);
     else v_losses := v_losses + 1; v_run := 0; end if;
   end loop;
-  select coalesce(sum(amount) filter (where type = 'payout'), 0),
-         coalesce(-sum(amount) filter (where type = 'entry'), 0),
-         coalesce(sum(amount) filter (where type in ('entry','payout') or (type = 'refund' and match_id is not null)), 0)
+  -- money of FINISHED matches only: an open / live / disputed match is a "ghost" until it ends (its entry isn't a loss yet),
+  -- and a cancelled match doesn't count at all
+  select coalesce(sum(t.amount) filter (where t.type = 'payout'), 0),
+         coalesce(-sum(t.amount) filter (where t.type = 'entry'), 0),
+         coalesce(sum(t.amount) filter (where t.type in ('entry','payout') or (t.type = 'refund' and t.match_id is not null)), 0)
     into v_earned, v_wagered, v_profit
-  from transactions where user_id = p_user and created_at >= v_since;
+  from transactions t
+  where t.user_id = p_user and t.created_at >= v_since
+    and exists (select 1 from matches mm where mm.id = t.match_id and mm.status = 'completed');
   -- you vs them: completed matches where you were on opposite sides
   if v_me is not null and v_me <> p_user then
     select count(*) filter (where m.winner_side = a.side), count(*) filter (where m.winner_side <> a.side)
