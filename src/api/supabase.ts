@@ -2,7 +2,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from '../config'
 import type {
   GiftTarget, LeaderBoard, LeaderPeriod, LeaderRow, PlayerStats, SpinResult, WheelsToday, CreateMatchInput, Match, MatchFilter, MatchMessage, Me, Notification, Profile,
-  RegisterInput, Report, Team, TeamInvite, Transaction, CustomTitle, CryptoOrder, CryptoQuote, Withdrawal, AdminOverview, AdminUserDetail, AdminCryptoOrder, AdminLogRow,
+  RegisterInput, Report, Team, TeamInvite, Transaction, CustomTitle, CryptoOrder, CryptoQuote, PaypalClaim, PaypalOrder, AdminPaypalOrder, Withdrawal, AdminOverview, AdminUserDetail, AdminCryptoOrder, AdminLogRow,
   Perks, SnipeResult,
 } from '../types'
 import type { Backend } from './backend'
@@ -362,6 +362,34 @@ export class SupabaseBackend implements Backend {
     return rows.map((r) => this.cryptoNum(r))
   }
 
+  // token purchases: Edge Function "paypal" (claims) + own orders read directly
+  private paypalNum(o: Row): PaypalOrder {
+    const n = (v: unknown) => Number(v ?? 0)
+    const payments = ((o.payments as Row[]) ?? []).map((p) => ({ ...p, amount: n(p.amount) })) as unknown as PaypalOrder['payments']
+    return { ...(o as unknown as PaypalOrder), price_eur: n(o.price_eur), received_eur: n(o.received_eur), credited: n(o.credited), missing: Math.max(0, n(o.price_eur) - n(o.received_eur)), payments }
+  }
+  async paypalClaim(tokens: number, email: string): Promise<PaypalClaim> {
+    const { data, error } = await this.sb.functions.invoke('paypal', { body: { action: 'claim', tokens, email } })
+    if (error) {
+      let msg = error.message
+      try { const j = await (error as { context?: Response }).context?.json(); if (j?.error) msg = j.error } catch { /* ignore */ }
+      if (/Failed to send a request|not found|404/i.test(msg)) msg = 'PayPal payments are not set up yet (Supabase Edge Function "paypal").'
+      throw new Error(msg)
+    }
+    const r = data as Row
+    if (r.status === 'waiting') return { status: 'waiting' }
+    this.emitSoon() // balance + notifications
+    return this.paypalNum(r)
+  }
+  async paypalOrders() {
+    const me = await this.uid()
+    if (!me) return []
+    const rows = this.check(await this.sb.from('paypal_orders')
+      .select('id, tokens, price_eur, payer_email, status, received_eur, credited, review_reason, created_at, paid_at, payments:paypal_payments(txn_id, amount, currency, ff, state, rule, paid_at)')
+      .eq('user_id', me).order('created_at', { ascending: false }).limit(20)) as Row[]
+    return rows.map((r) => this.paypalNum(r))
+  }
+
   // notifications
   async notifications() {
     const me = await this.uid()
@@ -406,5 +434,10 @@ export class SupabaseBackend implements Backend {
     return rows.map((r) => ({ ...r, price_eur: Number(r.price_eur), quote_usdc: Number(r.quote_usdc), received_usdc: Number(r.received_usdc), credited: Number(r.credited) })) as unknown as AdminCryptoOrder[]
   }
   async adminCryptoReview(orderId: string, action: 'credit' | 'close') { await this.rpc('admin_crypto_review', { p_order: orderId, p_action: action }) }
+  async adminPaypalOrders(status: string) {
+    const rows = await this.rpcRead<Row[]>('admin_paypal_orders', { p_status: status })
+    return rows.map((r) => ({ ...r, price_eur: Number(r.price_eur), received_eur: Number(r.received_eur), credited: Number(r.credited) })) as unknown as AdminPaypalOrder[]
+  }
+  async adminPaypalReview(orderId: string, action: 'credit' | 'close') { await this.rpc('admin_paypal_review', { p_order: orderId, p_action: action }) }
   async adminLog() { return (await this.rpcRead<Row[]>('admin_log_list')) as unknown as AdminLogRow[] }
 }

@@ -1,6 +1,6 @@
 import type {
   GiftTarget, LeaderBoard, LeaderPeriod, LeaderRow, PlayerStats, SpinResult, WheelsToday, CreateMatchInput, Match, MatchFilter, MatchMessage, Me, Notification, Profile,
-  RegisterInput, Report, Team, TeamInvite, Transaction, CustomTitle, CryptoOrder, CryptoQuote, Withdrawal, AdminOverview, AdminUserDetail, AdminCryptoOrder, AdminLogRow,
+  RegisterInput, Report, Team, TeamInvite, Transaction, CustomTitle, CryptoOrder, CryptoQuote, PaypalClaim, PaypalOrder, AdminPaypalOrder, Withdrawal, AdminOverview, AdminUserDetail, AdminCryptoOrder, AdminLogRow,
   Perks, SnipeResult,
 } from '../types'
 import type { PerkId, ResetKind } from '../shop/perks'
@@ -117,6 +117,14 @@ export interface Backend {
   /** demo only: pretend a payment of `usdc` arrived */
   cryptoSimulate?(orderId: string, usdc: number): Promise<void>
 
+  // token purchases (PayPal Friends & Family, matched by the payer's email)
+  /** counts the unclaimed PayPal payments from that email towards the pack (waiting = none arrived yet) */
+  paypalClaim(tokens: number, email: string): Promise<PaypalClaim>
+  /** your recent PayPal orders (newest first) */
+  paypalOrders(): Promise<PaypalOrder[]>
+  /** demo only: pretend PayPal notified a payment */
+  paypalSimulate?(email: string, eur: number, opts?: { gs?: boolean; note?: string }): Promise<void>
+
   // notifications
   notifications(): Promise<Notification[]>
   markNotificationsRead(): Promise<void>
@@ -136,6 +144,8 @@ export interface Backend {
   adminWithdrawalReject(id: string, reason: string): Promise<void>
   adminCryptoOrders(status: string): Promise<AdminCryptoOrder[]>
   adminCryptoReview(orderId: string, action: 'credit' | 'close'): Promise<void>
+  adminPaypalOrders(status: string): Promise<AdminPaypalOrder[]>
+  adminPaypalReview(orderId: string, action: 'credit' | 'close'): Promise<void>
   adminLog(): Promise<AdminLogRow[]>
 
   // demo-only helpers

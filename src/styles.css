@@ -1413,3 +1413,19 @@ a.acc-discord:hover { filter: brightness(1.15); box-shadow: 0 0 0 2px #5865f255;
 .anti-snipe-opt span { line-height: 1.35; }
 .anti-snipe-opt .perk-icon { --pc: #ff9f1c; }
 .sniped-name { color: #ff8a9b; display: inline-flex; gap: 5px; align-items: center; }
+
+/* ---------- PayPal checkout ---------- */
+.btn-pp { display: inline-flex; align-items: center; justify-content: center; gap: 9px; width: 100%; padding: 13px; font-size: 15px; font-weight: 700; border-radius: 10px;
+  background: #ffc439; color: #111; border: 1px solid #ffc439; text-decoration: none; }
+.btn-pp:hover { background: #ffd366; color: #111; }
+.pp-go.off { opacity: .45; pointer-events: none; }
+.pay-method.pp { border-color: #0070e088; background: #0070e014; }
+.pay-method.pp .pay-chip { color: #8fc2ff; border-color: #0070e088; }
+.pay-amount.pp { background: linear-gradient(135deg, #0070e022, #ffc43914); border-color: #0070e066; }
+.pp-field { display: flex; flex-direction: column; gap: 6px; font-weight: 600; font-size: 14px; }
+.pp-field small { font-weight: 400; }
+.pp-notyet { display: flex; flex-direction: column; gap: 6px; align-items: stretch; text-align: center; }
+.pay-methods { display: inline-flex; gap: 6px; padding: 4px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); margin: 0 0 14px; }
+.pay-methods button { display: inline-flex; align-items: center; gap: 7px; border: 1px solid transparent; background: none; color: var(--muted); font-weight: 700; font-size: 13px; padding: 8px 14px; border-radius: 9px; }
+.pay-methods button.on { color: var(--text); background: var(--surface-2); border-color: var(--line); }
+.token-pp { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: #8fc2ff; }

@@ -167,6 +167,18 @@ export interface AdminOverview {
   tokens: number | null; deposits_24h: number | null; deposits_7d: number | null
   withdrawals_pending: number | null; withdrawals_pending_amount: number | null; payments_review: number | null; payments_underpaid: number | null
 }
+export type PaypalOrderStatus = 'underpaid' | 'paid' | 'review' | 'closed'
+export interface PaypalPayment { txn_id: string; amount: number; currency: string; ff: boolean | null; state: 'counted' | 'held' | 'unclaimed' | 'ignored' | 'reversal'; rule: 'paid' | 'part' | 'extra' | null; paid_at: string }
+export interface PaypalOrder {
+  id: string; tokens: number; price_eur: number; payer_email: string; status: PaypalOrderStatus
+  received_eur: number; credited: number; missing: number; review_reason: string | null; created_at: string; paid_at: string | null; payments: PaypalPayment[]
+}
+/** waiting = no payment from that email has arrived yet (PayPal's notice may still be on its way) */
+export type PaypalClaim = { status: 'waiting' } | PaypalOrder
+export interface AdminPaypalOrder {
+  id: string; user_id: string; username: string; tokens: number; price_eur: number; payer_email: string; received_eur: number; credited: number
+  status: PaypalOrderStatus; review_reason: string | null; created_at: string; paid_at: string | null; payments: number
+}
 export interface AdminCryptoOrder {
   id: string; user_id: string; username: string; tokens: number; price_eur: number; address_in: string
   quote_usdc: number; received_usdc: number; credited: number; status: CryptoOrderStatus; created_at: string; paid_at: string | null; payments: number

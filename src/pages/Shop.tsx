@@ -12,8 +12,9 @@ import {
 import { TitleText, resolveTitle } from '../shop/title'
 import { isHexColor, titleProblem } from '../moderation'
 import { AvatarImg, AvatarSvgImage, decorationUrl } from '../shop/art'
-import type { CryptoOrder, CryptoQuote, CustomTitle, GiftTarget, SpinResult, WheelSlotRow, WheelsToday } from '../types'
+import type { CryptoOrder, CryptoQuote, PaypalOrder, CustomTitle, GiftTarget, SpinResult, WheelSlotRow, WheelsToday } from '../types'
 import { CryptoCheckout, PaymentRules, UsdcIcon, usdc } from '../checkout'
+import { PaypalCheckout, PaypalIcon, PaypalRules, paypalEnabled } from '../paypalCheckout'
 import { LoginButton } from '../loginModal'
 import { Tok, TokenIcon } from '../token'
 import { StickerArt } from '../shop/stickerArt'
@@ -743,24 +744,44 @@ const POPULAR_PACK = 10
 function TokenShop() {
   const { me } = useAuth()
   const [checkout, setCheckout] = useState<{ tokens: number; order?: CryptoOrder } | null>(null)
-  // "Complete payment" links: /shop?tab=tokens&pay=10 opens that pack's checkout (same unfinished order)
+  const [ppCheckout, setPpCheckout] = useState<{ tokens: number; order?: PaypalOrder } | null>(null)
+  const hasPaypal = paypalEnabled()
+  const [method, setMethodState] = useState<'paypal' | 'usdc'>(() => {
+    try { const m = localStorage.getItem('clutchvs_pay_method'); if (m === 'usdc' || m === 'paypal') return hasPaypal ? m : 'usdc' } catch { /* ignore */ }
+    return hasPaypal ? 'paypal' : 'usdc'
+  })
+  const setMethod = (m: 'paypal' | 'usdc') => { setMethodState(m); try { localStorage.setItem('clutchvs_pay_method', m) } catch { /* ignore */ } }
+  // "Complete payment" links: /shop?tab=tokens&pay=10 (USDC) or &paypal=10 opens that pack's checkout (same unfinished order)
   const [sp, setSp] = useSearchParams()
   useEffect(() => {
-    const n = Number(sp.get('pay'))
-    if (!me || !TOKEN_PACKS.includes(n)) return
+    const n = Number(sp.get('pay')), pp = Number(sp.get('paypal'))
+    if (!me || (!TOKEN_PACKS.includes(n) && !TOKEN_PACKS.includes(pp))) return
     // an unfinished order for that pack opens straight on the payment screen
-    api.cryptoOrders().catch(() => [] as CryptoOrder[]).then((list) => {
-      const o = list.find((x) => x.tokens === n && ['awaiting', 'confirming', 'underpaid'].includes(x.status))
-      setCheckout({ tokens: n, order: o })
-    })
-    const next = new URLSearchParams(sp); next.delete('pay'); setSp(next, { replace: true })
+    if (TOKEN_PACKS.includes(pp)) {
+      setMethod('paypal')
+      api.paypalOrders().catch(() => [] as PaypalOrder[]).then((list) => {
+        setPpCheckout({ tokens: pp, order: list.find((x) => x.tokens === pp && x.status === 'underpaid') })
+      })
+    } else {
+      api.cryptoOrders().catch(() => [] as CryptoOrder[]).then((list) => {
+        const o = list.find((x) => x.tokens === n && ['awaiting', 'confirming', 'underpaid'].includes(x.status))
+        setCheckout({ tokens: n, order: o })
+      })
+    }
+    const next = new URLSearchParams(sp); next.delete('pay'); next.delete('paypal'); setSp(next, { replace: true })
   }, [sp, me]) // eslint-disable-line react-hooks/exhaustive-deps
+  const buy = async (n: number) => {
+    if (method === 'usdc') { setCheckout({ tokens: n }); return }
+    // an incomplete PayPal payment for this pack reopens on "still to send"
+    const list = await api.paypalOrders().catch(() => [] as PaypalOrder[])
+    setPpCheckout({ tokens: n, order: list.find((x) => x.tokens === n && x.status === 'underpaid') })
+  }
   // live USDC price of every pack (refreshed every minute)
   const { data: quote, reload: reloadQuote } = useLive(() => api.cryptoQuote().catch(() => null), [], null as CryptoQuote | null)
   useEffect(() => { const t = setInterval(reloadQuote, 60_000); return () => clearInterval(t) }, [reloadQuote])
   // no list of open payments: an unpaid order stays watched by the server (every minute) and, once paid, the tokens
   // arrive with a notification. Clicking the same pack again reopens the same payment (same address and amount).
-  const close = () => setCheckout(null)
+  const close = () => { setCheckout(null); setPpCheckout(null) }
   return (
     <>
       <div className="token-intro">
@@ -772,6 +793,13 @@ function TokenShop() {
         {me && <div className="token-bal"><small className="muted">Your tokens</small><Tok v={me.balance} size={20} /></div>}
       </div>
 
+      {hasPaypal && (
+        <div className="pay-methods" role="radiogroup" aria-label="Payment method">
+          <button type="button" role="radio" aria-checked={method === 'paypal'} className={method === 'paypal' ? 'on' : ''} onClick={() => setMethod('paypal')}><PaypalIcon size={18} /> PayPal</button>
+          <button type="button" role="radio" aria-checked={method === 'usdc'} className={method === 'usdc' ? 'on' : ''} onClick={() => setMethod('usdc')}><UsdcIcon size={18} /> USDC (Solana)</button>
+        </div>
+      )}
+
       <div className="token-grid">
         {TOKEN_PACKS.map((n) => {
           const p = quote?.packs.find((x) => x.tokens === n)
@@ -781,17 +809,31 @@ function TokenShop() {
               <span className="token-art"><TokenIcon size={92} /></span>
               <b className="token-amount">{n} Tokens</b>
               <span className="token-price">€{n.toFixed(2)}</span>
-              <span className="token-usdc"><UsdcIcon size={14} /> {p ? `${usdc(p.usdc)} USDC` : 'USDC'}</span>
-              <span className="token-cta">{!me ? 'Log in to buy' : 'Buy with USDC'}</span>
+              {method === 'paypal'
+                ? <span className="token-pp"><PaypalIcon size={14} /> PayPal · Friends &amp; Family</span>
+                : <span className="token-usdc"><UsdcIcon size={14} /> {p ? `${usdc(p.usdc)} USDC` : 'USDC'}</span>}
+              <span className="token-cta">{!me ? 'Log in to buy' : method === 'paypal' ? 'Buy with PayPal' : 'Buy with USDC'}</span>
             </>
           )
           const cls = `token-pack ${n === POPULAR_PACK ? 'popular' : ''}`
           return me
-            ? <button key={n} type="button" className={cls} onClick={() => setCheckout({ tokens: n })} aria-label={`${n} tokens for €${n}`}>{card}</button>
+            ? <button key={n} type="button" className={cls} onClick={() => buy(n)} aria-label={`${n} tokens for €${n} with ${method === 'paypal' ? 'PayPal' : 'USDC'}`}>{card}</button>
             : <LoginButton key={n} next="/shop?tab=tokens" className={cls}>{card}</LoginButton>
         })}
       </div>
 
+      {method === 'paypal' ? (
+        <div className="pay-info">
+          <div className="pay-info-head"><PaypalIcon size={22} /><b>Pay with PayPal</b><small className="muted">Friends &amp; Family · exact amount · no note</small></div>
+          <p className="muted small">Send the pack price to our paypal.me, then type the email of the PayPal account you paid from: the tokens are credited as soon as PayPal tells us, usually within a minute.
+            {api.isDemo && ' Demo mode: no real payment, you can simulate one in the checkout.'}</p>
+          <details className="pay-rules-box">
+            <summary>Payment rules: read before paying</summary>
+            <PaypalRules />
+            <p className="muted small">Full rules in the <Link to="/terms#token-purchases" className="link">Terms of Service</Link>.</p>
+          </details>
+        </div>
+      ) : (
       <div className="pay-info">
         <div className="pay-info-head"><UsdcIcon size={22} /><b>Pay with USDC on Solana</b>{quote && <small className="muted">1 USDC = €{quote.rate_eur.toFixed(4)} · <span className="pay-live"><i />live</span></small>}</div>
         <p className="muted small">Tokens are credited automatically as soon as your payment reaches our wallet, usually in under a minute.
@@ -802,7 +844,9 @@ function TokenShop() {
           <p className="muted small">Full rules in the <Link to="/terms" className="link">Terms of Service</Link>.</p>
         </details>
       </div>
+      )}
 
+      {ppCheckout && <PaypalCheckout key={ppCheckout.order?.id ?? ppCheckout.tokens} tokens={ppCheckout.tokens} initial={ppCheckout.order ?? null} onClose={close} />}
       {checkout && <CryptoCheckout key={checkout.order?.id ?? checkout.tokens} tokens={checkout.tokens} quote={quote} initial={checkout.order ?? null} onClose={close} />}
     </>
   )

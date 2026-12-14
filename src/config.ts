@@ -6,6 +6,13 @@ export const BRAND = {
   supportEmail: 'support@clutchvs.com',
 }
 
+/**
+ * PayPal token purchases: the site's paypal.me name (the part after paypal.me/). Leave '' to hide PayPal.
+ * The matching account email goes ONLY in the Supabase secret PAYPAL_EMAIL (Edge Function "paypal").
+ */
+export const PAYPAL_ME = ''
+export const paypalMeUrl = (eur?: number) => `https://paypal.me/${PAYPAL_ME}${eur ? `/${eur}EUR` : ''}`
+
 /** Social links shown in the top bar (leave empty to hide). */
 export const SOCIALS: Record<'discord' | 'youtube' | 'x' | 'tiktok', string> = { discord: '', youtube: '', x: '', tiktok: '' }
 

@@ -63,7 +63,17 @@ export function Terms() {
         <li>We may update these terms; continued use means you accept the new version.</li>
       </ul>
       <h2 id="token-purchases">Token purchases and refunds</h2>
-      <p>Tokens are bought with <b>USDC on the Solana network</b> only (1 token = €1; the USDC amount is calculated live from the euro price).
+      <p>Tokens are bought with <b>PayPal</b> or with <b>USDC on the Solana network</b> (1 token = €1).</p>
+      <h3>PayPal</h3>
+      <ul>
+        <li>Send the exact pack price in <b>euros</b> to the paypal.me shown at checkout only, as <b>Friends &amp; Family</b>, with <b>no note</b>. Then enter the email of the PayPal account you paid from. Tokens are credited automatically once PayPal has notified us of the payment.</li>
+        <li><b>Too little:</b> no tokens until the rest arrives from the same PayPal account; payments add up. <b>Too much:</b> you receive only the tokens of your pack, the extra is <b>not refunded</b>.</li>
+        <li>Payments sent as Goods &amp; Services, in another currency, to another account or with a note break these rules: they may be held for a manual check, and are <b>not refunded</b>.</li>
+        <li>A PayPal email can be used by one ClutchVS account only. Only payments from the last 72 hours can be claimed.</li>
+        <li>If a PayPal payment is reversed, refunded or disputed after the tokens were credited, we may remove the tokens or suspend the account.</li>
+      </ul>
+      <h3>USDC</h3>
+      <p>The USDC amount is calculated live from the euro price.
         For every purchase you get a payment address and an exact amount. Tokens are credited automatically once the payment has reached our wallet.</p>
       <ul>
         <li><b>Wrong network or token.</b> USDC sent on any other network (Ethereum, Base, BNB Chain, Tron…) or any other token or coin cannot be received and is <b>not refunded</b>.</li>

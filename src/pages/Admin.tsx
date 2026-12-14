@@ -4,7 +4,7 @@ import { api } from '../api'
 import { Avatar, Empty } from '../components'
 import { PLATFORM_FEE, sizeLabel } from '../config'
 import { ago, prizeFor, useAction, useAuth, useLive } from '../lib'
-import { isStaff, type AdminCryptoOrder, type AdminLogRow, type AdminOverview, type AdminUserDetail, type Match, type Profile, type Withdrawal } from '../types'
+import { isStaff, type AdminCryptoOrder, type AdminPaypalOrder, type AdminLogRow, type AdminOverview, type AdminUserDetail, type Match, type Profile, type Withdrawal } from '../types'
 import { Select } from '../ui/Select'
 import { Tok } from '../token'
 import { Copy } from '../checkout'
@@ -353,6 +353,67 @@ function Payments({ ask, initial }: { ask: (a: Ask) => void; initial: string }) 
   )
 }
 
+function PaymentsTabs({ ask, initial }: { ask: (a: Ask) => void; initial: string }) {
+  const [kind, setKind] = useState<'paypal' | 'usdc'>('paypal')
+  return (
+    <>
+      <div className="pay-methods" role="radiogroup" aria-label="Payment method">
+        <button role="radio" aria-checked={kind === 'paypal'} className={kind === 'paypal' ? 'on' : ''} onClick={() => setKind('paypal')}>PayPal</button>
+        <button role="radio" aria-checked={kind === 'usdc'} className={kind === 'usdc' ? 'on' : ''} onClick={() => setKind('usdc')}>USDC</button>
+      </div>
+      {kind === 'paypal' ? <PaypalPayments ask={ask} initial={initial} /> : <Payments ask={ask} initial={initial} />}
+    </>
+  )
+}
+
+const ppLabel: Record<AdminPaypalOrder['status'], string> = { underpaid: 'Incomplete', paid: 'Paid', review: 'Review', closed: 'Closed' }
+function PaypalPayments({ ask, initial }: { ask: (a: Ask) => void; initial: string }) {
+  const [status, setStatus] = useState(initial)
+  const { data: list, loading } = useLive(() => api.adminPaypalOrders(status), [status], [] as AdminPaypalOrder[])
+  const FILTERS = [['', 'All'], ['review', 'Review'], ['underpaid', 'Incomplete'], ['paid', 'Paid'], ['closed', 'Closed']]
+  const e = (v: number) => `€${v.toFixed(2)}`
+  const act = (o: AdminPaypalOrder, action: 'credit' | 'close') => ask({
+    title: action === 'credit' ? `Credit ${o.tokens} tokens to ${o.username}?` : 'Close this order?',
+    body: action === 'credit'
+      ? <p>Received <b>{e(o.received_eur)}</b> of <b>{e(o.price_eur)}</b> from {o.payer_email}{o.review_reason ? ` (${o.review_reason})` : ''}. {o.username} gets the full pack (<Tok v={o.tokens * 100} />). Check the payment in PayPal first.</p>
+      : <p>Nothing is credited. Received so far: <b>{e(o.received_eur)}</b> (no refunds, see the Terms).</p>,
+    confirm: action === 'credit' ? 'Credit pack' : 'Close order', danger: action === 'close',
+    run: () => api.adminPaypalReview(o.id, action), ok: action === 'credit' ? 'Tokens credited' : 'Order closed',
+  })
+  return (
+    <>
+      <div className="adm-chips" role="radiogroup" aria-label="Payment status">
+        {FILTERS.map(([v, l]) => <button key={v} role="radio" aria-checked={status === v} className={`chip-btn ${status === v ? 'on' : ''}`} onClick={() => setStatus(v)}>{l}</button>)}
+      </div>
+      {loading && !list.length ? <div className="loading">Loading…</div> : list.length === 0 ? <p className="muted">No PayPal payments here.</p> : (
+        <div className="table-wrap">
+          <table className="table">
+            <thead><tr><th>Status</th><th>Player</th><th>Pack</th><th className="right">Received / due</th><th>Created</th><th>Actions</th></tr></thead>
+            <tbody>
+              {list.map((o) => (
+                <tr key={o.id}>
+                  <td><span className={`adm-pay ${o.status}`}>{ppLabel[o.status]}</span>{o.review_reason && <><br /><small className="muted">{o.review_reason}</small></>}</td>
+                  <td><b>{o.username}</b><br /><small className="muted">{o.payer_email}</small></td>
+                  <td><Tok v={o.tokens * 100} /></td>
+                  <td className="right nowrap">{e(o.received_eur)} / {e(o.price_eur)}</td>
+                  <td className="muted nowrap">{ago(o.created_at)}</td>
+                  <td>{['review', 'underpaid'].includes(o.status) ? (
+                    <div className="row gap-sm wrap-row">
+                      {o.credited === 0 && <button className="btn btn-ghost btn-sm" onClick={() => act(o, 'credit')}>Credit pack</button>}
+                      <button className="btn btn-danger btn-sm" onClick={() => act(o, 'close')}>Close</button>
+                    </div>
+                  ) : <span className="muted small">{o.credited ? <>+<Tok v={o.credited} size={12} /></> : '—'}</span>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <p className="muted small">PayPal Friends &amp; Family payments are credited automatically. Review = Goods &amp; Services, another currency, or a refund/chargeback on a paid order: every payment is also posted in the Discord channel.</p>
+    </>
+  )
+}
+
 /* ---------------- withdrawals (owner) ---------------- */
 const wdLabel: Record<Withdrawal['status'], string> = { pending: 'To pay', paid: 'Paid', rejected: 'Rejected' }
 function Withdrawals({ ask }: { ask: (a: Ask) => void }) {
@@ -447,7 +508,7 @@ const HEAD: Record<Tab, [string, string]> = {
   overview: ['Overview', 'How the site is doing and what needs you.'],
   matches: ['Matches', 'Resolve disputes and keep an eye on live matches.'],
   users: ['Players', 'Look up any player. Click a row for details.'],
-  payments: ['Token payments', 'USDC orders from the Tokens shop.'],
+  payments: ['Token payments', 'PayPal and USDC orders from the Tokens shop.'],
   withdrawals: ['Withdrawals', 'Pay players in USDC on Solana, or reject and refund.'],
   log: ['Staff log', 'Every staff action, newest first.'],
 }
@@ -492,7 +553,7 @@ export default function Admin() {
         {tab === 'overview' && <Overview o={ov} owner={owner} go={go} />}
         {tab === 'matches' && <Matches ask={setAsk} />}
         {tab === 'users' && <Users owner={owner} ask={setAsk} />}
-        {tab === 'payments' && owner && <Payments ask={setAsk} initial={sp.get('q') ?? ''} />}
+        {tab === 'payments' && owner && <PaymentsTabs ask={setAsk} initial={sp.get('q') ?? ''} />}
         {tab === 'withdrawals' && owner && <Withdrawals ask={setAsk} />}
         {tab === 'log' && owner && <Log />}
       </div>

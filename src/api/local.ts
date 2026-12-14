@@ -6,7 +6,7 @@
 import { EPIC_UNLINK_PRICE, MAX_ENTRY, MIN_ENTRY, MIN_WITHDRAW, PLATFORM_FEE, XP_PLAY, XP_WIN, gameById, mapCode } from '../config'
 import type {
   CreateMatchInput, Match, MatchFilter, MatchMessage, MatchPlayer, Me, Notification, Profile,
-  RegisterInput, Report, Team, TeamInvite, Transaction, TxType, CustomTitle, CryptoOrder, CryptoPayment, CryptoQuote, Withdrawal, AdminOverview, AdminUserDetail, AdminCryptoOrder, AdminLogRow,
+  RegisterInput, Report, Team, TeamInvite, Transaction, TxType, CustomTitle, CryptoOrder, CryptoPayment, CryptoQuote, PaypalClaim, PaypalOrder, AdminPaypalOrder, Withdrawal, AdminOverview, AdminUserDetail, AdminCryptoOrder, AdminLogRow,
   Perks, SnipeResult,
 } from '../types'
 import { PERKS, RESETS, type PerkId, type ResetKind } from '../shop/perks'
@@ -40,7 +40,12 @@ interface DB {
   admin_log?: AdminLogRow[]
   user_perks?: Record<string, Perks>
   match_snipes?: { match_id: string; user_id: string }[]
+  paypal_orders?: (Omit<PaypalOrder, 'missing'> & { user_id: string })[]
+  paypal_payments?: PPRow[]
+  paypal_emails?: Record<string, string>
 }
+type PPRow = { txn_id: string; amount: number; currency: string; ff: boolean; memo: string | null; email: string; paid_at: string
+  state: 'unclaimed' | 'counted' | 'held'; rule: 'paid' | 'part' | 'extra' | null; order_id: string | null }
 
 const KEY = 'clutchvs_demo_db_v1'
 const SESSION = 'clutchvs_demo_session'
@@ -747,6 +752,80 @@ export class LocalBackend implements Backend {
     this.save()
   }
 
+  // ---------- PayPal (demo: same rules as paypal.sql, the PayPal notice is simulated) ----------
+  private ppOrder(o: Omit<PaypalOrder, 'missing'>): PaypalOrder {
+    const payments = (this.db.paypal_payments ?? []).filter((p) => p.order_id === o.id)
+      .map((p) => ({ txn_id: p.txn_id, amount: p.amount, currency: p.currency, ff: p.ff, state: p.state, rule: p.rule, paid_at: p.paid_at }))
+    return structuredClone({ ...o, missing: Math.max(0, o.price_eur - o.received_eur), payments })
+  }
+  private ppApply(o: Omit<PaypalOrder, 'missing'> & { user_id: string }, p: PPRow): string {
+    const eur = (v: number) => `€${v.toFixed(2)}`
+    const reason = p.currency !== 'EUR' ? `Paid in ${p.currency}, not EUR` : !p.ff ? 'Sent as Goods & Services, not Friends & Family' : null
+    p.order_id = o.id
+    if (reason) {
+      p.state = 'held'
+      if (o.status !== 'paid') { o.status = 'review'; o.review_reason = reason; this.notify(o.user_id, `PayPal payment on hold: ${reason}. Staff will check it.`, '/shop?tab=tokens') }
+      return 'held'
+    }
+    const total = Math.round((o.received_eur + p.amount) * 100) / 100
+    const rule = o.status === 'paid' || o.credited > 0 ? 'extra' : total >= o.price_eur ? 'paid' : 'part'
+    p.state = 'counted'; p.rule = rule
+    o.received_eur = total
+    if (rule === 'paid') {
+      o.credited += o.tokens * 100; o.status = 'paid'; o.paid_at = now()
+      this.tx(o.user_id, o.tokens * 100, 'deposit', null, `PayPal payment: ${eur(total)} (${o.tokens} token pack)`)
+      this.notify(o.user_id, `PayPal payment received: +${o.tokens} tokens credited.`, '/dashboard?tab=wallet')
+    } else if (rule === 'part') {
+      this.notify(o.user_id, `PayPal payment incomplete: ${eur(o.price_eur - total)} missing. We received ${eur(total)} of ${eur(o.price_eur)}: send the rest from the same PayPal to get your ${o.tokens} tokens.`, `/shop?tab=tokens&paypal=${o.tokens}`)
+    } else {
+      this.notify(o.user_id, `Extra PayPal payment of ${eur(p.amount)} received for an order that was already paid: nothing more is credited.`, '/shop?tab=tokens')
+    }
+    return rule
+  }
+  async paypalClaim(tokens: number, email: string): Promise<PaypalClaim> {
+    const me = this.requireUser()
+    const mail = email.trim().toLowerCase()
+    if (![5, 10, 20, 50, 100].includes(tokens)) fail('Choose a token pack.')
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) fail('Enter the email of your PayPal account.')
+    const emails = (this.db.paypal_emails ??= {})
+    if (emails[mail] && emails[mail] !== me.id) fail('This PayPal email is linked to another ClutchVS account. If it is yours, contact support.')
+    const orders = (this.db.paypal_orders ??= [])
+    let o = orders.find((x) => x.user_id === me.id && ['underpaid', 'review'].includes(x.status))
+    if (o && (o.tokens !== tokens || o.payer_email !== mail)) {
+      if (o.status === 'review') fail('Your previous PayPal payment is being checked by staff. Wait for it before starting a new one.')
+      fail(`You have an incomplete PayPal payment for the ${o.tokens} token pack (€${(o.price_eur - o.received_eur).toFixed(2)} missing, from ${o.payer_email}). Send the rest first.`)
+    }
+    const since = Date.now() - 72 * 3600e3
+    const open = (this.db.paypal_payments ?? []).filter((p) => p.email === mail && p.state === 'unclaimed' && Date.parse(p.paid_at) > since)
+      .sort((a, b) => a.paid_at.localeCompare(b.paid_at))
+    if (!open.length && !o) return { status: 'waiting' }
+    if (!o) {
+      o = { id: uid(), user_id: me.id, tokens, price_eur: tokens, payer_email: mail, status: 'underpaid', received_eur: 0, credited: 0, review_reason: null, created_at: now(), paid_at: null, payments: [] }
+      orders.unshift(o)
+    }
+    emails[mail] = me.id
+    for (const p of open) { const r = this.ppApply(o, p); if (r === 'paid' || r === 'held') break }
+    this.save()
+    return this.ppOrder(o)
+  }
+  async paypalOrders() {
+    const id = this.sessionId()
+    return (this.db.paypal_orders ?? []).filter((o) => o.user_id === id).slice(0, 20).map((o) => this.ppOrder(o))
+  }
+  async paypalSimulate(email: string, eur: number, opts: { gs?: boolean; note?: string } = {}) {
+    this.requireUser()
+    const mail = email.trim().toLowerCase()
+    if (!(eur > 0)) fail('Enter an amount.')
+    const p: PPRow = { txn_id: 'DEMO' + uid().slice(0, 13).toUpperCase().replace(/-/g, ''), amount: Math.round(eur * 100) / 100, currency: 'EUR', ff: !opts.gs,
+      memo: opts.note ?? null, email: mail, paid_at: now(), state: 'unclaimed', rule: null, order_id: null }
+    ;(this.db.paypal_payments ??= []).push(p)
+    // like paypal_record(): an email linked to an account with an incomplete order is counted right away
+    const owner = this.db.paypal_emails?.[mail]
+    const o = owner ? (this.db.paypal_orders ?? []).find((x) => x.user_id === owner && x.payer_email === mail && x.status === 'underpaid') : undefined
+    if (o) this.ppApply(o, p)
+    this.save()
+  }
+
   async demoDeposit(amount: number) {
     const me = this.requireUser()
     if (!Number.isInteger(amount) || amount <= 0 || amount > 100000) fail('Invalid amount.')
@@ -1040,6 +1119,32 @@ export class LocalBackend implements Backend {
       address_in: o.address_in, quote_usdc: o.quote_usdc, received_usdc: o.received_usdc, credited: o.credited, status: o.status,
       created_at: o.created_at, paid_at: o.paid_at, payments: o.payments.length,
     })))
+  }
+  async adminPaypalOrders(status: string): Promise<AdminPaypalOrder[]> {
+    this.requireOwner()
+    return structuredClone((this.db.paypal_orders ?? []).filter((o) => !status || o.status === status).map((o) => ({
+      id: o.id, user_id: o.user_id, username: this.db.users.find((u) => u.id === o.user_id)?.username ?? '?', tokens: o.tokens, price_eur: o.price_eur,
+      payer_email: o.payer_email, received_eur: o.received_eur, credited: o.credited, status: o.status, review_reason: o.review_reason,
+      created_at: o.created_at, paid_at: o.paid_at, payments: (this.db.paypal_payments ?? []).filter((p) => p.order_id === o.id).length,
+    })))
+  }
+  async adminPaypalReview(orderId: string, action: 'credit' | 'close') {
+    this.requireOwner()
+    const o = (this.db.paypal_orders ?? []).find((x) => x.id === orderId) ?? fail('Order not found.')
+    if (!['review', 'underpaid'].includes(o.status)) fail('This order is already closed or paid.')
+    const who = this.user(o.user_id).username
+    if (action === 'credit') {
+      if (o.credited > 0) fail('This order was already credited.')
+      this.tx(o.user_id, o.tokens * 100, 'deposit', null, `PayPal payment approved by staff (${o.tokens} token pack)`)
+      Object.assign(o, { status: 'paid', credited: o.tokens * 100, paid_at: now() })
+      for (const p of this.db.paypal_payments ?? []) if (p.order_id === o.id && p.state === 'held') p.state = 'counted'
+      this.notify(o.user_id, `PayPal payment approved: +${o.tokens} tokens credited.`, '/dashboard?tab=wallet')
+      this.log('payment_credited', who, `PayPal · ${o.tokens} tokens · received €${o.received_eur.toFixed(2)} of €${o.price_eur.toFixed(2)}`)
+    } else {
+      o.status = 'closed'
+      this.log('payment_closed', who, `PayPal · ${o.tokens} token order closed · received €${o.received_eur.toFixed(2)}`)
+    }
+    this.save()
   }
   async adminCryptoReview(orderId: string, action: 'credit' | 'close') {
     this.requireOwner()

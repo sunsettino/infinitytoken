@@ -51,7 +51,7 @@ export const NOTIF_META: Record<NotifKind, { icon: ReactNode; color: string; lab
 
 export function notifKind(n: Pick<Notification, 'text' | 'link'>): NotifKind {
   const t = n.text.toLowerCase()
-  if (t.startsWith('payment incomplete')) return 'alert'
+  if (t.startsWith('payment incomplete') || t.startsWith('paypal payment incomplete') || t.startsWith('paypal payment on hold')) return 'alert'
   if (t.startsWith('victory')) return 'win'
   if (t.includes('streak shield')) return 'shield'
   if (t.startsWith('match lost')) return 'loss'
@@ -62,7 +62,7 @@ export function notifKind(n: Pick<Notification, 'text' | 'link'>): NotifKind {
   if (t.includes('staff') || t.includes('admin')) return 'staff'
   if (n.link.includes('/team') || t.includes('invited you') || t.includes('joined') || t.includes('removed from')) return 'team'
   if (n.link.includes('/match')) return 'match'
-  if (n.link.includes('wallet') || t.includes('withdraw') || t.startsWith('welcome') || t.includes('usdc') || t.startsWith('payment received')) return 'wallet'
+  if (n.link.includes('wallet') || t.includes('withdraw') || t.startsWith('welcome') || t.includes('usdc') || t.includes('paypal') || t.startsWith('payment received')) return 'wallet'
   return 'info'
 }
 /** text without a leading emoji (the icon already says it) */

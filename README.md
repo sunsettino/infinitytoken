@@ -64,10 +64,27 @@ npm run dev
   3. Edge Functions → Deploy a new function → Via Editor, nome **`crypto`**, incolla `supabase/functions/crypto/index.ts`, **Verify JWT OFF**.
   4. (Opzionale) secret `SOLANA_RPC_URL` con un RPC tuo (Helius/QuickNode) se quelli pubblici rallentano.
 
+## Pagamenti token (PayPal, Amici e familiari)
+
+- L'utente manda il prezzo esatto in euro al paypal.me del sito (`PAYPAL_ME` in `src/config.ts`), **Amici e familiari, nessuna nota**,
+  poi scrive sul sito l'email del PayPal da cui ha pagato.
+- PayPal manda una notifica **IPN** per ogni pagamento alla Edge Function `paypal`: la funzione la rimanda a PayPal e la usa solo se PayPal
+  risponde `VERIFIED` e se il pagamento è arrivato al conto del sito (`PAYPAL_EMAIL`). Ogni transazione (`txn_id`) si conta una sola volta.
+- **Regole** (`supabase/paypal.sql`): i pagamenti della stessa email si sommano; troppo poco = "mancano €X" finché non arriva il resto (contato da solo);
+  un pagamento più grande del pacchetto = solo il pacchetto. Un'email PayPal vale per un solo account ClutchVS; si possono reclamare solo pagamenti
+  delle ultime 72 ore. Beni e servizi, altre valute, rimborsi e contestazioni vanno in **Review** (pannello staff → Payments → PayPal).
+- Ogni notifica e ogni accredito arrivano anche su **Discord** (webhook) come embed.
+- **Setup** (una volta):
+  1. SQL Editor: esegui `supabase/migrations/046_paypal.sql`.
+  2. Edge Functions → Deploy a new function → Via Editor, nome **`paypal`**, incolla `supabase/functions/paypal/index.ts`, **Verify JWT OFF**.
+  3. Secrets: `PAYPAL_EMAIL` = l'email del conto PayPal del sito; `DISCORD_PAYPAL_WEBHOOK` = l'URL del webhook Discord. Mai nel repo.
+  4. PayPal → Impostazioni → Notifiche di pagamento istantanee (IPN): URL `https://qygguouphtbpfleyivjt.supabase.co/functions/v1/paypal`, attiva i messaggi.
+  5. `PAYPAL_ME` in `src/config.ts` = il nome dopo paypal.me/ (vuoto = PayPal nascosto sul sito).
+
 ## Pannello staff (`/admin`)
 
 - **Admin**: panoramica, match (dispute e live, risoluzione con conferma), giocatori (scheda con transazioni).
-- **Owner**: in più ruoli, saldi (con motivo obbligatorio), pagamenti USDC (accredito/chiusura manuale), **prelievi** (coda con indirizzo Solana:
+- **Owner**: in più ruoli, saldi (con motivo obbligatorio), pagamenti PayPal e USDC (accredito/chiusura manuale), **prelievi** (coda con indirizzo Solana:
   "Segna come pagato" con la firma della transazione, oppure "Rifiuta e rimborsa"), registro di tutte le azioni dello staff.
 - Tutto è controllato anche lato server (`supabase/admin.sql`).
 
