@@ -4,7 +4,7 @@ import { api } from '../api'
 import { Avatar, Empty, MatchCard, identityHidden } from '../components'
 import { MIN_WITHDRAW } from '../config'
 import { ago, level, useAction, useAuth, useLive } from '../lib'
-import type { Profile as P, Transaction } from '../types'
+import type { Profile as P, Transaction, Withdrawal } from '../types'
 import { KindIcon, TX_META, txKind, txNote } from '../notify'
 import { TitleText, resolveTitle } from '../shop/title'
 import { Tok, TokenIcon } from '../token'
@@ -89,6 +89,8 @@ export function Wallet() {
   const { data: txs } = useLive(() => api.transactions(), [me?.id], [])
   const [amount, setAmount] = useState('10')
   const [wd, setWd] = useState('')
+  const [addr, setAddr] = useState('')
+  const { data: withdrawals, reload: reloadWd } = useLive(() => api.myWithdrawals(), [me?.id], [] as Withdrawal[])
   const { busy, run } = useAction()
   if (!me) return null
   return (
@@ -113,13 +115,42 @@ export function Wallet() {
           )}
           {!api.isDemo && <p className="muted small wallet-test">Pay with USDC on the Solana network. Tokens arrive automatically once your payment reaches our wallet.</p>}
         </div>
-        <form className="card form" onSubmit={(e: FormEvent) => { e.preventDefault(); run(() => api.requestWithdraw(Math.round(Number(wd) * 100)), 'Withdrawal requested').then((ok) => ok && setWd('')) }}>
+        <form className="card form" onSubmit={(e: FormEvent) => {
+          e.preventDefault()
+          run(() => api.requestWithdraw(Math.round(Number(wd) * 100), addr), 'Withdrawal requested').then((ok) => { if (ok) { setWd(''); reloadWd() } })
+        }}>
           <h3>Withdraw</h3>
-          <label>Amount (tokens)<input type="number" min={MIN_WITHDRAW / 100} step="0.01" value={wd} onChange={(e) => setWd(e.target.value)} required /></label>
-          <small className="muted">Min <Tok v={MIN_WITHDRAW} />. Payouts are reviewed manually (KYC may be required).</small>
+          <label>Amount (tokens)<input type="number" min={MIN_WITHDRAW / 100} max={me.balance / 100} step="0.01" value={wd} onChange={(e) => setWd(e.target.value)} required /></label>
+          <label>Your USDC address (Solana)
+            <input value={addr} onChange={(e) => setAddr(e.target.value.trim())} placeholder="e.g. 7xKX…9fQp" spellCheck={false} autoComplete="off" required
+              pattern="[1-9A-HJ-NP-Za-km-z]{32,44}" title="A Solana address: 32-44 letters and numbers" />
+          </label>
+          <small className="muted">Paid as <b>USDC on Solana</b> (1 token = €1, converted at the day's rate). Min <Tok v={MIN_WITHDRAW} />. Reviewed by hand, usually within 48 h (KYC may be required). Double-check the address: payouts can't be reversed.</small>
           <button className="btn btn-ghost btn-block" disabled={busy}>Request withdrawal</button>
         </form>
       </div>
+      {withdrawals.length > 0 && (
+        <>
+          <h2 className="section-title">Your withdrawals</h2>
+          <div className="table-wrap">
+            <table className="table">
+              <thead><tr><th>Status</th><th>To</th><th>Requested</th><th className="right">Amount</th></tr></thead>
+              <tbody>
+                {withdrawals.map((w) => (
+                  <tr key={w.id}>
+                    <td><span className={`wd-status wd-${w.status}`}>{w.status === 'pending' ? 'In review' : w.status === 'paid' ? 'Paid' : 'Rejected'}</span>
+                      {w.status === 'rejected' && w.note && <><br /><small className="muted">{w.note}</small></>}
+                      {w.status === 'paid' && w.txid && <><br /><a className="link small" href={`https://solscan.io/tx/${w.txid}`} target="_blank" rel="noreferrer">View transaction ↗</a></>}</td>
+                    <td><code className="small">{w.address.slice(0, 6)}…{w.address.slice(-6)}</code></td>
+                    <td className="muted nowrap" title={new Date(w.created_at).toLocaleString()}>{ago(w.created_at)}</td>
+                    <td className="right"><Tok v={w.amount} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
       <TxHistory txs={txs} />
     </>
   )

@@ -138,13 +138,36 @@ export interface Transaction {
 
 /** token purchase with USDC on Solana (CryptAPI) */
 export interface CryptoQuote { rate_eur: number; updated: string; min_usdc: number; packs: { tokens: number; eur: number; usdc: number }[] }
-export type CryptoOrderStatus = 'awaiting' | 'confirming' | 'underpaid' | 'paid' | 'review'
+export type CryptoOrderStatus = 'awaiting' | 'confirming' | 'underpaid' | 'paid' | 'review' | 'closed'
 export interface CryptoPayment { txid_in: string; value_usdc: number; status: 'pending' | 'credited' | 'review'; /** paid: completed the order · part: counted, still short · extra: order already paid */ rule: 'paid' | 'part' | 'extra' | null; credited: number; created_at: string; credited_at: string | null }
 export interface CryptoOrder {
   id: string; tokens: number; price_eur: number; address_in: string; qr: string | null
   quote_usdc: number; rate_eur: number; quoted_at: string; status: CryptoOrderStatus
   received_usdc: number; credited: number; created_at: string; paid_at: string | null; payments: CryptoPayment[]
 }
+
+/** withdrawal request: tokens paid out as USDC on Solana, processed by the owner */
+export interface Withdrawal {
+  id: string; user_id?: string; username?: string; amount: number; address: string
+  status: 'pending' | 'paid' | 'rejected'; txid: string | null; note: string | null
+  created_at: string; processed_at: string | null; processed_by_name?: string | null
+}
+/** admin panel. Money figures are null for admins (owner only). */
+export interface AdminOverview {
+  users: number; users_24h: number; open: number; live: number; disputed: number; matches_24h: number
+  tokens: number | null; deposits_24h: number | null; deposits_7d: number | null
+  withdrawals_pending: number | null; withdrawals_pending_amount: number | null; payments_review: number | null; payments_underpaid: number | null
+}
+export interface AdminCryptoOrder {
+  id: string; user_id: string; username: string; tokens: number; price_eur: number; address_in: string
+  quote_usdc: number; received_usdc: number; credited: number; status: CryptoOrderStatus; created_at: string; paid_at: string | null; payments: number
+}
+export interface AdminUserDetail {
+  transactions: Transaction[]; matches: number
+  withdrawals: Withdrawal[] | null
+  orders: { id: string; tokens: number; quote_usdc: number; received_usdc: number; credited: number; status: CryptoOrderStatus; created_at: string }[] | null
+}
+export interface AdminLogRow { id: number; actor: string | null; action: string; target: string | null; detail: string; created_at: string }
 
 export interface Notification {
   id: string

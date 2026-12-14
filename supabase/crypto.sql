@@ -1,5 +1,5 @@
 -- Token purchases with USDC on Solana through CryptAPI.
--- Safe to run again. Latest version: supabase/migrations/037_live_mode.sql.
+-- Safe to run again. Latest version: supabase/migrations/038_admin_panel.sql.
 --
 -- How a payment is trusted (nothing a user or a fake webhook sends is believed):
 --   1. the "crypto" Edge Function asks CryptAPI for a unique deposit address per order (forwarding to the site wallet);
@@ -50,7 +50,7 @@ create table if not exists public.crypto_payments (
 create index if not exists crypto_payments_order on public.crypto_payments (order_id);
 -- status/rule values (also updates tables created by an older version of this file)
 alter table public.crypto_orders drop constraint if exists crypto_orders_status_check;
-alter table public.crypto_orders add constraint crypto_orders_status_check check (status in ('awaiting', 'confirming', 'underpaid', 'paid', 'partial', 'review'));
+alter table public.crypto_orders add constraint crypto_orders_status_check check (status in ('awaiting', 'confirming', 'underpaid', 'paid', 'partial', 'review', 'closed'));
 alter table public.crypto_payments drop constraint if exists crypto_payments_rule_check;
 alter table public.crypto_payments add constraint crypto_payments_rule_check check (rule in ('paid', 'part', 'extra', 'full', 'half'));
 

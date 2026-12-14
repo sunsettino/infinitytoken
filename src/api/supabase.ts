@@ -2,7 +2,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from '../config'
 import type {
   GiftTarget, LeaderBoard, LeaderPeriod, LeaderRow, PlayerStats, SpinResult, WheelsToday, CreateMatchInput, Match, MatchFilter, MatchMessage, Me, Notification, Profile,
-  RegisterInput, Report, Team, TeamInvite, Transaction, CustomTitle, CryptoOrder, CryptoQuote,
+  RegisterInput, Report, Team, TeamInvite, Transaction, CustomTitle, CryptoOrder, CryptoQuote, Withdrawal, AdminOverview, AdminUserDetail, AdminCryptoOrder, AdminLogRow,
 } from '../types'
 import type { Backend } from './backend'
 
@@ -70,6 +70,12 @@ export class SupabaseBackend implements Backend {
     const { data, error } = await this.sb.rpc(fn, args)
     if (error) throw new Error(error.message)
     this.emitSoon()
+    return data as T
+  }
+  /** read-only RPC: no change event (an event would make every page reload, and reload again, in a loop) */
+  private async rpcRead<T = unknown>(fn: string, args: Row = {}): Promise<T> {
+    const { data, error } = await this.sb.rpc(fn, args)
+    if (error) throw new Error(error.message)
     return data as T
   }
   private check<T>(res: { data: T | null; error: { message: string } | null }): T {
@@ -272,7 +278,13 @@ export class SupabaseBackend implements Backend {
       .map((t) => ({ ...t, amount: Number(t.amount) })) as Transaction[]
   }
   async demoDeposit(amount: number) { await this.rpc('demo_deposit', { p_amount: amount }) }
-  async requestWithdraw(amount: number) { await this.rpc('request_withdraw', { p_amount: amount }) }
+  async requestWithdraw(amount: number, address: string) { await this.rpc('request_withdraw', { p_amount: amount, p_address: address }) }
+  async myWithdrawals() {
+    const me = await this.uid()
+    if (!me) return []
+    const rows = this.check(await this.sb.from('withdrawals').select('*').eq('user_id', me).order('created_at', { ascending: false }).limit(20)) as Row[]
+    return rows.map((r) => ({ ...r, amount: Number(r.amount) })) as unknown as Withdrawal[]
+  }
 
   // shop
   async myItems() {
@@ -300,7 +312,7 @@ export class SupabaseBackend implements Backend {
   async spinWheel(wheelId: string) { return this.rpc<SpinResult>('spin_wheel', { p_wheel: wheelId }) }
   async giftSearch(itemId: string, query: string) {
     if (query.trim().length < 2) return []
-    return (await this.rpc<Row[]>('gift_search', { p_item: itemId, p_query: query })) as GiftTarget[]
+    return (await this.rpcRead<Row[]>('gift_search', { p_item: itemId, p_query: query })) as GiftTarget[]
   }
   async giftItem(itemId: string, username: string) { await this.rpc('gift_item', { p_item: itemId, p_username: username }) }
 
@@ -351,9 +363,34 @@ export class SupabaseBackend implements Backend {
   }
   async adminResolve(matchId: string, winner: 1 | 2 | 'refund') { await this.rpc('admin_resolve', { p_match: matchId, p_winner: winner === 'refund' ? 0 : winner }) }
   async adminUsers(q: string) {
-    const rows = await this.rpc<Row[]>('admin_users', { p_q: q })
+    const rows = await this.rpcRead<Row[]>('admin_users', { p_q: q })
     return rows.map((r) => ({ ...(r as Profile), balance: Number(r.balance) }))
   }
   async adminAdjustBalance(userId: string, amount: number, note: string) { await this.rpc('admin_adjust_balance', { p_user: userId, p_amount: amount, p_note: note }) }
   async adminSetRole(userId: string, role: 'user' | 'admin') { await this.rpc('admin_set_role', { p_user: userId, p_role: role }) }
+  async adminOverview() {
+    const r = await this.rpcRead<Row>('admin_overview')
+    const n = (v: unknown) => (v === null || v === undefined ? null : Number(v))
+    return Object.fromEntries(Object.entries(r).map(([k, v]) => [k, n(v)])) as unknown as AdminOverview
+  }
+  async adminUserDetail(userId: string) {
+    const r = await this.rpcRead<Row>('admin_user_detail', { p_user: userId })
+    const num = (list: unknown, keys: string[]) => (list === null ? null : ((list as Row[]) ?? []).map((x) => ({ ...x, ...Object.fromEntries(keys.map((k) => [k, Number(x[k])])) })))
+    return {
+      transactions: num(r.transactions, ['amount']), matches: Number(r.matches ?? 0),
+      withdrawals: num(r.withdrawals, ['amount']), orders: num(r.orders, ['tokens', 'quote_usdc', 'received_usdc', 'credited']),
+    } as unknown as AdminUserDetail
+  }
+  async adminWithdrawals(status: string) {
+    const rows = await this.rpcRead<Row[]>('admin_withdrawals', { p_status: status })
+    return rows.map((r) => ({ ...r, amount: Number(r.amount) })) as unknown as Withdrawal[]
+  }
+  async adminWithdrawalPaid(id: string, txid: string) { await this.rpc('admin_withdrawal_paid', { p_id: id, p_txid: txid }) }
+  async adminWithdrawalReject(id: string, reason: string) { await this.rpc('admin_withdrawal_reject', { p_id: id, p_reason: reason }) }
+  async adminCryptoOrders(status: string) {
+    const rows = await this.rpcRead<Row[]>('admin_crypto_orders', { p_status: status })
+    return rows.map((r) => ({ ...r, price_eur: Number(r.price_eur), quote_usdc: Number(r.quote_usdc), received_usdc: Number(r.received_usdc), credited: Number(r.credited) })) as unknown as AdminCryptoOrder[]
+  }
+  async adminCryptoReview(orderId: string, action: 'credit' | 'close') { await this.rpc('admin_crypto_review', { p_order: orderId, p_action: action }) }
+  async adminLog() { return (await this.rpcRead<Row[]>('admin_log_list')) as unknown as AdminLogRow[] }
 }

@@ -1,6 +1,6 @@
 import type {
   GiftTarget, LeaderBoard, LeaderPeriod, LeaderRow, PlayerStats, SpinResult, WheelsToday, CreateMatchInput, Match, MatchFilter, MatchMessage, Me, Notification, Profile,
-  RegisterInput, Report, Team, TeamInvite, Transaction, CustomTitle, CryptoOrder, CryptoQuote,
+  RegisterInput, Report, Team, TeamInvite, Transaction, CustomTitle, CryptoOrder, CryptoQuote, Withdrawal, AdminOverview, AdminUserDetail, AdminCryptoOrder, AdminLogRow,
 } from '../types'
 
 /**
@@ -73,7 +73,9 @@ export interface Backend {
   // wallet
   transactions(): Promise<Transaction[]>
   demoDeposit(amount: number): Promise<void>
-  requestWithdraw(amount: number): Promise<void>
+  /** tokens paid out as USDC to a Solana address (reviewed by the owner) */
+  requestWithdraw(amount: number, address: string): Promise<void>
+  myWithdrawals(): Promise<Withdrawal[]>
 
   // shop (prices and wheel results are decided server-side)
   myItems(): Promise<string[]>
@@ -117,6 +119,15 @@ export interface Backend {
   adminAdjustBalance(userId: string, amount: number, note: string): Promise<void>
   /** owner only */
   adminSetRole(userId: string, role: 'user' | 'admin'): Promise<void>
+  adminOverview(): Promise<AdminOverview>
+  adminUserDetail(userId: string): Promise<AdminUserDetail>
+  /** owner only */
+  adminWithdrawals(status: '' | Withdrawal['status']): Promise<Withdrawal[]>
+  adminWithdrawalPaid(id: string, txid: string): Promise<void>
+  adminWithdrawalReject(id: string, reason: string): Promise<void>
+  adminCryptoOrders(status: string): Promise<AdminCryptoOrder[]>
+  adminCryptoReview(orderId: string, action: 'credit' | 'close'): Promise<void>
+  adminLog(): Promise<AdminLogRow[]>
 
   // demo-only helpers
   demoMakeOwner?(): Promise<void>

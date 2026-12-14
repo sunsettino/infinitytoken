@@ -29,7 +29,7 @@ export const SolanaIcon = ({ size = 16 }: { size?: number }) => (
   </svg>
 )
 
-function Copy({ text, label }: { text: string; label: string }) {
+export function Copy({ text, label }: { text: string; label: string }) {
   const toast = useToast()
   const [done, setDone] = useState(false)
   return (

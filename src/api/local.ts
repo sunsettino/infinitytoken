@@ -6,7 +6,7 @@
 import { EPIC_UNLINK_PRICE, MAX_ENTRY, MIN_ENTRY, MIN_WITHDRAW, PLATFORM_FEE, XP_PLAY, XP_WIN, gameById, mapCode } from '../config'
 import type {
   CreateMatchInput, Match, MatchFilter, MatchMessage, MatchPlayer, Me, Notification, Profile,
-  RegisterInput, Report, Team, TeamInvite, Transaction, TxType, CustomTitle, CryptoOrder, CryptoPayment, CryptoQuote,
+  RegisterInput, Report, Team, TeamInvite, Transaction, TxType, CustomTitle, CryptoOrder, CryptoPayment, CryptoQuote, Withdrawal, AdminOverview, AdminUserDetail, AdminCryptoOrder, AdminLogRow,
 } from '../types'
 import type { Backend } from './backend'
 import { isStaff } from '../types'
@@ -34,6 +34,8 @@ interface DB {
   user_items?: { user_id: string; item_id: string; source: 'shop' | 'wheel' }[]
   custom_titles?: (CustomTitle & { user_id: string })[]
   crypto_orders?: (CryptoOrder & { user_id: string })[]
+  withdrawals?: (Withdrawal & { user_id: string })[]
+  admin_log?: AdminLogRow[]
 }
 
 const KEY = 'clutchvs_demo_db_v1'
@@ -719,11 +721,21 @@ export class LocalBackend implements Backend {
     this.tx(me.id, amount, 'deposit', null, 'Demo deposit (fake money)')
     this.save()
   }
-  async requestWithdraw(amount: number) {
+  async requestWithdraw(amount: number, address: string) {
     const me = this.requireUser()
+    const addr = address.trim()
     if (!Number.isInteger(amount) || amount < MIN_WITHDRAW) fail('Minimum withdrawal is 15.00.')
-    this.tx(me.id, -amount, 'withdraw', null, 'Withdrawal request (demo – nothing is paid out)')
+    if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(addr)) fail('Enter a valid Solana address (USDC on Solana).')
+    const list = (this.db.withdrawals ??= [])
+    if (list.filter((w) => w.user_id === me.id && w.status === 'pending').length >= 3) fail('You already have 3 withdrawals waiting. Wait for them to be processed.')
+    this.tx(me.id, -amount, 'withdraw', null, `Withdrawal request: ${(amount / 100).toFixed(2)} USDC to ${addr.slice(0, 4)}…${addr.slice(-4)} (demo)`)
+    list.unshift({ id: uid(), user_id: me.id, amount, address: addr, status: 'pending', txid: null, note: null, created_at: now(), processed_at: null })
+    this.db.users.filter((u) => u.role === 'owner').forEach((o) => this.notify(o.id, `New withdrawal request: ${me.username} · ${(amount / 100).toFixed(2)} USDC.`, '/admin?tab=withdrawals'))
     this.save()
+  }
+  async myWithdrawals() {
+    const id = this.sessionId()
+    return structuredClone((this.db.withdrawals ?? []).filter((w) => w.user_id === id).slice(0, 20))
   }
 
   // ---------- shop (mirrors supabase/shop.sql) ----------
@@ -862,6 +874,7 @@ export class LocalBackend implements Backend {
     if (m.status !== 'disputed' && m.status !== 'in_progress') fail('Match is not resolvable.')
     if (winner === 'refund') this.refundAll(m, `Resolved by staff (${admin.username}).`)
     else { this.sysMsg(m.id, `Staff (${admin.username}) resolved the match.`); this.settle(m, winner) }
+    this.log('match_resolved', null, `${m.team1_name} vs ${m.team2_name} · ${winner === 'refund' ? 'refund' : `${winner === 1 ? m.team1_name : m.team2_name} wins`}`)
     this.save()
   }
   async adminUsers(q: string) {
@@ -873,9 +886,101 @@ export class LocalBackend implements Backend {
     const admin = this.requireUser()
     if (admin.role !== 'owner') fail('Only the owner can adjust balances.')
     if (!Number.isInteger(amount) || amount === 0) fail('Invalid amount.')
-    this.tx(userId, amount, 'admin', null, `${note || 'Manual adjustment'} (by ${admin.username})`)
+    if (note.trim().length < 3) fail("Write a reason (it is shown in the player's history).")
+    this.tx(userId, amount, 'admin', null, `${note.trim()} (by ${admin.username})`)
+    this.log('balance_adjusted', this.user(userId).username, `${amount > 0 ? '+' : ''}${(amount / 100).toFixed(2)} · ${note.trim()}`)
     this.save()
   }
+
+  // ---------- admin panel (mirrors supabase/admin.sql) ----------
+  private requireOwner() { const u = this.requireUser(); if (u.role !== 'owner') fail('Owner only.'); return u }
+  private log(action: string, target: string | null, detail: string) {
+    const me = this.requireUser()
+    ;(this.db.admin_log ??= []).unshift({ id: Date.now() + Math.random(), actor: me.username, action, target, detail, created_at: now() })
+  }
+  async adminOverview(): Promise<AdminOverview> {
+    const me = this.requireAdmin()
+    const owner = me.role === 'owner'
+    const day = Date.now() - 86400e3, week = Date.now() - 7 * 86400e3
+    const orders = this.db.crypto_orders ?? [], wd = this.db.withdrawals ?? []
+    const paidSince = (t: number) => orders.filter((o) => o.paid_at && Date.parse(o.paid_at) > t).reduce((a, o) => a + o.credited, 0)
+    return {
+      users: this.db.users.length, users_24h: this.db.users.filter((u) => Date.parse(u.created_at) > day).length,
+      open: this.db.matches.filter((m) => m.status === 'open').length, live: this.db.matches.filter((m) => m.status === 'in_progress').length,
+      disputed: this.db.matches.filter((m) => m.status === 'disputed').length, matches_24h: this.db.matches.filter((m) => Date.parse(m.created_at) > day).length,
+      tokens: owner ? this.db.users.reduce((a, u) => a + u.balance, 0) : null,
+      deposits_24h: owner ? paidSince(day) : null, deposits_7d: owner ? paidSince(week) : null,
+      withdrawals_pending: owner ? wd.filter((w) => w.status === 'pending').length : null,
+      withdrawals_pending_amount: owner ? wd.filter((w) => w.status === 'pending').reduce((a, w) => a + w.amount, 0) : null,
+      payments_review: owner ? orders.filter((o) => o.status === 'review').length : null,
+      payments_underpaid: owner ? orders.filter((o) => o.status === 'underpaid').length : null,
+    }
+  }
+  async adminUserDetail(userId: string): Promise<AdminUserDetail> {
+    const me = this.requireAdmin()
+    const owner = me.role === 'owner'
+    return structuredClone({
+      transactions: this.db.transactions.filter((t) => t.user_id === userId).sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 25),
+      matches: this.db.match_players.filter((p) => p.user_id === userId).length,
+      withdrawals: owner ? (this.db.withdrawals ?? []).filter((w) => w.user_id === userId).slice(0, 10) : null,
+      orders: owner ? (this.db.crypto_orders ?? []).filter((o) => o.user_id === userId).slice(0, 10)
+        .map(({ id, tokens, quote_usdc, received_usdc, credited, status, created_at }) => ({ id, tokens, quote_usdc, received_usdc, credited, status, created_at })) : null,
+    })
+  }
+  async adminWithdrawals(status: string) {
+    this.requireOwner()
+    const name = (id: string) => this.db.users.find((u) => u.id === id)?.username ?? '?'
+    return structuredClone((this.db.withdrawals ?? []).filter((w) => !status || w.status === status)
+      .sort((a, b) => Number(b.status === 'pending') - Number(a.status === 'pending') || b.created_at.localeCompare(a.created_at))
+      .map((w) => ({ ...w, username: name(w.user_id) })))
+  }
+  async adminWithdrawalPaid(id: string, txid: string) {
+    const me = this.requireOwner()
+    const w = (this.db.withdrawals ?? []).find((x) => x.id === id) ?? fail('Withdrawal not found.')
+    if (!/^[1-9A-HJ-NP-Za-km-z]{60,100}$/.test(txid.trim())) fail('Paste the Solana transaction signature of the payout.')
+    if (w.status !== 'pending') fail('This withdrawal was already processed.')
+    Object.assign(w, { status: 'paid', txid: txid.trim(), processed_at: now(), processed_by_name: me.username })
+    this.notify(w.user_id, `Withdrawal sent: ${(w.amount / 100).toFixed(2)} USDC to your Solana address.`, '/dashboard?tab=wallet')
+    this.log('withdrawal_paid', this.user(w.user_id).username, `${(w.amount / 100).toFixed(2)} USDC · tx ${txid.trim().slice(0, 10)}…`)
+    this.save()
+  }
+  async adminWithdrawalReject(id: string, reason: string) {
+    const me = this.requireOwner()
+    const w = (this.db.withdrawals ?? []).find((x) => x.id === id) ?? fail('Withdrawal not found.')
+    if (reason.trim().length < 3) fail('Write a reason for the player.')
+    if (w.status !== 'pending') fail('This withdrawal was already processed.')
+    Object.assign(w, { status: 'rejected', note: reason.trim(), processed_at: now(), processed_by_name: me.username })
+    this.tx(w.user_id, w.amount, 'refund', null, `Withdrawal rejected, tokens returned: ${reason.trim()}`)
+    this.notify(w.user_id, `Withdrawal rejected, the tokens are back on your balance: ${reason.trim()}`, '/dashboard?tab=wallet')
+    this.log('withdrawal_rejected', this.user(w.user_id).username, `${(w.amount / 100).toFixed(2)} tokens refunded · ${reason.trim()}`)
+    this.save()
+  }
+  async adminCryptoOrders(status: string): Promise<AdminCryptoOrder[]> {
+    this.requireOwner()
+    return structuredClone((this.db.crypto_orders ?? []).filter((o) => !status || o.status === status).map((o) => ({
+      id: o.id, user_id: o.user_id, username: this.db.users.find((u) => u.id === o.user_id)?.username ?? '?', tokens: o.tokens, price_eur: o.price_eur,
+      address_in: o.address_in, quote_usdc: o.quote_usdc, received_usdc: o.received_usdc, credited: o.credited, status: o.status,
+      created_at: o.created_at, paid_at: o.paid_at, payments: o.payments.length,
+    })))
+  }
+  async adminCryptoReview(orderId: string, action: 'credit' | 'close') {
+    this.requireOwner()
+    const o = (this.db.crypto_orders ?? []).find((x) => x.id === orderId) ?? fail('Order not found.')
+    if (!['review', 'underpaid', 'awaiting', 'confirming'].includes(o.status)) fail('This order is already closed or paid.')
+    const who = this.user(o.user_id).username
+    if (action === 'credit') {
+      if (o.credited > 0) fail('This order was already credited.')
+      this.tx(o.user_id, o.tokens * 100, 'deposit', null, `USDC payment approved by staff (${o.tokens} token pack)`)
+      Object.assign(o, { status: 'paid', credited: o.tokens * 100, paid_at: now() })
+      this.notify(o.user_id, `Payment approved: +${o.tokens} tokens credited.`, '/dashboard?tab=wallet')
+      this.log('payment_credited', who, `${o.tokens} tokens · received ${o.received_usdc} of ${o.quote_usdc} USDC`)
+    } else {
+      o.status = 'closed'
+      this.log('payment_closed', who, `${o.tokens} token order closed · received ${o.received_usdc} USDC`)
+    }
+    this.save()
+  }
+  async adminLog() { this.requireOwner(); return structuredClone((this.db.admin_log ?? []).slice(0, 200)) }
 
   // ---------- demo helpers ----------
   async demoMakeOwner() { const u = this.requireUser(); u.role = 'owner'; this.save() }
@@ -885,8 +990,10 @@ export class LocalBackend implements Backend {
     if (role !== 'user' && role !== 'admin') fail('Invalid role.')
     const u = this.user(userId)
     if (u.id === me.id || u.role === 'owner') fail("You can't change an owner's role.")
+    const was = u.role
     u.role = role
     this.notify(u.id, role === 'admin' ? 'You are now a staff member (admin).' : 'Your staff role was removed.', '/')
+    this.log('role_changed', u.username, `${was} → ${role}`)
     this.save()
   }
   async demoReset() { localStorage.removeItem(KEY); localStorage.removeItem(SESSION); this.db = this.load(); this.emit() }
