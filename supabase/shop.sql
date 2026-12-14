@@ -28,7 +28,7 @@ create table if not exists public.shop_items (
 alter table public.shop_items drop constraint if exists shop_items_kind_check;
 alter table public.shop_items add constraint shop_items_kind_check check (kind in ('avatar','decoration','title','sticker'));
 alter table public.shop_items drop constraint if exists shop_items_rarity_check;
-alter table public.shop_items add constraint shop_items_rarity_check check (rarity in ('common','rare','epic','mythic','legendary','special'));
+alter table public.shop_items add constraint shop_items_rarity_check check (rarity in ('common','rare','epic','mythic','legendary','special','fan'));
 
 create table if not exists public.wheels (
   id text primary key,
@@ -115,11 +115,11 @@ grant all on public.wheel_rules, public.wheel_state to service_role;
 create or replace function public._rarity_weight(p_rarity text) returns int
 language sql immutable as $$
   -- scaled by 33 so the Legend Wheel's special slot is exactly 1% (16 of 1600)
-  select case p_rarity when 'common' then 1320 when 'rare' then 792 when 'epic' then 330 when 'mythic' then 198 when 'special' then 16 else 132 end;
+  select case p_rarity when 'common' then 1320 when 'rare' then 792 when 'epic' then 330 when 'mythic' then 198 when 'special' then 16 when 'fan' then 0 else 132 end;
 $$;
 create or replace function public._rarity_rank(p_rarity text) returns int
 language sql immutable as $$
-  select case p_rarity when 'common' then 1 when 'rare' then 2 when 'epic' then 3 when 'mythic' then 4 when 'special' then 6 else 5 end;
+  select case p_rarity when 'common' then 1 when 'rare' then 2 when 'epic' then 3 when 'mythic' then 4 when 'special' then 6 when 'fan' then 7 else 5 end;
 $$;
 
 -- draws today's wheel contents (once per UTC day; p_force = redraw now)

@@ -8,7 +8,7 @@ const STYLE_IMPL = { lorelei, thumbs }
 
 /** Drawn avatars only; special avatars are image files (see useAvatarUri). */
 export function renderAvatar(a: AvatarItem): string {
-  const impl = a.style === 'special' ? thumbs : STYLE_IMPL[a.style]
+  const impl = a.style === 'special' || a.style === 'fan' ? thumbs : STYLE_IMPL[a.style]
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return createAvatar(impl as any, { seed: a.seed, backgroundColor: [a.bg], backgroundType: ['gradientLinear'] }).toDataUri()
 }

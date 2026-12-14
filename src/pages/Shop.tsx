@@ -19,7 +19,7 @@ import { Tok, TokenIcon } from '../token'
 import { StickerArt } from '../shop/stickerArt'
 
 /** order = order of the filter buttons after "All" */
-const STYLE_LABEL: Record<AvatarStyle, string> = { special: 'Special', thumbs: 'Thumbs', lorelei: 'Lorelei' }
+const STYLE_LABEL: Record<AvatarStyle, string> = { special: 'Special', fan: 'Fan', thumbs: 'Thumbs', lorelei: 'Lorelei' }
 const RARITIES: Rarity[] = ['common', 'rare', 'epic', 'mythic', 'legendary']
 
 const GiftIcon = () => (
