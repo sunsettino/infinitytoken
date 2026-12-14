@@ -1,6 +1,6 @@
 import type {
   GiftTarget, LeaderBoard, LeaderPeriod, LeaderRow, PlayerStats, SpinResult, WheelsToday, CreateMatchInput, Match, MatchFilter, MatchMessage, Me, Notification, Profile,
-  RegisterInput, Report, Team, TeamInvite, Transaction, CustomTitle, CryptoOrder, CryptoQuote, ReferralInfo, PaypalClaim, PaypalOrder, AdminPaypalOrder, Withdrawal, AdminOverview, AdminUserDetail, AdminCryptoOrder, AdminLogRow,
+  RegisterInput, Report, Team, TeamInvite, Transaction, CustomTitle, CryptoOrder, CryptoQuote, ReferralInfo, LiveStream, PaypalClaim, PaypalOrder, AdminPaypalOrder, Withdrawal, AdminOverview, AdminUserDetail, AdminCryptoOrder, AdminLogRow,
   Perks, SnipeResult,
 } from '../types'
 import type { PerkId, ResetKind } from '../shop/perks'
@@ -24,6 +24,13 @@ export interface Backend {
   linkedProviders(): Promise<string[]>
   /** attach Discord to the current (e.g. email) account */
   linkDiscord(): Promise<void>
+  /** Twitch (Supabase Auth identity): used for the LIVE tag */
+  linkTwitch(): Promise<void>
+  unlinkTwitch(): Promise<void>
+  /** who is live on Twitch right now, by ClutchVS user id (refreshed every minute by the server) */
+  liveStreamers(): Promise<Record<string, LiveStream>>
+  /** demo only: pretend you are (not) live */
+  demoSetLive?(on: boolean): Promise<void>
   /** finish the Epic OAuth flow: the server exchanges the code and stores the Epic id + name */
   linkEpic(code: string): Promise<string>
   /** refresh Epic display names (own + optional other players); relink=true if Epic access expired */

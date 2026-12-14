@@ -249,6 +249,8 @@ export interface PlayerStats {
 export interface WheelSlotRow { item: string; weight: number }
 export interface WheelsToday { day: string; slots: Record<string, WheelSlotRow[]> }
 export interface SpinResult { item: string; result: 'won' | 'lost' | 'refund'; refund: number; /** a free spin was used */ free?: boolean }
+/** someone streaming on Twitch right now (shown as a red LIVE tag) */
+export interface LiveStream { login: string; title: string | null; viewers: number | null; started_at: string | null }
 export interface ReferralFriend { username: string; avatar: string | null; joined_at: string; qualified_at: string | null; epic: boolean; discord: boolean }
 export interface ReferralInfo { code: string | null; waiting: number; qualified: number; rewards: number[]; friends: ReferralFriend[] }
 

@@ -15,6 +15,7 @@ import Rules from './pages/Rules'
 import Shop from './pages/Shop'
 import Referrals from './pages/Referrals'
 import { ReferralLanding, rememberRef, useReferralAttach } from './referral'
+import { LiveProvider } from './live'
 import { EpicCallback, useEpicAutoSync } from './epic'
 import { LoginModalProvider, peekNext, takeNext } from './loginModal'
 import { Privacy, Terms } from './pages/Legal'
@@ -46,6 +47,7 @@ createRoot(document.getElementById('root')!).render(
       <ToastProvider>
         <AuthProvider>
           <LoginModalProvider>
+          <LiveProvider>
           <Layout>
             <OnboardingGate />
             <Routes>
@@ -74,6 +76,7 @@ createRoot(document.getElementById('root')!).render(
               <Route path="*" element={<Empty title="Page not found" />} />
             </Routes>
           </Layout>
+          </LiveProvider>
           </LoginModalProvider>
         </AuthProvider>
       </ToastProvider>

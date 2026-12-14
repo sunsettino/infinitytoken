@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
+import { LiveTag, useLiveStream } from '../live'
 import { Avatar } from '../components'
 import { DEMO_MODE, EPIC_UNLINK_PRICE, REGIONS } from '../config'
 import { EpicButton, EpicLogo, startEpicLink } from '../epic'
@@ -36,6 +37,10 @@ const Ico = ({ d, size = 18 }: { d: string; size?: number }) => (
 )
 const DiscordIcon = () => (
   <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.3 4.4A19.8 19.8 0 0 0 15.4 2.8l-.7 1.3a18.3 18.3 0 0 0-5.4 0l-.7-1.3a19.7 19.7 0 0 0-4.9 1.6C.5 9-.3 13.6.1 18.1a19.9 19.9 0 0 0 6 3l1.3-2a13 13 0 0 1-1.9-.9l.4-.3c3.9 1.8 8.2 1.8 12.1 0l.4.3c-.6.4-1.2.7-1.9.9l1.3 2a19.8 19.8 0 0 0 6-3c.5-5.2-.8-9.7-3.5-13.7zM8 15.3c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4zm8 0c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4z" /></svg>
+)
+
+const TwitchIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4.3 2 3 5.4v13.8h4.7V22h2.6l2.8-2.8h3.8L22 14.1V2zm15.9 11.2-2.9 2.9h-4.7l-2.5 2.5v-2.5H6.2V3.8h14zM16.6 6.7v5.1h-1.8V6.7zm-4.7 0v5.1h-1.8V6.7z" /></svg>
 )
 
 const memberSince = (iso: string) => {
@@ -197,6 +202,8 @@ function LinkedAccounts() {
   const [unlink, setUnlink] = useState(false)
   if (!me) return null
   const discord = providers.includes('discord')
+  const twitch = providers.includes('twitch')
+  const live = useLiveStream(me?.id)
   const epicLinked = DEMO_MODE ? !!me.epic_name : !!me.epic_account_id
   const resync = async () => {
     if (DEMO_MODE) return toast('Epic sync works only on the live site.', 'err')
@@ -233,6 +240,15 @@ function LinkedAccounts() {
           {loading ? null : discord ? <span className="owned-chip">Linked</span>
             : <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => run(() => api.linkDiscord())}>Link Discord</button>}
         </div>
+        <div className="dash-link-row">
+          <span className="dash-brand dash-twitch"><TwitchIcon /></span>
+          <div className="grow"><b>Twitch {live && <LiveTag userId={me.id} size="sm" />}</b><small className="muted">{twitch
+            ? live ? `You're live: the LIVE tag shows next to your name` : 'Linked: when you go live, a LIVE tag shows next to your name'
+            : 'Streamer? Link it and a LIVE tag shows next to your name while you stream'}</small></div>
+          {loading ? null : twitch
+            ? <div className="row gap-sm wrap-row end"><span className="owned-chip">Linked</span><button className="btn btn-outline btn-sm" disabled={busy} onClick={() => run(() => api.unlinkTwitch(), 'Twitch unlinked')}>Unlink</button></div>
+            : <button className="btn btn-twitch btn-sm" disabled={busy} onClick={() => run(() => api.linkTwitch())}>Link Twitch</button>}
+        </div>
       </div>
       <p className="muted small dash-foot">Changing Epic account: unlink the current one (<Tok v={EPIC_UNLINK_PRICE} />), then link the new one. Re-linking the same account is always free.</p>
       {unlink && <UnlinkEpicModal name={me.epic_name || 'your Epic account'} onClose={() => setUnlink(false)} />}
@@ -250,10 +266,18 @@ function DemoTools() {
       <p className="muted small">Only in demo mode. On the real site admins are set in the database.</p>
       <div className="row gap wrap-row">
         {me.role !== 'owner' && <button className="btn btn-ghost" disabled={busy} onClick={() => run(() => api.demoMakeOwner!(), 'You are now owner (demo)')}>Make me owner</button>}
+        {api.demoSetLive && <DemoLiveButton />}
         <button className="btn btn-danger" disabled={busy} onClick={() => { if (confirm('Delete all demo data in this browser?')) run(() => api.demoReset!(), 'Demo data reset') }}>Reset demo data</button>
       </div>
     </section>
   )
+}
+
+function DemoLiveButton() {
+  const { me } = useAuth()
+  const { busy, run } = useAction()
+  const live = useLiveStream(me?.id)
+  return <button className="btn btn-ghost" disabled={busy} onClick={() => run(() => api.demoSetLive!(!live), live ? 'Stream ended (demo)' : 'You are live (demo): look for the LIVE tag')}>{live ? 'End stream' : 'Go live on Twitch'}</button>
 }
 
 /* ---------------- page ---------------- */

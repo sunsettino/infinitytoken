@@ -15,6 +15,7 @@ import { Tok } from '../token'
 import { STICKERS, stickerById } from '../shop/catalog'
 import { StickerArt } from '../shop/stickerArt'
 import { TitleText, resolveTitle } from '../shop/title'
+import { LiveTag } from '../live'
 
 const I = {
   globe: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18',
@@ -76,6 +77,7 @@ function TeamBlock({ title, players, side, m, name, teamId, hidden, onStats }: {
             <div className="tb-id">
               <div className="row gap-sm">
                 <Link to={`/u/${p.username}`} className="tb-name">{p.username}</Link>
+                <LiveTag userId={p.user_id} size="sm" />
                 <button type="button" className="icon-btn mini" aria-label={`Statistics of ${p.username}`} title="Statistics" onClick={() => onStats(p.user_id)}><Ico d={I.chart} size={14} /></button>
               </div>
               <TitleText look={resolveTitle(p)} size={12} className="tb-ptitle" />
@@ -161,6 +163,7 @@ function Chat({ matchId }: { matchId: string }) {
             <div key={msg.id} className={`msg ${msg.user_id ? '' : 'sys'} ${st ? 'msg-sticker' : ''}`}>
               {msg.tag === 'owner' && <span className="chip-tag tag-owner">OWNER</span>}
               {msg.tag === 'mod' && <span className="chip-tag tag-mod">MOD</span>}
+              {msg.user_id && <LiveTag userId={msg.user_id} size="sm" />}
               {msg.user_id ? <b>{msg.username}</b> : <b className="accent">SYSTEM</b>} {!st && <span>{msg.sticker ? <i className="muted">sticker</i> : msg.body}</span>} <small className="muted">{ago(msg.created_at)}</small>
               {st && <div className="msg-sticker-art" onLoad={scrollDown}><StickerArt item={st} size={88} /></div>}
             </div>

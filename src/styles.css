@@ -1546,3 +1546,17 @@ a.acc-discord:hover { filter: brightness(1.15); box-shadow: 0 0 0 2px #5865f255;
   .rp-count b { font-size: 32px; }
   .rp-dot { width: 26px; height: 26px; font-size: 11px; }
 }
+
+/* ---------- Twitch LIVE tag ---------- */
+.live-tag { display: inline-flex; align-items: center; gap: 5px; vertical-align: middle; font-family: var(--body, inherit); font-size: 11px; font-weight: 900; letter-spacing: .08em; line-height: 1;
+  color: #fff; background: #e91916; border-radius: 5px; padding: 4px 7px 4px 6px; text-decoration: none; box-shadow: 0 0 0 1px #ff4d4a55, 0 0 14px -2px #e9191699; }
+.live-tag:hover { background: #ff2b27; color: #fff; }
+.live-tag i { width: 7px; height: 7px; border-radius: 50%; background: #fff; animation: live-blink 1.4s ease-in-out infinite; }
+.live-tag.sm { font-size: 9.5px; padding: 2px 5px 2px 4px; border-radius: 4px; gap: 4px; margin-right: 6px; vertical-align: 1px; }
+.live-tag.sm i { width: 5px; height: 5px; }
+h1 .live-tag { font-size: 12px; vertical-align: 4px; }
+@keyframes live-blink { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .live-tag i { animation: none; } }
+.dash-twitch { background: #9146ff; }
+.btn-twitch { background: #9146ff; color: #fff; border-color: #9146ff; }
+.btn-twitch:hover:not(:disabled) { background: #a970ff; }

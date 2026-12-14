@@ -2,7 +2,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from '../config'
 import type {
   GiftTarget, LeaderBoard, LeaderPeriod, LeaderRow, PlayerStats, SpinResult, WheelsToday, CreateMatchInput, Match, MatchFilter, MatchMessage, Me, Notification, Profile,
-  RegisterInput, Report, Team, TeamInvite, Transaction, CustomTitle, CryptoOrder, CryptoQuote, ReferralInfo, PaypalClaim, PaypalOrder, AdminPaypalOrder, Withdrawal, AdminOverview, AdminUserDetail, AdminCryptoOrder, AdminLogRow,
+  RegisterInput, Report, Team, TeamInvite, Transaction, CustomTitle, CryptoOrder, CryptoQuote, ReferralInfo, LiveStream, PaypalClaim, PaypalOrder, AdminPaypalOrder, Withdrawal, AdminOverview, AdminUserDetail, AdminCryptoOrder, AdminLogRow,
   Perks, SnipeResult,
 } from '../types'
 import type { Backend } from './backend'
@@ -134,6 +134,25 @@ export class SupabaseBackend implements Backend {
   async linkDiscord() {
     const { error } = await this.sb.auth.linkIdentity({ provider: 'discord', options: { redirectTo: this.redirectUrl() + '#/dashboard' } })
     if (error) throw new Error(/manual linking/i.test(error.message) ? 'Account linking is disabled in Supabase (enable "Manual linking").' : error.message)
+  }
+  async linkTwitch() {
+    const { error } = await this.sb.auth.linkIdentity({ provider: 'twitch', options: { redirectTo: this.redirectUrl() + '#/dashboard' } })
+    if (error) throw new Error(/manual linking/i.test(error.message) ? 'Account linking is disabled in Supabase (enable "Manual linking").'
+      : /not enabled|unsupported provider/i.test(error.message) ? 'Twitch linking is not enabled yet.' : error.message)
+  }
+  async unlinkTwitch() {
+    const { data, error } = await this.sb.auth.getUserIdentities()
+    if (error) throw new Error(error.message)
+    const tw = data?.identities.find((i) => i.provider === 'twitch')
+    if (!tw) return
+    const { error: e2 } = await this.sb.auth.unlinkIdentity(tw)
+    if (e2) throw new Error(/at least 2|single identity|last identity/i.test(e2.message) ? "You can't unlink your only login method." : e2.message)
+    await this.sb.rpc('twitch_unlinked').then(() => this.emitSoon(), () => {})
+  }
+  async liveStreamers() {
+    const { data, error } = await this.sb.from('twitch_live').select('user_id, login, title, viewers, started_at')
+    if (error || !data) return {}
+    return Object.fromEntries((data as Row[]).map((r) => [String(r.user_id), { login: String(r.login), title: (r.title as string) ?? null, viewers: r.viewers == null ? null : Number(r.viewers), started_at: (r.started_at as string) ?? null }])) as Record<string, LiveStream>
   }
   private async epicFn(body: Row): Promise<Row> {
     const { data, error } = await this.sb.functions.invoke('epic', { body })

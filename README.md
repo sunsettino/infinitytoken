@@ -89,6 +89,15 @@ npm run dev
 - Premi automatici, una volta sola: 1 amico = 5 Snipe, 3 = 0,50 token, 5 = 1 giro gratis della Legend Wheel, 10 = in arrivo.
 - Controllo: quando si collega Epic, quando si apre la pagina e ogni 5 minuti (pg_cron). SQL: `supabase/migrations/047_referrals.sql`.
 
+## Twitch (tag LIVE)
+
+- I giocatori collegano Twitch dalla Dashboard (identità Supabase Auth `twitch`). Mentre sono in diretta compare il tag rosso **LIVE**
+  accanto al nome: chat del match, giocatori del match, profilo e scheda giocatore. Il tag apre il loro canale.
+- La Edge Function `twitch` (ogni minuto, pg_cron) chiede a Twitch chi è in diretta e aggiorna `twitch_live` (pubblica).
+- **Setup**: app su <https://dev.twitch.tv/console> (redirect `https://qygguouphtbpfleyivjt.supabase.co/auth/v1/callback`);
+  Supabase → Authentication → Providers → Twitch (Client ID + Secret); secrets `TWITCH_CLIENT_ID` e `TWITCH_CLIENT_SECRET`;
+  deploy della funzione `twitch` (Verify JWT OFF); SQL `supabase/migrations/048_twitch.sql`.
+
 ## Pannello staff (`/admin`)
 
 - **Admin**: panoramica, match (dispute e live, risoluzione con conferma), giocatori (scheda con transazioni).

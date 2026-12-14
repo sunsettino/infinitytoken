@@ -6,7 +6,7 @@
 import { EPIC_UNLINK_PRICE, MAX_ENTRY, MIN_ENTRY, MIN_WITHDRAW, PLATFORM_FEE, XP_PLAY, XP_WIN, gameById, mapCode } from '../config'
 import type {
   CreateMatchInput, Match, MatchFilter, MatchMessage, MatchPlayer, Me, Notification, Profile,
-  RegisterInput, Report, Team, TeamInvite, Transaction, TxType, CustomTitle, CryptoOrder, CryptoPayment, CryptoQuote, ReferralInfo, PaypalClaim, PaypalOrder, AdminPaypalOrder, Withdrawal, AdminOverview, AdminUserDetail, AdminCryptoOrder, AdminLogRow,
+  RegisterInput, Report, Team, TeamInvite, Transaction, TxType, CustomTitle, CryptoOrder, CryptoPayment, CryptoQuote, ReferralInfo, LiveStream, PaypalClaim, PaypalOrder, AdminPaypalOrder, Withdrawal, AdminOverview, AdminUserDetail, AdminCryptoOrder, AdminLogRow,
   Perks, SnipeResult,
 } from '../types'
 import { PERKS, RESETS, type PerkId, type ResetKind } from '../shop/perks'
@@ -47,6 +47,7 @@ interface DB {
   referrals?: { referrer_id: string; username: string; joined_at: string; qualified_at: string | null; epic: boolean; discord: boolean }[]
   referral_rewards?: Record<string, number[]>
   free_spins?: Record<string, Record<string, number>>
+  twitch_live?: Record<string, LiveStream>
 }
 type PPRow = { txn_id: string; amount: number; currency: string; ff: boolean; memo: string | null; email: string; paid_at: string
   state: 'unclaimed' | 'counted' | 'held'; rule: 'paid' | 'part' | 'extra' | null; order_id: string | null }
@@ -270,6 +271,16 @@ export class LocalBackend implements Backend {
   async verifyEmailCode() { /* demo: accounts are confirmed instantly */ }
   async linkedProviders() { return ['email'] }
   async linkDiscord() { fail('Discord linking works only on the live site (not in demo mode).') }
+  async linkTwitch() { fail('Twitch linking works only on the live site (not in demo mode). Use Demo tools → Go live to try the LIVE tag.') }
+  async unlinkTwitch() { }
+  async liveStreamers() { return structuredClone(this.db.twitch_live ?? {}) }
+  async demoSetLive(on: boolean) {
+    const me = this.requireUser()
+    const live = (this.db.twitch_live ??= {})
+    if (on) live[me.id] = { login: me.username.toLowerCase(), title: 'Demo stream: ClutchVS wagers', viewers: 42, started_at: now() }
+    else delete live[me.id]
+    this.save()
+  }
   async linkEpic(): Promise<string> { return fail('Epic Games linking works only on the live site (not in demo mode).') }
   async syncEpic() { return { relink: false } }
   async changePassword(password: string) {

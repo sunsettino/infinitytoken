@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from './api'
+import { LiveTag } from './live'
 import { Avatar } from './components'
 import { EpicLogo } from './epic'
 import { level, useLive, useToast } from './lib'
@@ -55,6 +56,7 @@ export function PlayerCard({ userId, rank, rankLabel, rankValue, onClose }: {
                   <b className="pcard-name">{s.username}</b>
                   {s.role === 'owner' && <span className="chip chip-owner">Owner</span>}
                   {s.role === 'admin' && <span className="chip">Staff</span>}
+                  <LiveTag userId={s.id} />
                 </div>
                 <TitleText look={resolveTitle(s)} size={14} className="pcard-title" />
                 <div className="row gap-sm wrap-row">
