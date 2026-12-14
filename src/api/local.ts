@@ -667,7 +667,7 @@ export class LocalBackend implements Backend {
     const me = this.requireUser()
     if (![5, 10, 20, 50, 100].includes(tokens)) fail('Choose a token pack.')
     const list = (this.db.crypto_orders ??= [])
-    const open = list.find((o) => o.user_id === me.id && o.tokens === tokens && o.status === 'awaiting')
+    const open = list.find((o) => o.user_id === me.id && o.tokens === tokens && ['awaiting', 'confirming', 'underpaid'].includes(o.status))
     if (open) return structuredClone(open)
     const q = await this.cryptoQuote()
     const b58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz'

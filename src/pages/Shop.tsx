@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
 import { Avatar } from '../components'
-import { ago, errMsg, useAction, useAuth, useLive } from '../lib'
+import { errMsg, useAction, useAuth, useLive } from '../lib'
 import { Select } from '../ui/Select'
 import {
   ANIMATED_STICKERS, STATIC_STICKERS, STICKERS, STICKER_ANIM_PRICE, STICKER_STATIC_PRICE, type StickerItem, type WearableItem,
@@ -12,7 +12,7 @@ import {
 import { TitleText, resolveTitle } from '../shop/title'
 import { isHexColor, titleProblem } from '../moderation'
 import { AvatarImg, AvatarSvgImage, decorationUrl } from '../shop/art'
-import type { CryptoOrder, CryptoQuote, CustomTitle, GiftTarget, SpinResult, WheelSlotRow, WheelsToday } from '../types'
+import type { CryptoQuote, CustomTitle, GiftTarget, SpinResult, WheelSlotRow, WheelsToday } from '../types'
 import { CryptoCheckout, PaymentRules, UsdcIcon, usdc } from '../checkout'
 import { LoginButton } from '../loginModal'
 import { Tok, TokenIcon } from '../token'
@@ -737,13 +737,13 @@ const POPULAR_PACK = 10
 
 function TokenShop() {
   const { me } = useAuth()
-  const [checkout, setCheckout] = useState<{ tokens: number; order?: CryptoOrder } | null>(null)
+  const [checkout, setCheckout] = useState<{ tokens: number } | null>(null)
   // live USDC price of every pack (refreshed every minute)
   const { data: quote, reload: reloadQuote } = useLive(() => api.cryptoQuote().catch(() => null), [], null as CryptoQuote | null)
   useEffect(() => { const t = setInterval(reloadQuote, 60_000); return () => clearInterval(t) }, [reloadQuote])
-  const { data: orders, reload: reloadOrders } = useLive(() => (me ? api.cryptoOrders().catch(() => []) : Promise.resolve([])), [me?.id], [] as CryptoOrder[])
-  const open = orders.filter((o) => o.status === 'awaiting' || o.status === 'confirming' || o.status === 'underpaid')
-  const close = () => { setCheckout(null); reloadOrders() }
+  // no list of open payments: an unpaid order stays watched by the server (every minute) and, once paid, the tokens
+  // arrive with a notification. Clicking the same pack again reopens the same payment (same address and amount).
+  const close = () => setCheckout(null)
   return (
     <>
       <div className="token-intro">
@@ -754,23 +754,6 @@ function TokenShop() {
         </div>
         {me && <div className="token-bal"><small className="muted">Your tokens</small><Tok v={me.balance} size={20} /></div>}
       </div>
-
-      {open.length > 0 && (
-        <div className="pay-open">
-          {open.map((o) => (
-            <div key={o.id} className="pay-open-row">
-              <span className="pay-spinner small" aria-hidden="true" />
-              <div className="grow">
-                <b>{o.status === 'confirming' ? 'Payment detected, confirming' : o.status === 'underpaid' ? 'Payment incomplete' : 'Waiting for your payment'}: {o.tokens} tokens</b>
-                <small className="muted">{o.status === 'underpaid'
-                  ? `Received ${usdc(o.received_usdc)} of ${usdc(o.quote_usdc)} USDC: send ${usdc(Math.max(0, Math.ceil((o.quote_usdc - o.received_usdc) * 100 - 1e-9) / 100))} USDC more`
-                  : `${usdc(o.quote_usdc)} USDC on Solana`} · started {ago(o.created_at)}</small>
-              </div>
-              <button className="btn btn-primary btn-sm" onClick={() => setCheckout({ tokens: o.tokens, order: o })}>Continue</button>
-            </div>
-          ))}
-        </div>
-      )}
 
       <div className="token-grid">
         {TOKEN_PACKS.map((n) => {
@@ -803,7 +786,7 @@ function TokenShop() {
         </details>
       </div>
 
-      {checkout && <CryptoCheckout tokens={checkout.tokens} quote={quote} initial={checkout.order ?? null} onClose={close} />}
+      {checkout && <CryptoCheckout tokens={checkout.tokens} quote={quote} onClose={close} />}
     </>
   )
 }

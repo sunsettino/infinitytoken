@@ -168,9 +168,9 @@ Deno.serve(async (req) => {
     if (action === 'create') {
       const tokens = Number(body.tokens)
       if (!PACKS.includes(tokens)) throw new Fail('Choose a token pack.')
-      // an open order for the same pack with no payment yet: reuse it (same address)
-      const { data: open } = await sb.from('crypto_orders').select('id').eq('user_id', user.id).eq('tokens', tokens).eq('status', 'awaiting')
-        .gte('created_at', new Date(Date.now() - 86400e3).toISOString()).order('created_at', { ascending: false }).limit(1)
+      // an unfinished order for the same pack (not paid yet, or paid too little): reopen it, same address and amount
+      const { data: open } = await sb.from('crypto_orders').select('id').eq('user_id', user.id).eq('tokens', tokens).in('status', ['awaiting', 'confirming', 'underpaid'])
+        .gte('created_at', new Date(Date.now() - 14 * 86400e3).toISOString()).order('created_at', { ascending: false }).limit(1)
       if (open?.[0]) return json(await publicOrder(sb, open[0].id as string))
       // anti-spam: at most 5 orders waiting for payment per user
       const { count } = await sb.from('crypto_orders').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('status', 'awaiting')

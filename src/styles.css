@@ -1009,13 +1009,13 @@ a.acc-discord:hover { filter: brightness(1.15); box-shadow: 0 0 0 2px #5865f255;
 .token-intro p { margin: 0; }
 .token-intro-coin { filter: drop-shadow(0 6px 18px #ffb54766); }
 .token-bal { display: flex; flex-direction: column; gap: 2px; font-family: var(--head); font-size: 20px; font-weight: 800; color: #ffd84a; }
-.token-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
-.token-pack { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 30px 14px 18px; border-radius: 16px; cursor: pointer;
+.token-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; }
+.token-pack { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 42px 14px 18px; overflow: hidden; border-radius: 16px; cursor: pointer;
   background: radial-gradient(circle at 50% 30%, #ffc83d14, transparent 60%), #08090d; border: 1px solid var(--line); color: var(--text); font: inherit;
   transition: transform .15s, border-color .15s, box-shadow .15s; overflow: hidden; }
 .token-pack:hover:not(:disabled) { transform: translateY(-3px); border-color: #ffcf5a88; box-shadow: 0 12px 30px -16px #ffb547; }
 .token-pack:focus-visible { outline: 2px solid #ffcf5a; outline-offset: 2px; }
-.token-pack.popular { border-color: #ffcf5a; padding-top: 46px; box-shadow: 0 0 0 1px #ffcf5a33, 0 14px 34px -20px #ffb547; }
+.token-pack.popular { border-color: #ffcf5a; box-shadow: 0 0 0 1px #ffcf5a33, 0 14px 34px -20px #ffb547; }
 .token-pack.soon { cursor: default; }
 .token-ribbon { position: absolute; top: 0; left: 0; right: 0; padding: 6px; font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase;
   color: #1b1300; background: linear-gradient(90deg, #ffcf3d, #ffe27a, #ffcf3d); }
@@ -1033,8 +1033,7 @@ a.acc-discord:hover { filter: brightness(1.15); box-shadow: 0 0 0 2px #5865f255;
   .token-intro { padding: 16px; gap: 12px; }
   .token-intro-coin { width: 44px; height: 44px; }
   .token-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .token-pack { padding: 22px 8px 14px; }
-  .token-pack.popular { padding-top: 38px; }
+  .token-pack { padding: 36px 8px 14px; }
   .token-art .token-icon { width: 68px; height: 68px; }
 }
 

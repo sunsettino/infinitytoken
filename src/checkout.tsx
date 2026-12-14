@@ -144,7 +144,7 @@ export function CryptoCheckout({ tokens, quote, initial, onClose }: { tokens: nu
               <ol>
                 <li>We create a payment address just for you and show the exact USDC amount (kept up to date).</li>
                 <li>You send it from any wallet or exchange that supports <b>USDC on Solana</b> (Phantom, Solflare, Binance, Coinbase…).</li>
-                <li>As soon as the payment reaches our wallet the tokens land on your balance, usually in under a minute. You can close this window: we keep checking.</li>
+                <li>As soon as the payment reaches our wallet the tokens land on your balance (usually in under a minute) and you get a notification. You can close this window: we keep checking.</li>
               </ol>
             </div>
             <div className="pay-warn">
@@ -246,7 +246,7 @@ export function CryptoCheckout({ tokens, quote, initial, onClose }: { tokens: nu
                 </div>
               </div>
             )}
-            <p className="muted small pay-foot">You can close this window: we keep checking every minute and credit the tokens automatically. Find it again in <b>Shop → Tokens</b>.</p>
+            <p className="muted small pay-foot">You can close this window: we keep checking every minute, credit the tokens automatically and send you a notification. To see this payment again, pick the same pack.</p>
           </>
         )}
       </div>
