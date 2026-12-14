@@ -3,8 +3,10 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL } from '../config'
 import type {
   GiftTarget, LeaderBoard, LeaderPeriod, LeaderRow, PlayerStats, SpinResult, WheelsToday, CreateMatchInput, Match, MatchFilter, MatchMessage, Me, Notification, Profile,
   RegisterInput, Report, Team, TeamInvite, Transaction, CustomTitle, CryptoOrder, CryptoQuote, Withdrawal, AdminOverview, AdminUserDetail, AdminCryptoOrder, AdminLogRow,
+  Perks, SnipeResult,
 } from '../types'
 import type { Backend } from './backend'
+import type { PerkId, ResetKind } from '../shop/perks'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Row = Record<string, any>
@@ -17,7 +19,8 @@ const LEGACY_SELECT = '*, match_players(side, user_id, paid_by, take_win, profil
 const missingView = (e: { code?: string; message?: string } | null) => !!e && (e.code === 'PGRST205' || e.code === '42P01' || /match_feed/.test(e.message ?? ''))
 function legacyToRow(r: Row): Row {
   const { match_players, ...rest } = r
-  return { ...rest, revealed: true, players: (match_players ?? []).map((p: Row) => ({ ...p, ...(p.profiles ?? {}) })) }
+  // no revealed flag: the client falls back to its own rule (open matches of others stay hidden)
+  return { ...rest, players: (match_players ?? []).map((p: Row) => ({ ...p, ...(p.profiles ?? {}) })) }
 }
 const TEAM_SELECT = '*, team_members(role, user_id, profiles(username, epic_name, avatar, decoration))'
 
@@ -27,7 +30,7 @@ function toMatch(r: Row): Match {
   return {
     ...(rest as Match),
     team1_name: rest.team1_name ?? '',
-    revealed: rest.revealed !== false,
+    revealed: rest.revealed == null ? undefined : rest.revealed !== false,
     players: ((players ?? []) as Row[]).map((p) => ({
       user_id: p.user_id ?? '', side: p.side, paid_by: p.paid_by ?? null, take_win: !!p.take_win,
       username: p.username ?? '', epic_name: p.epic_name ?? '',
@@ -230,6 +233,8 @@ export class SupabaseBackend implements Backend {
       p_game: i.game, p_mode: i.mode, p_team_size: i.team_size, p_region: i.region, p_platform: i.platform,
       p_first_to: i.first_to, p_entry_fee: i.entry_fee, p_map_code: i.map_code, p_notes: i.notes,
       p_team: i.team_id, p_roster: i.roster, p_covers: i.covers, p_take_win: i.take_win,
+      // only sent when used, so creating a match keeps working on a database without perks.sql
+      ...(i.anti_snipe ? { p_anti_snipe: true } : {}),
     })
   }
   async joinMatch(id: string, teamId: string | null, roster: string[], covers: string[] = [], takeWin: string[] = []) {
@@ -294,6 +299,14 @@ export class SupabaseBackend implements Backend {
     return (this.check(await this.sb.from('user_items').select('item_id').eq('user_id', me)) as Row[]).map((r) => r.item_id as string)
   }
   async buyItem(itemId: string) { await this.rpc('buy_item', { p_item: itemId }) }
+  // ---------- match / profile upgrades (supabase/perks.sql) ----------
+  async myPerks(): Promise<Perks> {
+    if (!(await this.sb.auth.getSession()).data.session) return { snipes: 0, antisnipes: 0, shields: 0 }
+    try { return await this.rpcRead<Perks>('my_perks') } catch { return { snipes: 0, antisnipes: 0, shields: 0 } }
+  }
+  async buyPerk(perk: PerkId, qty: number) { return this.rpc<Perks>('buy_perk', { p_perk: perk, p_qty: qty }) }
+  async buyReset(kind: ResetKind) { await this.rpc('buy_reset', { p_kind: kind }) }
+  async snipeMatch(matchId: string) { return this.rpc<SnipeResult>('snipe_match', { p_match: matchId }) }
   async equipItem(kind: 'avatar' | 'decoration' | 'title', itemId: string | null) { await this.rpc('equip_item', { p_kind: kind, p_item: itemId }) }
   async myCustomTitles() {
     const me = await this.uid()

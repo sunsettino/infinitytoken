@@ -12,6 +12,7 @@ import { LoginButton, useLogin } from './loginModal'
 import { ModeArt } from './modeArt'
 import { Tok } from './token'
 import patternUrl from './assets/cv-pattern.svg'
+import { SnipeButton } from './snipe'
 
 export function Logo() {
   return (
@@ -347,7 +348,8 @@ export const statusLabel: Record<Match['status'], string> = {
    They see "Hidden" and an incognito avatar; once the wager is accepted both sides are visible. */
 export const isMatchMember = (m: Match, meId?: string | null) => !!meId && (m.creator_id === meId || m.players.some((p) => p.user_id === meId))
 export const identityHidden = (m: Match, me?: { id: string; role?: Role } | null) =>
-  m.revealed === false || (m.status === 'open' && !isMatchMember(m, me?.id) && !isStaff(me?.role))
+  // the server decides (match_feed.revealed: players, staff, or who sniped it); older data without the flag: same rule here
+  m.revealed !== undefined ? !m.revealed : m.status === 'open' && !isMatchMember(m, me?.id) && !isStaff(me?.role)
 
 /** Incognito figure (hat + glasses), drawn for ClutchVS. */
 export function IncognitoIcon({ size = 16 }: { size?: number }) {
@@ -390,11 +392,12 @@ export function MatchCard({ m }: { m: Match }) {
         <span className="chip">{sizeLabel(m.team_size)}</span>
         <span className="chip">{m.region}</span>
         <span className={`status status-${m.status}`}>{statusLabel[m.status]}</span>
+        <SnipeButton m={m} />
       </div>
       <div className="mc-mode-row"><div className="mc-mode">{m.mode}</div><ModeArt mode={m.mode} size={46} /></div>
       <div className="mc-meta muted">First to {m.first_to} · {m.platform} · {ago(m.created_at)}</div>
       <div className="mc-teams">
-        <span className="team-name">{hidden ? <HiddenName /> : mineOpen ? <span className="you-name">You</span> : staffPeek ? <span className="staff-peek" title="Players see Hidden: you see the host because you are staff"><IncognitoIcon size={13} />{m.team1_name}</span> : m.team1_name}</span>
+        <span className="team-name">{hidden ? <HiddenName /> : mineOpen ? <span className="you-name">You</span> : m.sniped && m.status === 'open' ? <span className="sniped-name" title="You sniped this match: other players see Hidden">🎯 {m.team1_name}</span> : staffPeek ? <span className="staff-peek" title="Players see Hidden: you see the host because you are staff"><IncognitoIcon size={13} />{m.team1_name}</span> : m.team1_name}</span>
         <span className="vs">VS</span>
         <span className="team-name">{m.team2_name || <em className="muted">waiting…</em>}</span>
       </div>

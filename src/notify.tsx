@@ -5,7 +5,7 @@ import type { Notification, Transaction } from './types'
  * Notification + transaction look: an icon and a colour per kind.
  * The server only stores text + link, so the kind is read from them (no DB change needed).
  */
-export type NotifKind = 'alert' | 'win' | 'loss' | 'match' | 'cancel' | 'dispute' | 'gift' | 'prize' | 'team' | 'wallet' | 'staff' | 'info'
+export type NotifKind = 'alert' | 'win' | 'loss' | 'shield' | 'match' | 'cancel' | 'dispute' | 'gift' | 'prize' | 'team' | 'wallet' | 'staff' | 'info'
 
 const P = (d: ReactNode) => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>
@@ -28,6 +28,7 @@ export const ICONS = {
   wheel: P(<><circle cx="12" cy="12" r="9" /><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4" /></>),
   undo: P(<><path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" /></>),
   plus: P(<><path d="M12 5v14M5 12h14" /></>),
+  bolt: P(<><path d="M13 2 4 14h7l-1 8 9-12h-7z" /></>),
   up: P(<><path d="M12 19V5M5 12l7-7 7 7" /></>),
   pencil: P(<><path d="M4 20h4L19 9l-4-4L4 16z" /></>),
 }
@@ -36,6 +37,7 @@ export const NOTIF_META: Record<NotifKind, { icon: ReactNode; color: string; lab
   alert: { icon: ICONS.alert, color: '#ff4d6a', label: 'Action needed' },
   win: { icon: ICONS.trophy, color: '#c6ff3d', label: 'Victory' },
   loss: { icon: ICONS.down, color: '#ff6b7d', label: 'Match lost' },
+  shield: { icon: ICONS.shield, color: '#35a2ff', label: 'Streak saved' },
   match: { icon: ICONS.swords, color: '#7c5cff', label: 'Match' },
   cancel: { icon: ICONS.x, color: '#8c93a8', label: 'Cancelled' },
   dispute: { icon: ICONS.flag, color: '#ff9f1c', label: 'Dispute' },
@@ -51,6 +53,7 @@ export function notifKind(n: Pick<Notification, 'text' | 'link'>): NotifKind {
   const t = n.text.toLowerCase()
   if (t.startsWith('payment incomplete')) return 'alert'
   if (t.startsWith('victory')) return 'win'
+  if (t.includes('streak shield')) return 'shield'
   if (t.startsWith('match lost')) return 'loss'
   if (t.includes('cancelled')) return 'cancel'
   if (t.includes('disputed')) return 'dispute'
@@ -70,7 +73,7 @@ export function KindIcon({ icon, color, size = 34 }: { icon: ReactNode; color: s
 }
 
 /* ---------- transactions ---------- */
-export type TxKind = 'deposit' | 'withdraw' | 'entry' | 'refund' | 'payout' | 'admin' | 'purchase' | 'spin' | 'gift'
+export type TxKind = 'deposit' | 'withdraw' | 'entry' | 'refund' | 'payout' | 'admin' | 'purchase' | 'upgrade' | 'spin' | 'gift'
 export const TX_META: Record<TxKind, { icon: ReactNode; color: string; label: string }> = {
   deposit: { icon: ICONS.plus, color: '#4ade80', label: 'Deposit' },
   withdraw: { icon: ICONS.up, color: '#ff9f1c', label: 'Withdrawal' },
@@ -79,12 +82,13 @@ export const TX_META: Record<TxKind, { icon: ReactNode; color: string; label: st
   payout: { icon: ICONS.trophy, color: '#c6ff3d', label: 'Winnings' },
   admin: { icon: ICONS.pencil, color: '#b06bff', label: 'Adjustment' },
   purchase: { icon: ICONS.bag, color: '#ffb547', label: 'Purchase' },
+  upgrade: { icon: ICONS.bolt, color: '#ff8a4c', label: 'Upgrade' },
   spin: { icon: ICONS.wheel, color: '#ffd23f', label: 'Wheel spin' },
   gift: { icon: ICONS.gift, color: '#ff8ad8', label: 'Gift' },
 }
 export function txKind(t: Pick<Transaction, 'type' | 'note'>): TxKind {
-  if (t.type === 'shop') return t.note.startsWith('Spin:') ? 'spin' : t.note.startsWith('Gift:') ? 'gift' : 'purchase'
+  if (t.type === 'shop') return t.note.startsWith('Spin:') ? 'spin' : t.note.startsWith('Gift:') ? 'gift' : t.note.startsWith('Upgrade:') ? 'upgrade' : 'purchase'
   return t.type
 }
 /** note without the "Shop: / Spin: / Gift:" prefix (the badge already says it) */
-export const txNote = (note: string) => note.replace(/^(Shop|Spin|Gift):\s*/, '')
+export const txNote = (note: string) => note.replace(/^(Shop|Spin|Gift|Upgrade):\s*/, '')

@@ -9,6 +9,7 @@ import { Select, opts } from '../ui/Select'
 import { EpicGate, syncEpicQuietly } from '../epic'
 import { LoginButton } from '../loginModal'
 import { Tok, TokenIcon } from '../token'
+import { PerkIcon } from './Upgrades'
 
 export function Lobby() {
   const [sp, setSp] = useSearchParams()
@@ -166,6 +167,8 @@ export function CreateMatch() {
   const [teamId, setTeamId] = useState<string | null>(null)
   const [roster, setRoster] = useState<string[]>([])
   const [cover, setCover] = useState<CoverMap>({})
+  const [antiSnipe, setAntiSnipe] = useState(false)
+  const { data: perks } = useLive(() => api.myPerks(), [me?.id], { snipes: 0, antisnipes: 0, shields: 0 })
   const { busy, run } = useAction()
   const entry = Math.round(Number(f.entry || 0) * 100)
   const cov = coverArgs(cover, f.team_size > 1 ? roster : [])
@@ -182,6 +185,7 @@ export function CreateMatch() {
       id = await api.createMatch({
         game: 'fortnite', mode: f.mode, team_size: f.team_size, region: f.region, platform: f.platform, first_to: f.first_to,
         entry_fee: entry, map_code: code, notes: f.notes, team_id: teamId, roster, ...cov,
+        anti_snipe: antiSnipe && perks.antisnipes > 0,
       })
     }, 'Match created. Waiting for an opponent.')
     if (ok) nav(`/match/${id}`)
@@ -222,6 +226,15 @@ export function CreateMatch() {
         </div>
         <RosterPicker size={f.team_size} teamId={teamId} setTeamId={setTeamId} roster={roster} setRoster={setRoster} cover={cover} setCover={setCover} />
         <label>Extra rules (optional)<textarea value={f.notes} onChange={(e) => { const v = e.target.value; setF((p) => ({ ...p, notes: v })) }} maxLength={300} rows={2} placeholder="e.g. no snipers, full builds" /></label>
+        <label className={`check anti-snipe-opt ${perks.antisnipes > 0 ? '' : 'none'} ${antiSnipe ? 'on' : ''}`}>
+          <input type="checkbox" checked={antiSnipe && perks.antisnipes > 0} disabled={perks.antisnipes < 1} onChange={(e) => setAntiSnipe(e.target.checked)} />
+          <PerkIcon id="antisnipes" size={34} />
+          <span>
+            <b>Anti Snipe</b> <small className="muted">· you have {perks.antisnipes}</small><br />
+            <small className="muted">Nobody can snipe this match to see who is hosting. Uses 1 Anti Snipe.</small>
+            {perks.antisnipes < 1 && <> <Link to="/shop?tab=upgrades" className="link small">Get Anti Snipes</Link></>}
+          </span>
+        </label>
         <div className="summary">
           <div><small className="muted">Pot</small><b><Tok v={entry * f.team_size * 2} /></b></div>
           <div><small className="muted">Fee ({Math.round(PLATFORM_FEE * 100)}%)</small><b><Tok v={Math.round(entry * f.team_size * 2 * PLATFORM_FEE)} /></b></div>

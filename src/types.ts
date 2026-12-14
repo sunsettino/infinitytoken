@@ -113,6 +113,10 @@ export interface Match {
   completed_at: string | null
   /** false = open match you haven't joined: host and players are hidden by the server */
   revealed?: boolean
+  /** the host used an Anti Snipe: nobody can snipe this match */
+  anti_snipe?: boolean
+  /** you used a Snipe on this open match (host revealed to you) */
+  sniped?: boolean
   players: MatchPlayer[]
 }
 
@@ -199,7 +203,13 @@ export interface CreateMatchInput {
   covers: string[]
   /** covered teammates whose winnings you take */
   take_win: string[]
+  /** use 1 Anti Snipe: nobody can snipe this match */
+  anti_snipe?: boolean
 }
+
+/** match / profile upgrades you own (Shop → Upgrades) */
+export interface Perks { snipes: number; antisnipes: number; shields: number }
+export interface SnipeResult extends Perks { creator_id: string | null; charged: boolean }
 
 export interface MatchFilter {
   game?: string

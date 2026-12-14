@@ -1348,3 +1348,68 @@ a.acc-discord:hover { filter: brightness(1.15); box-shadow: 0 0 0 2px #5865f255;
 
 /* footer always at the bottom of the window, even on short pages */
 .app-main .main { flex: 1 0 auto; }
+
+/* ---------- Shop → Upgrades (match perks + resets) ---------- */
+.shop-tabs .tab-upgrades { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.shop-tabs .tab-upgrades.on { background: linear-gradient(180deg, transparent, #ff8a4c24); border-bottom-color: #ff8a4c; }
+.shop-tabs .tab-upgrades svg { color: #ff8a4c; }
+.upg-intro { margin: 22px 0 10px; }
+.upg-intro h2 { margin: 0 0 4px; }
+.upg-intro p { margin: 0; }
+.upg-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 960px) { .upg-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 620px) { .upg-grid { grid-template-columns: 1fr; } }
+.upg-card { --pc: #ffcf5a; background: linear-gradient(160deg, color-mix(in srgb, var(--pc) 9%, var(--surface)), var(--surface) 55%); border: 1px solid var(--line); border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 12px; transition: border-color .15s, transform .15s; }
+.upg-card:hover { border-color: color-mix(in srgb, var(--pc) 55%, var(--line)); transform: translateY(-2px); }
+.upg-card-top { display: flex; gap: 14px; align-items: flex-start; }
+.upg-card h3 { margin: 2px 0 4px; font-size: 18px; }
+.upg-card-top p { margin: 0; }
+.upg-how { margin: 0; color: #b7bdcf; line-height: 1.45; flex: 1; }
+.upg-card-foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: auto; padding-top: 12px; border-top: 1px solid var(--line); }
+.upg-from { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
+.upg-own { font-size: 13px; color: var(--muted); padding: 3px 9px; border-radius: 999px; background: color-mix(in srgb, var(--pc) 12%, var(--bg-2)); border: 1px solid color-mix(in srgb, var(--pc) 30%, transparent); }
+.upg-own b { color: var(--text); }
+.upg-buy { margin-left: auto; padding: 8px 18px; }
+.upg-reset { --pc: #ffcf5a; }
+.perk-icon { --pc: #ff4d6a; position: relative; flex: none; display: inline-grid; place-items: center; border-radius: 12px; color: var(--pc);
+  background: radial-gradient(circle at 30% 25%, color-mix(in srgb, var(--pc) 30%, transparent), color-mix(in srgb, var(--pc) 10%, var(--bg-2)));
+  border: 1px solid color-mix(in srgb, var(--pc) 40%, transparent); line-height: 1; }
+.perk-emoji { filter: drop-shadow(0 2px 4px #0008); }
+/* anti snipe: the target crossed out */
+.perk-ban { position: absolute; inset: 14%; border: 3px solid #ff9f1c; border-radius: 50%; box-shadow: 0 0 6px #0009; }
+.perk-ban::after { content: ''; position: absolute; left: 50%; top: -6%; bottom: -6%; width: 3px; margin-left: -1.5px; background: #ff9f1c; transform: rotate(45deg); }
+.reset-icon { flex: none; width: 46px; height: 46px; border-radius: 12px; display: inline-grid; place-items: center; color: #ffcf5a; background: #ffcf5a17; border: 1px solid #ffcf5a40; }
+.upg-modal { width: min(480px, 100%); }
+.upg-modal-title { display: flex; align-items: center; gap: 12px; }
+.upg-modal-title h2 { margin: 0; }
+.upg-modal-how { margin: 0; }
+.upg-packs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 460px) { .upg-packs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.upg-pack { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 14px 6px 10px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); color: var(--text); cursor: pointer; transition: border-color .15s, background .15s; }
+.upg-pack:hover { border-color: color-mix(in srgb, var(--pc) 50%, var(--line)); }
+.upg-pack.on { border-color: var(--pc); background: color-mix(in srgb, var(--pc) 12%, var(--surface)); box-shadow: 0 0 0 1px var(--pc) inset; }
+.upg-qty { font-family: var(--head); font-size: 26px; line-height: 1.1; }
+.upg-pack-price { margin-top: 6px; font-weight: 700; }
+.upg-unit { font-size: 11px; }
+.upg-save { position: absolute; top: -8px; right: -4px; font-size: 11px; font-weight: 800; padding: 1px 6px; border-radius: 999px; background: var(--cash); color: #10140a; }
+.upg-total { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); font-weight: 600; }
+.upg-check { font-size: 13px; color: #b7bdcf; align-items: flex-start !important; }
+.upg-check input { margin-top: 2px; }
+.toast-emoji { font-size: 18px; line-height: 1; }
+
+/* 🎯 snipe button on open match cards */
+.snipe-btn { flex: none; width: 30px; height: 30px; display: inline-grid; place-items: center; padding: 0; border-radius: 9px; font-size: 17px; line-height: 1; cursor: pointer;
+  background: #ff4d6a14; border: 1px solid #ff4d6a40; transition: transform .15s, background .15s, border-color .15s; }
+.snipe-btn:hover { transform: scale(1.08) rotate(-8deg); background: #ff4d6a26; border-color: #ff4d6a; }
+.snipe-btn.on { background: #ff4d6a33; border-color: #ff4d6a; box-shadow: 0 0 10px #ff4d6a55; }
+.snipe-btn.busy { opacity: .6; pointer-events: none; }
+.snipe-portal { display: contents; }
+
+/* Anti Snipe option when creating a match */
+.anti-snipe-opt { padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); align-items: center !important; cursor: pointer; }
+.anti-snipe-opt.on { border-color: #ff9f1c; background: #ff9f1c12; }
+.anti-snipe-opt.none { cursor: default; }
+.anti-snipe-opt.none .perk-icon { filter: grayscale(.8); opacity: .6; }
+.anti-snipe-opt span { line-height: 1.35; }
+.anti-snipe-opt .perk-icon { --pc: #ff9f1c; }
+.sniped-name { color: #ff8a9b; display: inline-flex; gap: 5px; align-items: center; }

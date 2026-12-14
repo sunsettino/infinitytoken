@@ -17,6 +17,7 @@ import { CryptoCheckout, PaymentRules, UsdcIcon, usdc } from '../checkout'
 import { LoginButton } from '../loginModal'
 import { Tok, TokenIcon } from '../token'
 import { StickerArt } from '../shop/stickerArt'
+import UpgradesShop from './Upgrades'
 
 /** order = order of the filter buttons after "All" */
 const STYLE_LABEL: Record<AvatarStyle, string> = { special: 'Special', fan: 'Fan', thumbs: 'Thumbs', lorelei: 'Lorelei' }
@@ -548,8 +549,9 @@ const isCustomEquipped = (me: { title?: string | null; title_text?: string | nul
 export default function Shop() {
   const { me } = useAuth()
   const [sp, setSp] = useSearchParams()
-  type ShopTab = 'cosmetics' | 'tokens' | 'stickers'
-  const tab: ShopTab = sp.get('tab') === 'tokens' ? 'tokens' : sp.get('tab') === 'stickers' ? 'stickers' : 'cosmetics'
+  type ShopTab = 'cosmetics' | 'tokens' | 'stickers' | 'upgrades'
+  const tabParam = sp.get('tab')
+  const tab: ShopTab = tabParam === 'tokens' || tabParam === 'stickers' || tabParam === 'upgrades' ? tabParam : 'cosmetics'
   const setTab = (t: ShopTab) => { const n = new URLSearchParams(sp); if (t === 'cosmetics') n.delete('tab'); else n.set('tab', t); setSp(n, { replace: true }) }
   const { data: owned } = useLive(() => api.myItems(), [me?.id], [] as string[])
   const [style, setStyle] = useState<AvatarStyle | 'all'>('all')
@@ -597,9 +599,12 @@ export default function Shop() {
         <button role="tab" aria-selected={tab === 'cosmetics'} className={tab === 'cosmetics' ? 'on' : ''} onClick={() => setTab('cosmetics')}>✦ Cosmetics</button>
         <button role="tab" aria-selected={tab === 'tokens'} className={`tab-tokens ${tab === 'tokens' ? 'on' : ''}`} onClick={() => setTab('tokens')}><TokenIcon size={18} /> Tokens</button>
         <button role="tab" aria-selected={tab === 'stickers'} className={`tab-stickers ${tab === 'stickers' ? 'on' : ''}`} onClick={() => setTab('stickers')}><StickerTabIcon /> Stickers</button>
+        <button role="tab" aria-selected={tab === 'upgrades'} className={`tab-upgrades ${tab === 'upgrades' ? 'on' : ''}`} onClick={() => setTab('upgrades')}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z" /></svg> Upgrades
+        </button>
       </div>
 
-      {tab === 'tokens' ? <TokenShop /> : tab === 'stickers' ? <StickerShop owned={owned} onGift={(items, initial) => setGift({ items, initial })} /> : (
+      {tab === 'upgrades' ? <UpgradesShop /> : tab === 'tokens' ? <TokenShop /> : tab === 'stickers' ? <StickerShop owned={owned} onGift={(items, initial) => setGift({ items, initial })} /> : (
       <>
           <div className="section-head wheels-head">
             <h2 className="section-title">Wheels of Fortune</h2>

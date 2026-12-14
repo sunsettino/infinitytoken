@@ -1,5 +1,5 @@
 -- =====================================================================
--- ClutchVS – Leaderboards (top 50). Safe to re-run.
+-- ClutchVS – Leaderboards (top 50). Safe to re-run (after perks.sql: bought resets move a player's start date).
 --   p_board : 'earned' (total winnings) | 'profit' (winnings - entries) | 'wins' | 'teams' (team winnings)
 --   p_period: 'all' | 'week' (since Monday 00:00 UTC) | 'month' (since the 1st, 00:00 UTC)
 -- =====================================================================
@@ -16,8 +16,8 @@ begin
   if p_board = 'earned' then
     return query
       select (row_number() over (order by x.v desc, p.username))::int, p.id, p.username, null::text, p.avatar, p.decoration, x.v
-      from (select t.user_id, sum(t.amount)::bigint as v from transactions t
-            where t.type = 'payout' and t.created_at >= v_since group by t.user_id) x
+      from (select t.user_id, sum(t.amount)::bigint as v from transactions t join profiles pr on pr.id = t.user_id
+            where t.type = 'payout' and t.created_at >= greatest(v_since, coalesce(pr.earnings_reset_at, '-infinity')) group by t.user_id) x
       join profiles p on p.id = x.user_id
       where x.v > 0
       order by x.v desc, p.username limit 50;
@@ -25,8 +25,8 @@ begin
     -- entries paid vs payouts + returned covers/refunds of cancelled matches
     return query
       select (row_number() over (order by x.v desc, p.username))::int, p.id, p.username, null::text, p.avatar, p.decoration, x.v
-      from (select t.user_id, sum(t.amount)::bigint as v from transactions t
-            where t.created_at >= v_since and (t.type in ('entry','payout') or (t.type = 'refund' and t.match_id is not null))
+      from (select t.user_id, sum(t.amount)::bigint as v from transactions t join profiles pr on pr.id = t.user_id
+            where t.created_at >= greatest(v_since, coalesce(pr.earnings_reset_at, '-infinity')) and (t.type in ('entry','payout') or (t.type = 'refund' and t.match_id is not null))
               and exists (select 1 from matches mm where mm.id = t.match_id and mm.status = 'completed') -- finished matches only
             group by t.user_id) x
       join profiles p on p.id = x.user_id
@@ -34,8 +34,8 @@ begin
   elsif p_board = 'wins' then
     return query
       select (row_number() over (order by x.v desc, p.username))::int, p.id, p.username, null::text, p.avatar, p.decoration, x.v
-      from (select mp.user_id, count(*)::bigint as v from match_players mp join matches m on m.id = mp.match_id
-            where m.status = 'completed' and m.winner_side = mp.side and m.completed_at >= v_since group by mp.user_id) x
+      from (select mp.user_id, count(*)::bigint as v from match_players mp join matches m on m.id = mp.match_id join profiles pr on pr.id = mp.user_id
+            where m.status = 'completed' and m.winner_side = mp.side and m.completed_at >= greatest(v_since, coalesce(pr.stats_reset_at, '-infinity')) group by mp.user_id) x
       join profiles p on p.id = x.user_id
       order by x.v desc, p.username limit 50;
   elsif p_board = 'teams' then
@@ -66,17 +66,20 @@ declare
     when 'week' then date_trunc('week', now() at time zone 'utc') at time zone 'utc'
     when 'month' then date_trunc('month', now() at time zone 'utc') at time zone 'utc'
     else '-infinity'::timestamptz end;
-  p profiles; r record; v_run int := 0; v_best int := 0;
+  p profiles; r record; v_run int := 0; v_best int := 0; v_since_s timestamptz; v_since_m timestamptz;
   v_wins int := 0; v_losses int := 0; v_earned bigint; v_wagered bigint; v_profit bigint;
   v_me uuid := auth.uid(); h_w int := 0; h_l int := 0; h_profit bigint := 0; v_discord boolean := false; v_discord_id text; v_discord_name text; v_discord_user text;
 begin
   select * into p from profiles where id = p_user;
   if p.id is null then raise exception 'Player not found.'; end if;
-  -- results in time order -> W/L and win streaks
-  for r in select (m.winner_side = mp.side) as won from match_players mp join matches m on m.id = mp.match_id
-           where mp.user_id = p_user and m.status = 'completed' and m.completed_at >= v_since order by m.completed_at loop
+  -- bought resets (perks.sql): stats / earnings count from the reset on
+  v_since_s := greatest(v_since, coalesce(p.stats_reset_at, '-infinity'));
+  v_since_m := greatest(v_since, coalesce(p.earnings_reset_at, '-infinity'));
+  -- results in time order -> W/L and win streaks (a loss covered by a Streak Shield doesn't break the streak)
+  for r in select (m.winner_side = mp.side) as won, mp.shielded from match_players mp join matches m on m.id = mp.match_id
+           where mp.user_id = p_user and m.status = 'completed' and m.completed_at >= v_since_s order by m.completed_at loop
     if r.won then v_wins := v_wins + 1; v_run := v_run + 1; v_best := greatest(v_best, v_run);
-    else v_losses := v_losses + 1; v_run := 0; end if;
+    else v_losses := v_losses + 1; if not r.shielded then v_run := 0; end if; end if;
   end loop;
   -- money of FINISHED matches only: an open / live / disputed match is a "ghost" until it ends (its entry isn't a loss yet),
   -- and a cancelled match doesn't count at all
@@ -85,7 +88,7 @@ begin
          coalesce(sum(t.amount) filter (where t.type in ('entry','payout') or (t.type = 'refund' and t.match_id is not null)), 0)
     into v_earned, v_wagered, v_profit
   from transactions t
-  where t.user_id = p_user and t.created_at >= v_since
+  where t.user_id = p_user and t.created_at >= v_since_m
     and exists (select 1 from matches mm where mm.id = t.match_id and mm.status = 'completed');
   -- you vs them: completed matches where you were on opposite sides
   if v_me is not null and v_me <> p_user then

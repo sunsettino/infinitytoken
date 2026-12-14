@@ -1,7 +1,9 @@
 import type {
   GiftTarget, LeaderBoard, LeaderPeriod, LeaderRow, PlayerStats, SpinResult, WheelsToday, CreateMatchInput, Match, MatchFilter, MatchMessage, Me, Notification, Profile,
   RegisterInput, Report, Team, TeamInvite, Transaction, CustomTitle, CryptoOrder, CryptoQuote, Withdrawal, AdminOverview, AdminUserDetail, AdminCryptoOrder, AdminLogRow,
+  Perks, SnipeResult,
 } from '../types'
+import type { PerkId, ResetKind } from '../shop/perks'
 
 /**
  * Everything the UI needs from a server. Two implementations:
@@ -76,6 +78,13 @@ export interface Backend {
   /** tokens paid out as USDC to a Solana address (reviewed by the owner) */
   requestWithdraw(amount: number, address: string): Promise<void>
   myWithdrawals(): Promise<Withdrawal[]>
+
+  // match / profile upgrades (supabase/perks.sql); prices are decided server-side
+  myPerks(): Promise<Perks>
+  buyPerk(perk: PerkId, qty: number): Promise<Perks>
+  buyReset(kind: ResetKind): Promise<void>
+  /** reveal the host of an open match: uses 1 Snipe (free if you already sniped it) */
+  snipeMatch(matchId: string): Promise<SnipeResult>
 
   // shop (prices and wheel results are decided server-side)
   myItems(): Promise<string[]>

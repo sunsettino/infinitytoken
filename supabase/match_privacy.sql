@@ -1,8 +1,9 @@
 -- =====================================================================
--- ClutchVS – match privacy. Run AFTER schema.sql, shop.sql and leaderboard.sql. Safe to re-run.
+-- ClutchVS – match privacy. Run AFTER schema.sql, shop.sql, leaderboard.sql and perks.sql. Safe to re-run.
 --
 -- While a match is open, only its players (and staff) can see who created it: everyone else gets the
 -- host's name, id, team and roster blanked. Once the wager is accepted the match is visible to all.
+-- A player who used a Snipe on the match (perks.sql, match_snipes) sees it like a member; Anti Snipe matches can't be sniped.
 -- The site reads matches only through public.match_feed; direct reads of matches / match_players are
 -- closed for anon/authenticated (server functions are SECURITY DEFINER and are not affected).
 -- =====================================================================
@@ -32,11 +33,16 @@ select
   m.team2_name,
   m.report1, m.report2, m.cancel1, m.cancel2, m.winner_side, m.created_at, m.accepted_at, m.completed_at,
   v.revealed,
+  m.anti_snipe,
+  v.sniped,
   coalesce(case when v.revealed then p.players else p.hidden end, '[]'::jsonb) as players,
   case when v.revealed then coalesce(p.ids, '{}') else '{}'::uuid[] end as player_ids
 from public.matches m
 cross join lateral (
-  select (m.status <> 'open' or public.is_admin() or public._is_match_member(m.id)) as revealed
+  select exists(select 1 from public.match_snipes s where s.match_id = m.id and s.user_id = auth.uid()) as sniped
+) sn
+cross join lateral (
+  select (m.status <> 'open' or public.is_admin() or public._is_match_member(m.id) or sn.sniped) as revealed, sn.sniped
 ) v
 left join lateral (
   select

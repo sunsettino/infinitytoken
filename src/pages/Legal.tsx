@@ -56,6 +56,7 @@ export function Terms() {
         <li>Matches follow the <Link to="/rules" className="link">Rules</Link>. Cheating, false reports, account sharing or fake proof lead to loss of the match, balance holds and bans.</li>
         <li>Entry fees are held in escrow until the match is settled; {BRAND.name} keeps a service fee from each pot.</li>
         <li>Cosmetic items (avatars, decorations, titles, wheel rewards) have no cash value and cannot be exchanged for money.</li>
+        <li>Upgrades (Snipes, Anti Snipes, Streak Shields and stats / earnings resets) are used up as described in the Shop, cannot be gifted and are <b>not refundable</b>. A reset can't be undone.</li>
         <li>Custom titles and chat messages must not contain insults, slurs or hate speech. Banned words are blocked or replaced with asterisks; abuse can lead to removal of the title without refund and to a ban.</li>
         <li>Withdrawals may require identity verification. We may hold funds during investigations.</li>
         <li>{BRAND.name} is not affiliated with, endorsed or sponsored by Epic Games, Inc. or Discord Inc.</li>

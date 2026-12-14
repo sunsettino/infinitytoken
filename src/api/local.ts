@@ -7,18 +7,20 @@ import { EPIC_UNLINK_PRICE, MAX_ENTRY, MIN_ENTRY, MIN_WITHDRAW, PLATFORM_FEE, XP
 import type {
   CreateMatchInput, Match, MatchFilter, MatchMessage, MatchPlayer, Me, Notification, Profile,
   RegisterInput, Report, Team, TeamInvite, Transaction, TxType, CustomTitle, CryptoOrder, CryptoPayment, CryptoQuote, Withdrawal, AdminOverview, AdminUserDetail, AdminCryptoOrder, AdminLogRow,
+  Perks, SnipeResult,
 } from '../types'
+import { PERKS, RESETS, type PerkId, type ResetKind } from '../shop/perks'
 import type { Backend } from './backend'
 import { isStaff } from '../types'
 import { customTitlePrice, ITEMS, WEIGHT, WHEELS, itemById, stickerById, wheelById } from '../shop/catalog'
 import { censor, isHexColor, titleProblem } from '../moderation'
 
-interface UserRow extends Me { pass_hash: string; bot?: boolean }
+interface UserRow extends Me { pass_hash: string; bot?: boolean; /** bought resets (perks) */ stats_reset_at?: string | null; earnings_reset_at?: string | null }
 interface TeamRow { id: string; name: string; tag: string; game: string; max_size: number; captain_id: string; created_at: string; wins: number; losses: number }
 interface MemberRow { team_id: string; user_id: string; role: 'captain' | 'member' }
 interface InviteRow { id: string; team_id: string; from_user: string; to_user: string; status: TeamInvite['status']; created_at: string }
 type MatchRow = Omit<Match, 'players'>
-interface MPRow { match_id: string; user_id: string; side: 1 | 2; paid_by?: string | null; take_win?: boolean }
+interface MPRow { match_id: string; user_id: string; side: 1 | 2; paid_by?: string | null; take_win?: boolean; /** loss covered by a Streak Shield */ shielded?: boolean }
 
 interface DB {
   version: number
@@ -36,6 +38,8 @@ interface DB {
   crypto_orders?: (CryptoOrder & { user_id: string })[]
   withdrawals?: (Withdrawal & { user_id: string })[]
   admin_log?: AdminLogRow[]
+  user_perks?: Record<string, Perks>
+  match_snipes?: { match_id: string; user_id: string }[]
 }
 
 const KEY = 'clutchvs_demo_db_v1'
@@ -166,7 +170,12 @@ export class LocalBackend implements Backend {
       const u = this.user(p.user_id)
       return { user_id: u.id, username: u.username, epic_name: u.epic_name, avatar: u.avatar ?? null, decoration: u.decoration ?? null, title: u.title ?? null, title_text: u.title_text ?? null, title_color: u.title_color ?? null, title_glow: u.title_glow ?? null, side: p.side, paid_by: p.paid_by ?? null, take_win: !!p.take_win }
     })
-    return { ...m, players }
+    // mirrors public.match_feed: an open match shows its host only to its players, staff and who sniped it
+    const viewerId = this.sessionId()
+    const viewer = viewerId ? this.db.users.find((u) => u.id === viewerId) : undefined
+    const sniped = !!viewerId && (this.db.match_snipes ?? []).some((s) => s.match_id === m.id && s.user_id === viewerId)
+    const revealed = m.status !== 'open' || players.some((p) => p.user_id === viewerId) || isStaff(viewer?.role) || sniped
+    return { ...m, anti_snipe: !!m.anti_snipe, sniped, revealed, players }
   }
   private matchRow(id: string) { return this.db.matches.find((m) => m.id === id) ?? fail('Match not found') }
   private busy(userId: string) {
@@ -304,14 +313,17 @@ export class LocalBackend implements Backend {
     const since = period === 'all' ? 0 : period === 'month' ? Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)
       : Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - ((now.getUTCDay() + 6) % 7))
     const inP = (iso: string | null) => !!iso && new Date(iso).getTime() >= since
+    // bought resets: stats / earnings count from the reset on
+    const inS = (iso: string | null) => inP(iso) && (!u.stats_reset_at || iso! >= u.stats_reset_at)
+    const inM = (iso: string | null) => inP(iso) && (!u.earnings_reset_at || iso! >= u.earnings_reset_at)
     const done = this.db.matches.filter((m) => m.status === 'completed' && inP(m.completed_at)).sort((a, b) => (a.completed_at ?? '').localeCompare(b.completed_at ?? ''))
     let wins = 0, losses = 0, run = 0, best = 0
     for (const m of done) {
       const p = this.db.match_players.find((x) => x.match_id === m.id && x.user_id === userId)
-      if (!p) continue
-      if (p.side === m.winner_side) { wins++; run++; best = Math.max(best, run) } else { losses++; run = 0 }
+      if (!p || !inS(m.completed_at)) continue
+      if (p.side === m.winner_side) { wins++; run++; best = Math.max(best, run) } else { losses++; if (!p.shielded) run = 0 }
     }
-    const tx = this.db.transactions.filter((t) => t.user_id === userId && inP(t.created_at))
+    const tx = this.db.transactions.filter((t) => t.user_id === userId && inM(t.created_at))
     // finished matches only: an open / live match is a "ghost" until it ends, a cancelled one doesn't count
     const fin = tx.filter((t) => this.finished(t.match_id))
     const earned = fin.filter((t) => t.type === 'payout').reduce((a, t) => a + t.amount, 0)
@@ -346,12 +358,16 @@ export class LocalBackend implements Backend {
     const add = (k: string, v: number) => sums.set(k, (sums.get(k) ?? 0) + v)
     if (board === 'earned' || board === 'profit') {
       for (const t of this.db.transactions) {
-        if (!inP(t.created_at) || !this.finished(t.match_id)) continue
+        const r = this.db.users.find((x) => x.id === t.user_id)?.earnings_reset_at
+        if (!inP(t.created_at) || !this.finished(t.match_id) || (r && t.created_at < r)) continue
         if (board === 'earned' ? t.type === 'payout' : t.type === 'entry' || t.type === 'payout' || (t.type === 'refund' && t.match_id)) add(t.user_id, t.amount)
       }
     } else if (board === 'wins') {
       for (const m of this.db.matches) if (m.status === 'completed' && inP(m.completed_at))
-        for (const p of this.db.match_players) if (p.match_id === m.id && p.side === m.winner_side) add(p.user_id, 1)
+        for (const p of this.db.match_players) {
+          const r = this.db.users.find((x) => x.id === p.user_id)?.stats_reset_at
+          if (p.match_id === m.id && p.side === m.winner_side && !(r && (m.completed_at ?? '') < r)) add(p.user_id, 1)
+        }
     } else {
       for (const m of this.db.matches) {
         const tid = m.winner_side === 1 ? m.team1_id : m.team2_id
@@ -410,6 +426,11 @@ export class LocalBackend implements Backend {
     if (!game.firstTo.includes(i.first_to)) fail('First to must be ' + game.firstTo.join(', ') + '.')
     if (!Number.isInteger(i.entry_fee) || i.entry_fee < MIN_ENTRY || i.entry_fee > MAX_ENTRY) fail('Entry fee must be between 0.50 and 500.00.')
     const name = this.checkRoster(me, i.team_size, i.team_id, i.roster, i.entry_fee, i.covers ?? [])
+    if (i.anti_snipe) {
+      const pk = this.perks(me.id)
+      if (pk.antisnipes < 1) fail("You don't have any Anti Snipes. Get them in the Shop → Upgrades.")
+      pk.antisnipes -= 1
+    }
     const ids = i.team_size > 1 ? [...new Set(i.roster)] : [me.id]
     const id = uid()
     this.db.matches.push({
@@ -417,9 +438,10 @@ export class LocalBackend implements Backend {
       entry_fee: i.entry_fee, map_code: mapCode(i.mode, i.team_size), notes: i.notes.trim().slice(0, 300), status: 'open',
       creator_id: me.id, team1_id: i.team_size > 1 ? i.team_id : null, team2_id: null, team1_name: name, team2_name: '',
       report1: null, report2: null, cancel1: false, cancel2: false, winner_side: null, created_at: now(), accepted_at: null, completed_at: null,
+      anti_snipe: !!i.anti_snipe,
     })
     this.addPlayers(this.matchRow(id), ids, 1, me, i.covers ?? [], i.take_win ?? [])
-    this.sysMsg(id, `Match created by ${name}. Waiting for an opponent…`)
+    this.sysMsg(id, `Match created by ${name}. Waiting for an opponent…${i.anti_snipe ? ' (Anti Snipe on)' : ''}`)
     this.save()
     return id
   }
@@ -523,7 +545,13 @@ export class LocalBackend implements Backend {
         }
       } else {
         u.losses += 1; u.xp += XP_PLAY; payer.earnings -= m.entry_fee
-        this.notify(u.id, 'Match lost. Shake it off and queue again.', `/match/${m.id}`)
+        // Streak Shield: a loss on a win streak keeps the streak (this match isn't completed yet)
+        const streak = this.winStreak(u.id)
+        const pk = this.db.user_perks?.[u.id]
+        if (streak > 0 && pk && pk.shields > 0) {
+          pk.shields -= 1; p.shielded = true
+          this.notify(u.id, `Match lost, but your Streak Shield saved your ${streak}-win streak (${pk.shields} shield${pk.shields === 1 ? '' : 's'} left).`, `/match/${m.id}`)
+        } else this.notify(u.id, 'Match lost. Shake it off and queue again.', `/match/${m.id}`)
       }
     }
     for (const [tid, side] of [[m.team1_id, 1], [m.team2_id, 2]] as const) {
@@ -743,6 +771,52 @@ export class LocalBackend implements Backend {
   }
 
   // ---------- shop (mirrors supabase/shop.sql) ----------
+  // ---------- match / profile upgrades (mirrors supabase/perks.sql) ----------
+  private perks(userId: string): Perks { return ((this.db.user_perks ??= {})[userId] ??= { snipes: 0, antisnipes: 0, shields: 0 }) }
+  /** current win streak since the last stats reset; shielded losses don't break it */
+  private winStreak(userId: string) {
+    const r = this.user(userId).stats_reset_at
+    let run = 0
+    for (const m of this.db.matches.filter((x) => x.status === 'completed' && !(r && (x.completed_at ?? '') < r)).sort((a, b) => (a.completed_at ?? '').localeCompare(b.completed_at ?? ''))) {
+      const p = this.db.match_players.find((x) => x.match_id === m.id && x.user_id === userId)
+      if (!p) continue
+      if (p.side === m.winner_side) run++; else if (!p.shielded) run = 0
+    }
+    return run
+  }
+  async myPerks(): Promise<Perks> { const id = this.sessionId(); return id ? { ...this.perks(id) } : { snipes: 0, antisnipes: 0, shields: 0 } }
+  async buyPerk(perk: PerkId, qty: number) {
+    const me = this.requireUser()
+    const def = PERKS.find((p) => p.id === perk)
+    const pack = def?.packs.find((p) => p.qty === qty) ?? fail('This pack is not available.')
+    this.tx(me.id, -pack.price, 'shop', null, `Upgrade: ${qty} ${qty === 1 ? def!.one : def!.many}`)
+    this.perks(me.id)[perk] += qty
+    this.save()
+    return { ...this.perks(me.id) }
+  }
+  async buyReset(kind: ResetKind) {
+    const me = this.requireUser()
+    const r = RESETS.find((x) => x.id === kind) ?? fail('Unknown reset.')
+    this.tx(me.id, -r.price, 'shop', null, `Upgrade: ${r.name}`)
+    const at = now()
+    if (kind !== 'earnings') { me.stats_reset_at = at; me.wins = 0; me.losses = 0 }
+    if (kind !== 'stats') { me.earnings_reset_at = at; me.earnings = 0 }
+    this.save()
+  }
+  async snipeMatch(matchId: string): Promise<SnipeResult> {
+    const me = this.requireUser()
+    const m = this.matchRow(matchId)
+    const pk = this.perks(me.id)
+    const snipes = (this.db.match_snipes ??= [])
+    const member = this.db.match_players.some((p) => p.match_id === m.id && p.user_id === me.id)
+    if (m.status !== 'open' || member || isStaff(me.role) || snipes.some((s) => s.match_id === m.id && s.user_id === me.id)) return { creator_id: m.creator_id, charged: false, ...pk }
+    if (m.anti_snipe) fail('This match is protected by Anti Snipe.')
+    if (pk.snipes < 1) fail("You don't have any snipes. Get them in the Shop → Upgrades.")
+    pk.snipes -= 1
+    snipes.push({ match_id: m.id, user_id: me.id })
+    this.save()
+    return { creator_id: m.creator_id, charged: true, ...pk }
+  }
   private owned(userId: string) { return (this.db.user_items ??= []).filter((x) => x.user_id === userId).map((x) => x.item_id) }
   async myItems() { const id = this.sessionId(); return id ? this.owned(id) : [] }
   async buyItem(itemId: string) {
