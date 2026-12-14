@@ -36,7 +36,20 @@ async function epicToken(params: Record<string, string>) {
   })
   const data = await res.json().catch(() => ({}))
   if (!res.ok) throw new Fail(data.errorMessage || data.error_description || data.error || `Epic token error (${res.status})`)
-  return data as { access_token: string; refresh_token?: string; refresh_expires_at?: string; account_id: string }
+  return data as { access_token: string; expires_in?: number; refresh_token?: string; refresh_expires_at?: string; account_id: string }
+}
+
+/**
+ * App token (client_credentials grant): belongs to ClutchVS, not to a player, so it never needs a re-link.
+ * Epic lets it read the accounts of players who linked (gave consent to) the app. Cached until it expires.
+ * A player's own token only lasts 2 h and its refresh token 8 h: that's why using it made players "re-link" all the time.
+ */
+let appTok: { token: string; until: number } | null = null
+async function appToken() {
+  if (appTok && appTok.until > Date.now() + 60_000) return appTok.token
+  const t = await epicToken({ grant_type: 'client_credentials' })
+  appTok = { token: t.access_token, until: Date.now() + (t.expires_in ?? 3600) * 1000 }
+  return appTok.token
 }
 
 async function epicNames(accessToken: string, accountIds: string[]) {
@@ -86,16 +99,22 @@ Deno.serve(async (req) => {
         .in('id', [...wanted]).not('epic_account_id', 'is', null)
       const stale = (rows ?? []).filter((r) => !r.epic_synced_at || Date.now() - Date.parse(r.epic_synced_at) > SYNC_EVERY_MS)
       if (!stale.length) return json({ ok: true, updated: 0 })
-      // use the caller's Epic refresh token to get a fresh access token
-      const { data: t } = await admin.from('epic_tokens').select('refresh_token').eq('user_id', user.id).maybeSingle()
-      if (!t?.refresh_token) return json({ ok: false, relink: true })
-      let tok
-      try { tok = await epicToken({ grant_type: 'refresh_token', refresh_token: t.refresh_token }) }
-      catch { return json({ ok: false, relink: true }) } // refresh expired: user must link again
-      await admin.from('epic_tokens').update({
-        refresh_token: tok.refresh_token ?? t.refresh_token, refresh_expires_at: tok.refresh_expires_at ?? null, updated_at: new Date().toISOString(),
-      }).eq('user_id', user.id)
-      const names = await epicNames(tok.access_token, stale.map((r) => r.epic_account_id as string))
+      const ids = stale.map((r) => r.epic_account_id as string)
+      // 1) the app's own token (no per-player expiry)
+      let names: Map<string, string> | null = null
+      try { names = await epicNames(await appToken(), ids) } catch (e) { console.warn('epic sync: app token failed, using the player token', e) }
+      // 2) fallback: the caller's refresh token (expires 8 h after the last use)
+      if (!names) {
+        const { data: t } = await admin.from('epic_tokens').select('refresh_token').eq('user_id', user.id).maybeSingle()
+        if (!t?.refresh_token) return json({ ok: false, relink: true })
+        let tok
+        try { tok = await epicToken({ grant_type: 'refresh_token', refresh_token: t.refresh_token }) }
+        catch { return json({ ok: false, relink: true }) } // refresh expired: user must link again
+        await admin.from('epic_tokens').update({
+          refresh_token: tok.refresh_token ?? t.refresh_token, refresh_expires_at: tok.refresh_expires_at ?? null, updated_at: new Date().toISOString(),
+        }).eq('user_id', user.id)
+        names = await epicNames(tok.access_token, ids)
+      }
       let updated = 0
       for (const r of stale) {
         const name = names.get(r.epic_account_id as string)

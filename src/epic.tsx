@@ -91,14 +91,14 @@ export function EpicCallback() {
 /** Once per session (and at most every 10 min) refresh the player's Epic name from Epic. */
 export function useEpicAutoSync() {
   const { me } = useAuth()
-  const toast = useToast()
   const did = useRef(false)
   useEffect(() => {
     if (DEMO_MODE || !me?.epic_account_id || did.current) return
     const age = me.epic_synced_at ? Date.now() - Date.parse(me.epic_synced_at) : Infinity
     if (age < 10 * 60 * 1000) return
     did.current = true
-    api.syncEpic().then((r) => { if (r.relink) toast('Your Epic Games session expired — re-link it in your Dashboard to keep your name synced.', 'err') }).catch(() => {})
+    // silent: if Epic needs a re-link, the Dashboard's "Resync Epic Games" button handles it (no toast on every visit)
+    api.syncEpic().catch(() => {})
   }, [me?.id, me?.epic_account_id]) // eslint-disable-line react-hooks/exhaustive-deps
 }
 
