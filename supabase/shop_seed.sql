@@ -64,7 +64,7 @@ insert into public.shop_items (id, kind, name, price, rarity, active) values
   ('av_special_goblin', 'avatar', 'Goblin', 500, 'special', true),
   ('av_special_silver_surfer', 'avatar', 'Silver Surfer', 500, 'special', true),
   ('av_special_baldwin_iv', 'avatar', 'Baldwin IV', 500, 'special', true),
-  ('av_special_achilles', 'avatar', 'Achilles', 500, 'special', true),
+  ('av_special_achilles', 'avatar', 'Icarus', 500, 'special', true),
   ('dec_neon_arcs', 'decoration', 'Neon Arcs', 100, 'common', true),
   ('dec_sticker_party', 'decoration', 'Sticker Party', 100, 'common', true),
   ('dec_golden_crown', 'decoration', 'Golden Crown', 100, 'common', true),

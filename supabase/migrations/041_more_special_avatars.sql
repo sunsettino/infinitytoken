@@ -1,5 +1,5 @@
--- 041: 5 new special avatars (Venom, Goblin, Silver Surfer, Baldwin IV, Achilles), 5 tokens each.
--- Run once in Supabase -> SQL Editor. Safe to run again.
+-- 041: 5 new special avatars (Venom, Goblin, Silver Surfer, Baldwin IV, Icarus), 5 tokens each.
+-- Run once in Supabase -> SQL Editor. Safe to run again (also renames Achilles to Icarus if you ran an earlier version).
 
 alter table public.shop_items drop constraint if exists shop_items_rarity_check;
 alter table public.shop_items add constraint shop_items_rarity_check check (rarity in ('common','rare','epic','mythic','legendary','special'));
@@ -133,7 +133,7 @@ insert into public.shop_items (id, kind, name, price, rarity, active) values
   ('av_special_goblin', 'avatar', 'Goblin', 500, 'special', true),
   ('av_special_silver_surfer', 'avatar', 'Silver Surfer', 500, 'special', true),
   ('av_special_baldwin_iv', 'avatar', 'Baldwin IV', 500, 'special', true),
-  ('av_special_achilles', 'avatar', 'Achilles', 500, 'special', true),
+  ('av_special_achilles', 'avatar', 'Icarus', 500, 'special', true),
   ('dec_neon_arcs', 'decoration', 'Neon Arcs', 100, 'common', true),
   ('dec_sticker_party', 'decoration', 'Sticker Party', 100, 'common', true),
   ('dec_golden_crown', 'decoration', 'Golden Crown', 100, 'common', true),
