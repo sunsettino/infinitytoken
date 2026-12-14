@@ -136,6 +136,16 @@ export interface Transaction {
   created_at: string
 }
 
+/** token purchase with USDC on Solana (CryptAPI) */
+export interface CryptoQuote { rate_eur: number; updated: string; min_usdc: number; packs: { tokens: number; eur: number; usdc: number }[] }
+export type CryptoOrderStatus = 'awaiting' | 'confirming' | 'paid' | 'partial' | 'review'
+export interface CryptoPayment { txid_in: string; value_usdc: number; status: 'pending' | 'credited' | 'review'; rule: 'full' | 'half' | null; credited: number; created_at: string; credited_at: string | null }
+export interface CryptoOrder {
+  id: string; tokens: number; price_eur: number; address_in: string; qr: string | null
+  quote_usdc: number; rate_eur: number; quoted_at: string; status: CryptoOrderStatus
+  received_usdc: number; credited: number; created_at: string; paid_at: string | null; payments: CryptoPayment[]
+}
+
 export interface Notification {
   id: string
   user_id: string

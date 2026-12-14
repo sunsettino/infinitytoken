@@ -51,6 +51,19 @@ npm run dev
 - Il catalogo è in `src/shop/catalog.ts`. Dopo averlo modificato esegui `npm run gen:shop` e lancia nel SQL Editor `supabase/shop_seed.sql` (prezzi lato server).
 - Database da zero: esegui `schema.sql`, poi `shop.sql`, `shop_seed.sql`, `leaderboard.sql`, `epic_unlink.sql` e per ultimo `match_privacy.sql` (le partite aperte nascondono chi le ha create).
 
+## Pagamenti token (USDC su Solana, CryptAPI)
+
+- I pacchetti token si pagano in **USDC sulla rete Solana**; CryptAPI crea un indirizzo per ogni ordine e inoltra i fondi al wallet del sito
+  (`PAYOUT_ADDRESS` in `supabase/functions/crypto/index.ts`). Fee CryptAPI 1% + fee di rete (pagate dal sito).
+- **Sicurezza**: i webhook non vengono usati. La funzione legge i pagamenti dall'API di CryptAPI e accredita solo quando la blockchain Solana
+  mostra gli USDC arrivati nel wallet (transazione finalizzata). Ogni transazione (`txid_in`) è accreditata una sola volta (`crypto_credit`).
+- **Regole**: importo esatto (±1%) = pacchetto intero; importo diverso, secondo pagamento o altri errori = token pari al 50% di quanto arrivato.
+- **Setup** (una volta):
+  1. Verifica il dominio `clutchvs.com` su <https://cryptapi.io/verify_domain/> (metodo file: il valore va in `public/.well-known/cryptapi-verification.txt`).
+  2. SQL Editor: esegui `supabase/migrations/035_crypto_payments.sql` (tabelle + controllo automatico ogni minuto con pg_cron).
+  3. Edge Functions → Deploy a new function → Via Editor, nome **`crypto`**, incolla `supabase/functions/crypto/index.ts`, **Verify JWT OFF**.
+  4. (Opzionale) secret `SOLANA_RPC_URL` con un RPC tuo (Helius/QuickNode) se quelli pubblici rallentano.
+
 ## Struttura
 
 ```

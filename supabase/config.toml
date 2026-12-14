@@ -2,3 +2,7 @@
 [functions.epic]
 # the function checks the caller's session itself (admin.auth.getUser), so the gateway check is off
 verify_jwt = false
+
+[functions.crypto]
+# called by the site (checks the session itself) and by pg_cron every minute (no session)
+verify_jwt = false

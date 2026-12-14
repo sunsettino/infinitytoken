@@ -2,8 +2,7 @@ import { useEffect, useId, useMemo, useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
 import { Avatar } from '../components'
-import { errMsg, useAction, useAuth, useLive, useToast } from '../lib'
-import { DEMO_MODE } from '../config'
+import { ago, errMsg, useAction, useAuth, useLive } from '../lib'
 import { Select } from '../ui/Select'
 import {
   ANIMATED_STICKERS, STATIC_STICKERS, STICKERS, STICKER_ANIM_PRICE, STICKER_STATIC_PRICE, type StickerItem, type WearableItem,
@@ -13,7 +12,8 @@ import {
 import { TitleText, resolveTitle } from '../shop/title'
 import { isHexColor, titleProblem } from '../moderation'
 import { AvatarImg, AvatarSvgImage, decorationUrl } from '../shop/art'
-import type { CustomTitle, GiftTarget, SpinResult, WheelSlotRow, WheelsToday } from '../types'
+import type { CryptoOrder, CryptoQuote, CustomTitle, GiftTarget, SpinResult, WheelSlotRow, WheelsToday } from '../types'
+import { CryptoCheckout, PaymentRules, UsdcIcon, usdc } from '../checkout'
 import { LoginButton } from '../loginModal'
 import { Tok, TokenIcon } from '../token'
 import { StickerArt } from '../shop/stickerArt'
@@ -737,14 +737,13 @@ const POPULAR_PACK = 10
 
 function TokenShop() {
   const { me } = useAuth()
-  const toast = useToast()
-  const { busy, run } = useAction()
-  const testMode = api.isDemo || DEMO_MODE
-  const pick = (n: number) => {
-    if (!me) return
-    if (!testMode) return toast('Token purchases open soon.', 'err')
-    run(() => api.demoDeposit(n * 100), `${n} test tokens added`)
-  }
+  const [checkout, setCheckout] = useState<{ tokens: number; order?: CryptoOrder } | null>(null)
+  // live USDC price of every pack (refreshed every minute)
+  const { data: quote, reload: reloadQuote } = useLive(() => api.cryptoQuote().catch(() => null), [], null as CryptoQuote | null)
+  useEffect(() => { const t = setInterval(reloadQuote, 60_000); return () => clearInterval(t) }, [reloadQuote])
+  const { data: orders, reload: reloadOrders } = useLive(() => (me ? api.cryptoOrders().catch(() => []) : Promise.resolve([])), [me?.id], [] as CryptoOrder[])
+  const open = orders.filter((o) => o.status === 'awaiting' || o.status === 'confirming')
+  const close = () => { setCheckout(null); reloadOrders() }
   return (
     <>
       <div className="token-intro">
@@ -755,26 +754,54 @@ function TokenShop() {
         </div>
         {me && <div className="token-bal"><small className="muted">Your tokens</small><Tok v={me.balance} size={20} /></div>}
       </div>
+
+      {open.length > 0 && (
+        <div className="pay-open">
+          {open.map((o) => (
+            <div key={o.id} className="pay-open-row">
+              <span className="pay-spinner small" aria-hidden="true" />
+              <div className="grow">
+                <b>{o.status === 'confirming' ? 'Payment detected, confirming' : 'Waiting for your payment'}: {o.tokens} tokens</b>
+                <small className="muted">{usdc(o.quote_usdc)} USDC on Solana · started {ago(o.created_at)}</small>
+              </div>
+              <button className="btn btn-primary btn-sm" onClick={() => setCheckout({ tokens: o.tokens, order: o })}>Continue</button>
+            </div>
+          ))}
+        </div>
+      )}
+
       <div className="token-grid">
         {TOKEN_PACKS.map((n) => {
+          const p = quote?.packs.find((x) => x.tokens === n)
           const card = (
             <>
               {n === POPULAR_PACK && <span className="token-ribbon">Most popular</span>}
               <span className="token-art"><TokenIcon size={92} /></span>
               <b className="token-amount">{n} Tokens</b>
               <span className="token-price">€{n.toFixed(2)}</span>
-              <span className="token-cta">{!me ? 'Log in to buy' : testMode ? 'Add as test tokens' : 'Coming soon'}</span>
+              <span className="token-usdc"><UsdcIcon size={14} /> {p ? `${usdc(p.usdc)} USDC` : 'USDC'}</span>
+              <span className="token-cta">{!me ? 'Log in to buy' : 'Buy with USDC'}</span>
             </>
           )
-          const cls = `token-pack ${n === POPULAR_PACK ? 'popular' : ''} ${!testMode && me ? 'soon' : ''}`
+          const cls = `token-pack ${n === POPULAR_PACK ? 'popular' : ''}`
           return me
-            ? <button key={n} type="button" className={cls} disabled={busy} onClick={() => pick(n)} aria-label={`${n} tokens for €${n}`}>{card}</button>
+            ? <button key={n} type="button" className={cls} onClick={() => setCheckout({ tokens: n })} aria-label={`${n} tokens for €${n}`}>{card}</button>
             : <LoginButton key={n} next="/shop?tab=tokens" className={cls}>{card}</LoginButton>
         })}
       </div>
-      <p className="muted small token-note">{testMode
-        ? 'Test mode: packs add free test tokens, no payment is taken.'
-        : 'Card payments are coming soon. Tokens bought will land on your balance right away.'}</p>
+
+      <div className="pay-info">
+        <div className="pay-info-head"><UsdcIcon size={22} /><b>Pay with USDC on Solana</b>{quote && <small className="muted">1 USDC = €{quote.rate_eur.toFixed(4)} · <span className="pay-live"><i />live</span></small>}</div>
+        <p className="muted small">Tokens are credited automatically as soon as your payment reaches our wallet, usually in under a minute.
+          {api.isDemo && ' Demo mode: no real payment, you can simulate one in the checkout.'}</p>
+        <details className="pay-rules-box">
+          <summary>Payment rules: read before paying</summary>
+          <PaymentRules />
+          <p className="muted small">Full rules in the <Link to="/terms" className="link">Terms of Service</Link>.</p>
+        </details>
+      </div>
+
+      {checkout && <CryptoCheckout tokens={checkout.tokens} quote={quote} initial={checkout.order ?? null} onClose={close} />}
     </>
   )
 }

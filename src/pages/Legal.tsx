@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { BRAND } from '../config'
 
-const UPDATED = '11 December 2026'
+const UPDATED = '14 December 2026'
 
 export function Privacy() {
   return (
@@ -60,6 +60,20 @@ export function Terms() {
         <li>Withdrawals may require identity verification. We may hold funds during investigations.</li>
         <li>{BRAND.name} is not affiliated with, endorsed or sponsored by Epic Games, Inc. or Discord Inc.</li>
         <li>We may update these terms; continued use means you accept the new version.</li>
+      </ul>
+      <h2 id="token-purchases">Token purchases and refunds</h2>
+      <p>Tokens are bought with <b>USDC on the Solana network</b> only (1 token = €1; the USDC amount is calculated live from the euro price).
+        For every purchase you get a payment address and an exact amount. Tokens are credited automatically once the payment has reached our wallet.</p>
+      <ul>
+        <li><b>Wrong network or token.</b> USDC sent on any other network (Ethereum, Base, BNB Chain, Tron…) or any other token or coin cannot be received and is <b>not refunded</b>.</li>
+        <li><b>Wrong address.</b> Money sent to any address other than the one shown for your payment is lost and is <b>not refunded</b>.</li>
+        <li><b>Wrong amount.</b> Sending more or less than the exact amount shown (a tolerance of 1% applies) is <b>not refunded</b>. If the payment still reaches our wallet, you receive tokens worth <b>50%</b> of the value that arrived.</li>
+        <li><b>Repeated payments.</b> A second payment to an address that was already used, or a payment sent long after the order, is treated the same way: no refund, and if it reaches our wallet you receive tokens worth <b>50%</b> of the value that arrived.</li>
+        <li><b>Any other mistake</b> made when sending (for example sending from an exchange that takes its withdrawal fee out of the amount, so less than the exact amount arrives) follows the same rule: no refund, and 50% of the value that reaches our wallet is credited in tokens.</li>
+        <li>Payments under 1 USDC are ignored by the payment provider and are lost.</li>
+        <li>Network fees are paid by the sender. The value that arrived is converted to euros at the rate used for your order.</li>
+        <li>Token purchases are final: tokens credited for a payment cannot be converted back into the crypto you sent, except through a normal withdrawal under these terms.</li>
+        <li>Payments that need a manual check (for example if the blockchain data does not match) are held until staff have reviewed them.</li>
       </ul>
       <p>Contact: <a className="link" href={`mailto:${BRAND.supportEmail}`}>{BRAND.supportEmail}</a> · <Link to="/privacy" className="link">Privacy Policy</Link></p>
     </div>

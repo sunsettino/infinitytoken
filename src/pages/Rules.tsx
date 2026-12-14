@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { BRAND, MAP_CODES, MIN_ENTRY, MIN_WITHDRAW, PLATFORM_FEE, sizeLabel } from '../config'
 import { Tok } from '../token'
 
@@ -61,6 +62,12 @@ export default function Rules() {
           </tbody>
         </table>
       </div>
+      <h3>How do I buy tokens?</h3>
+      <p>In <b>Shop → Tokens</b> pick a pack and pay with <b>USDC on the Solana network</b> (from Phantom, Solflare or an exchange such as Binance or Coinbase).
+        You get your own payment address and the exact amount, updated live. Tokens arrive automatically, usually in under a minute after the payment reaches our wallet.</p>
+      <h3>What if I send the wrong amount, network or address?</h3>
+      <p>Crypto payments can't be reversed, so mistakes are <b>not refunded</b>: another network or token, another address, more or less than the exact amount, or a second payment to the same address.
+        If the money still reaches our wallet you get tokens worth <b>50%</b> of what arrived. Payments under 1 USDC are lost. Details in the <Link to="/terms" className="link">Terms of Service</Link>.</p>
       <h3>Is there a minimum entry or withdrawal?</h3>
       <p>Every match has an entry fee of at least <Tok v={MIN_ENTRY} />. Withdrawals start from <Tok v={MIN_WITHDRAW} />.</p>
       <h3>Which games are supported?</h3>

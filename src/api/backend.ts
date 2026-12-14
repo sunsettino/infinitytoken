@@ -1,6 +1,6 @@
 import type {
   GiftTarget, LeaderBoard, LeaderPeriod, LeaderRow, PlayerStats, SpinResult, WheelsToday, CreateMatchInput, Match, MatchFilter, MatchMessage, Me, Notification, Profile,
-  RegisterInput, Report, Team, TeamInvite, Transaction, CustomTitle,
+  RegisterInput, Report, Team, TeamInvite, Transaction, CustomTitle, CryptoOrder, CryptoQuote,
 } from '../types'
 
 /**
@@ -95,6 +95,16 @@ export interface Backend {
   giftSearch(itemId: string, query: string): Promise<GiftTarget[]>
   /** you pay, the other player receives the item */
   giftItem(itemId: string, username: string): Promise<void>
+
+  // token purchases (USDC on Solana)
+  cryptoQuote(): Promise<CryptoQuote>
+  cryptoCreate(tokens: number): Promise<CryptoOrder>
+  /** re-quotes while waiting and checks for payments (credits verified ones) */
+  cryptoStatus(orderId: string): Promise<CryptoOrder>
+  /** your recent orders (newest first) */
+  cryptoOrders(): Promise<CryptoOrder[]>
+  /** demo only: pretend a payment of `usdc` arrived */
+  cryptoSimulate?(orderId: string, usdc: number): Promise<void>
 
   // notifications
   notifications(): Promise<Notification[]>

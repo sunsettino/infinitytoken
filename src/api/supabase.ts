@@ -2,7 +2,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from '../config'
 import type {
   GiftTarget, LeaderBoard, LeaderPeriod, LeaderRow, PlayerStats, SpinResult, WheelsToday, CreateMatchInput, Match, MatchFilter, MatchMessage, Me, Notification, Profile,
-  RegisterInput, Report, Team, TeamInvite, Transaction, CustomTitle,
+  RegisterInput, Report, Team, TeamInvite, Transaction, CustomTitle, CryptoOrder, CryptoQuote,
 } from '../types'
 import type { Backend } from './backend'
 
@@ -303,6 +303,38 @@ export class SupabaseBackend implements Backend {
     return (await this.rpc<Row[]>('gift_search', { p_item: itemId, p_query: query })) as GiftTarget[]
   }
   async giftItem(itemId: string, username: string) { await this.rpc('gift_item', { p_item: itemId, p_username: username }) }
+
+  // token purchases: Edge Function "crypto" (USDC on Solana via CryptAPI)
+  private async cryptoFn<T>(body: Row): Promise<T> {
+    const { data, error } = await this.sb.functions.invoke('crypto', { body })
+    if (error) {
+      let msg = error.message
+      try { const j = await (error as { context?: Response }).context?.json(); if (j?.error) msg = j.error } catch { /* ignore */ }
+      if (/Failed to send a request|not found|404/i.test(msg)) msg = 'Payments are not set up yet (Supabase Edge Function "crypto").'
+      throw new Error(msg)
+    }
+    return data as T
+  }
+  private cryptoNum(o: Row): CryptoOrder {
+    const n = (v: unknown) => Number(v ?? 0)
+    const payments = ((o.payments as Row[]) ?? []).map((p) => ({ ...p, value_usdc: n(p.value_usdc), credited: n(p.credited) })) as unknown as CryptoOrder['payments']
+    return { ...(o as unknown as CryptoOrder), price_eur: n(o.price_eur), quote_usdc: n(o.quote_usdc), rate_eur: n(o.rate_eur), received_usdc: n(o.received_usdc), credited: n(o.credited), payments }
+  }
+  async cryptoQuote() { return this.cryptoFn<CryptoQuote>({ action: 'quote' }) }
+  async cryptoCreate(tokens: number) { return this.cryptoNum(await this.cryptoFn<Row>({ action: 'create', tokens })) }
+  async cryptoStatus(orderId: string) {
+    const o = this.cryptoNum(await this.cryptoFn<Row>({ action: 'status', order: orderId }))
+    if (o.status === 'paid' || o.status === 'partial') this.emitSoon() // balance + notifications
+    return o
+  }
+  async cryptoOrders() {
+    const me = await this.uid()
+    if (!me) return []
+    const rows = this.check(await this.sb.from('crypto_orders')
+      .select('id, tokens, price_eur, address_in, qr, quote_usdc, rate_eur, quoted_at, status, received_usdc, credited, created_at, paid_at, payments:crypto_payments(txid_in, value_usdc, status, rule, credited, created_at, credited_at)')
+      .eq('user_id', me).order('created_at', { ascending: false }).limit(20)) as Row[]
+    return rows.map((r) => this.cryptoNum(r))
+  }
 
   // notifications
   async notifications() {

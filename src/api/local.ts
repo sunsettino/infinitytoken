@@ -6,7 +6,7 @@
 import { EPIC_UNLINK_PRICE, MAX_ENTRY, MIN_ENTRY, MIN_WITHDRAW, PLATFORM_FEE, XP_PLAY, XP_WIN, gameById, mapCode } from '../config'
 import type {
   CreateMatchInput, Match, MatchFilter, MatchMessage, MatchPlayer, Me, Notification, Profile,
-  RegisterInput, Report, Team, TeamInvite, Transaction, TxType, CustomTitle,
+  RegisterInput, Report, Team, TeamInvite, Transaction, TxType, CustomTitle, CryptoOrder, CryptoPayment, CryptoQuote,
 } from '../types'
 import type { Backend } from './backend'
 import { isStaff } from '../types'
@@ -33,6 +33,7 @@ interface DB {
   notifications: Notification[]
   user_items?: { user_id: string; item_id: string; source: 'shop' | 'wheel' }[]
   custom_titles?: (CustomTitle & { user_id: string })[]
+  crypto_orders?: (CryptoOrder & { user_id: string })[]
 }
 
 const KEY = 'clutchvs_demo_db_v1'
@@ -656,6 +657,54 @@ export class LocalBackend implements Backend {
     const me = this.requireUser()
     return this.db.transactions.filter((x) => x.user_id === me.id).sort((a, b) => b.created_at.localeCompare(a.created_at))
   }
+  // ---------- token purchases (demo: same rules as the server, the payment is simulated) ----------
+  private static DEMO_RATE = 0.93 // EUR per USDC
+  async cryptoQuote(): Promise<CryptoQuote> {
+    const r = LocalBackend.DEMO_RATE
+    return { rate_eur: r, updated: now(), min_usdc: 1, packs: [5, 10, 20, 50, 100].map((t) => ({ tokens: t, eur: t, usdc: Math.ceil((t / r) * 100 - 1e-9) / 100 })) }
+  }
+  async cryptoCreate(tokens: number) {
+    const me = this.requireUser()
+    if (![5, 10, 20, 50, 100].includes(tokens)) fail('Choose a token pack.')
+    const list = (this.db.crypto_orders ??= [])
+    const open = list.find((o) => o.user_id === me.id && o.tokens === tokens && o.status === 'awaiting')
+    if (open) return structuredClone(open)
+    const q = await this.cryptoQuote()
+    const b58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz'
+    const o = {
+      id: uid(), user_id: me.id, tokens, price_eur: tokens, address_in: 'Demo' + Array.from({ length: 40 }, () => b58[Math.floor(Math.random() * 58)]).join(''), qr: null,
+      quote_usdc: q.packs.find((p) => p.tokens === tokens)!.usdc, rate_eur: q.rate_eur, quoted_at: now(), status: 'awaiting' as const,
+      received_usdc: 0, credited: 0, created_at: now(), paid_at: null, payments: [] as CryptoPayment[],
+    }
+    list.unshift(o)
+    this.save()
+    return structuredClone(o)
+  }
+  async cryptoStatus(orderId: string) {
+    const me = this.requireUser()
+    const o = (this.db.crypto_orders ?? []).find((x) => x.id === orderId && x.user_id === me.id) ?? fail('Payment not found.')
+    if (o.status === 'awaiting') o.quoted_at = now()
+    return structuredClone(o)
+  }
+  async cryptoOrders() {
+    const id = this.sessionId()
+    return structuredClone((this.db.crypto_orders ?? []).filter((o) => o.user_id === id).slice(0, 20))
+  }
+  async cryptoSimulate(orderId: string, usdc: number) {
+    const me = this.requireUser()
+    const o = (this.db.crypto_orders ?? []).find((x) => x.id === orderId && x.user_id === me.id) ?? fail('Payment not found.')
+    if (!(usdc >= 1)) fail('Payments under 1 USDC are ignored by the network provider.')
+    const full = (o.status === 'awaiting' || o.status === 'confirming') && !o.payments.some((p) => p.status === 'credited')
+      && Math.abs(usdc - o.quote_usdc) <= Math.max(o.quote_usdc * 0.01, 0.02)
+    const cents = full ? o.tokens * 100 : Math.floor(usdc * o.rate_eur * 0.5 * 100)
+    o.payments.push({ txid_in: uid(), value_usdc: usdc, status: 'credited', rule: full ? 'full' : 'half', credited: cents, created_at: now(), credited_at: now() })
+    o.status = full || o.status === 'paid' ? 'paid' : 'partial'
+    o.received_usdc += usdc; o.credited += cents; o.paid_at ??= now()
+    if (cents > 0) this.tx(me.id, cents, 'deposit', null, `USDC payment: ${usdc.toFixed(2)} USDC${full ? ` (${o.tokens} token pack)` : ' (amount did not match the order: 50% rule)'}`)
+    this.notify(me.id, full ? `Payment received: +${(cents / 100).toFixed(2)} tokens credited.` : `Payment received, but the amount did not match the order: +${(cents / 100).toFixed(2)} tokens credited (50% rule).`, '/dashboard?tab=wallet')
+    this.save()
+  }
+
   async demoDeposit(amount: number) {
     const me = this.requireUser()
     if (!Number.isInteger(amount) || amount <= 0 || amount > 100000) fail('Invalid amount.')
