@@ -10,7 +10,7 @@ export const BRAND = {
  * PayPal token purchases: the site's paypal.me name (the part after paypal.me/). Leave '' to hide PayPal.
  * The matching account email goes ONLY in the Supabase secret PAYPAL_EMAIL (Edge Function "paypal").
  */
-export const PAYPAL_ME = ''
+export const PAYPAL_ME = 'ScarlettDma'
 export const paypalMeUrl = (eur?: number) => `https://paypal.me/${PAYPAL_ME}${eur ? `/${eur}EUR` : ''}`
 
 /** Social links shown in the top bar (leave empty to hide). */

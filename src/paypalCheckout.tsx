@@ -99,7 +99,7 @@ export function PaypalCheckout({ tokens, initial, onClose }: { tokens: number; i
   }
 
   const openPaypal = (amount: number) => (
-    api.isDemo && !PAYPAL_ME
+    api.isDemo
       ? <button type="button" className="btn btn-pp" onClick={() => { setStage('claim'); toast('Demo: no real PayPal. Simulate the payment below.') }}><PaypalIcon size={18} /> Open PayPal · {eur(amount)}</button>
       : <a className="btn btn-pp" href={paypalMeUrl(amount)} target="_blank" rel="noreferrer" onClick={() => setStage('claim')}><PaypalIcon size={18} /> Open PayPal · {eur(amount)}</a>
   )
