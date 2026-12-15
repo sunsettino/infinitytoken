@@ -2,7 +2,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from '../config'
 import type {
   GiftTarget, LeaderBoard, LeaderPeriod, LeaderRow, PlayerStats, SpinResult, WheelsToday, CreateMatchInput, Match, MatchFilter, MatchMessage, Me, Notification, Profile,
-  RegisterInput, Report, Team, TeamInvite, Transaction, CustomTitle, CryptoOrder, CryptoQuote, ReferralInfo, LiveStream, VipStatus, HomeStats, RecentWin, VipTier, PaypalClaim, PaypalOrder, AdminPaypalOrder, Withdrawal, AdminOverview, AdminUserDetail, AdminCryptoOrder, AdminLogRow,
+  RegisterInput, Report, Team, TeamInvite, Transaction, CustomTitle, CryptoOrder, CryptoQuote, ReferralInfo, LiveStream, VipStatus, PlayerHit, HomeStats, RecentWin, VipTier, PaypalClaim, PaypalOrder, AdminPaypalOrder, Withdrawal, AdminOverview, AdminUserDetail, AdminCryptoOrder, AdminLogRow,
   Perks, SnipeResult,
 } from '../types'
 import type { Backend } from './backend'
@@ -153,6 +153,18 @@ export class SupabaseBackend implements Backend {
     const { data, error } = await this.sb.from('twitch_live').select('user_id, login, title, viewers, started_at')
     if (error || !data) return {}
     return Object.fromEntries((data as Row[]).map((r) => [String(r.user_id), { login: String(r.login), title: (r.title as string) ?? null, viewers: r.viewers == null ? null : Number(r.viewers), started_at: (r.started_at as string) ?? null }])) as Record<string, LiveStream>
+  }
+  async searchPlayers(query: string) {
+    const q = query.trim()
+    if (q.length < 2) return []
+    const map = (r: Row): PlayerHit => ({ id: String(r.id), username: String(r.username), avatar: (r.avatar as string) ?? null, decoration: (r.decoration as string) ?? null, xp: Number(r.xp ?? 0), role: String(r.role ?? 'user') })
+    try {
+      return ((await this.rpcRead<Row[]>('search_players', { p_query: q })) ?? []).map(map)
+    } catch (e) {
+      // search_players not installed yet (migration 052): logged-in users can still use the gift search
+      if (!(await this.sb.auth.getSession()).data.session) throw e
+      return ((await this.rpcRead<Row[]>('gift_search', { p_item: '', p_query: q })) ?? []).map(map)
+    }
   }
   async homeStats() {
     const s = await this.rpcRead<Row>('home_stats')

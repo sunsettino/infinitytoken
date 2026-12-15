@@ -6,7 +6,7 @@
 import { EPIC_UNLINK_PRICE, MAX_ENTRY, MIN_ENTRY, MIN_WITHDRAW, PLATFORM_FEE, tipFee, XP_PLAY, XP_WIN, gameById, mapCode } from '../config'
 import type {
   CreateMatchInput, Match, MatchFilter, MatchMessage, MatchPlayer, Me, Notification, Profile,
-  RegisterInput, Report, Team, TeamInvite, Transaction, TxType, CustomTitle, CryptoOrder, CryptoPayment, CryptoQuote, ReferralInfo, LiveStream, VipStatus, VipTier, HomeStats, RecentWin, TopPlayer, PaypalClaim, PaypalOrder, AdminPaypalOrder, Withdrawal, AdminOverview, AdminUserDetail, AdminCryptoOrder, AdminLogRow,
+  RegisterInput, Report, Team, TeamInvite, Transaction, TxType, CustomTitle, CryptoOrder, CryptoPayment, CryptoQuote, ReferralInfo, LiveStream, VipStatus, VipTier, PlayerHit, HomeStats, RecentWin, TopPlayer, PaypalClaim, PaypalOrder, AdminPaypalOrder, Withdrawal, AdminOverview, AdminUserDetail, AdminCryptoOrder, AdminLogRow,
   Perks, SnipeResult,
 } from '../types'
 import { PERKS, RESETS, type PerkId, type ResetKind } from '../shop/perks'
@@ -318,6 +318,14 @@ export class LocalBackend implements Backend {
       }
     }
     return changed
+  }
+  async searchPlayers(query: string): Promise<PlayerHit[]> {
+    const q = query.trim().toLowerCase()
+    if (q.length < 2) return []
+    const rank = (n: string) => (n === q ? 0 : n.startsWith(q) ? 1 : 2)
+    return this.db.users.filter((u) => u.username.toLowerCase().includes(q))
+      .sort((a, b) => rank(a.username.toLowerCase()) - rank(b.username.toLowerCase()) || a.username.length - b.username.length || a.username.localeCompare(b.username))
+      .slice(0, 8).map((u) => ({ id: u.id, username: u.username, avatar: u.avatar ?? null, decoration: u.decoration ?? null, xp: u.xp, role: u.role }))
   }
   // ---------- home page (mirrors supabase/home.sql) ----------
   async homeStats(): Promise<HomeStats> {

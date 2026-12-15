@@ -115,6 +115,10 @@ Setup: esegui `supabase/migrations/049_tips.sql` nel SQL Editor.
 Hero con totale pagato ai vincitori, giocatori e partite; barra che scorre con le ultime vincite; finestra stile Mac con un match di esempio (tag VIP, VIP+, LIVE, MOD, OWNER); carte delle modalità con il #1 per vittorie; link Discord (`SOCIALS.discord` in `src/config.ts`).
 Setup: esegui `supabase/migrations/051_home.sql` (funzioni pubbliche in sola lettura `home_stats` e `recent_wins`).
 
+## Ricerca giocatori (barra in alto)
+Casella "Search players…" in alto a sinistra: da 2 lettere suggerisce fino a 8 giocatori (prima chi inizia con quelle lettere), clic o Invio apre il profilo. Su telefono è una lente che apre la casella.
+Setup: esegui `supabase/migrations/052_player_search.sql` (funzione pubblica `search_players`). Finché non la esegui, la ricerca funziona solo da loggati.
+
 ## Pannello staff (`/admin`)
 
 - **Admin**: panoramica, match (dispute e live, risoluzione con conferma), giocatori (scheda con transazioni).

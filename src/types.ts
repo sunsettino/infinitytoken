@@ -253,6 +253,7 @@ export interface SpinResult { item: string; result: 'won' | 'lost' | 'refund'; r
 export interface RecentWin { user_id: string; username: string; avatar: string | null; decoration: string | null; amount: number; mode: string; team_size: number; created_at: string }
 export interface TopPlayer { user_id: string; username: string; avatar: string | null; decoration: string | null; wins: number }
 export interface HomeStats { paid_out: number; players: number; matches: number; live: number; open: number; top_by_mode: Record<string, TopPlayer> }
+export interface PlayerHit { id: string; username: string; avatar: string | null; decoration: string | null; xp: number; role: string }
 export type VipTier = 'vip' | 'vip_plus'
 export interface VipStatus { tier: VipTier; expires_at: string; /** when the next monthly perks arrive */ next_grant_at?: string | null }
 export interface LiveStream { login: string; title: string | null; viewers: number | null; started_at: string | null }

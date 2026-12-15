@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { PlayerSearch } from './playerSearch'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { api } from './api'
 import { BACKGROUND, BRAND, DEMO_MODE, GAMES, PLATFORM_FEE, SOCIALS, gameById, sizeLabel } from './config'
@@ -274,6 +275,7 @@ export function Layout({ children }: { children: ReactNode }) {
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
             </button>
             <span className="topbar-logo"><Logo /></span>
+            <PlayerSearch />
             <div className="topbar-right">
               {socials.length > 0 && (
                 <span className="socials hide-sm">
