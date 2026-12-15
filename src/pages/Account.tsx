@@ -1,10 +1,11 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api } from '../api'
-import { Avatar, Empty, MatchCard, identityHidden } from '../components'
+import { Avatar, Empty, identityHidden } from '../components'
+import { MatchRow, rowResult, type RowResult } from '../matchRow'
 import { MIN_WITHDRAW } from '../config'
 import { ago, level, useAction, useAuth, useLive } from '../lib'
-import type { Profile as P, Transaction, Withdrawal } from '../types'
+import type { Match, Profile as P, Transaction, Withdrawal } from '../types'
 import { KindIcon, TX_META, txKind, txNote } from '../notify'
 import { TitleText, resolveTitle } from '../shop/title'
 import { LiveTag } from '../live'
@@ -84,6 +85,68 @@ function Pager({ page, pages, onPage }: { page: number; pages: number; onPage: (
         : <button key={n} className={`pg ${n === page ? 'on' : ''}`} aria-current={n === page ? 'page' : undefined} onClick={() => onPage(n)}>{n + 1}</button>)}
       <button className="pg" disabled={page === pages - 1} onClick={() => onPage(page + 1)} aria-label="Next page">›</button>
     </nav>
+  )
+}
+
+/** Profile match history: compact rows, filters, last 10 then pages of 25 (like the wallet history). */
+type HistFilter = 'all' | 'win' | 'loss' | 'cancel'
+function MatchHistory({ matches, userId, username }: { matches: Match[]; userId: string; username: string }) {
+  const [filter, setFilter] = useState<HistFilter>('all')
+  const [expanded, setExpanded] = useState(false)
+  const [page, setPage] = useState(0)
+  const top = useRef<HTMLDivElement>(null)
+  const sorted = [...matches].sort((a, b) => (b.completed_at ?? b.created_at).localeCompare(a.completed_at ?? a.created_at))
+  const results = new Map<string, RowResult>(sorted.map((m) => [m.id, rowResult(m, userId)]))
+  const count = (f: HistFilter) => (f === 'all' ? sorted.length : sorted.filter((m) => results.get(m.id) === f).length)
+  const list = filter === 'all' ? sorted : sorted.filter((m) => results.get(m.id) === filter)
+  const pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE))
+  const p = Math.min(page, pages - 1)
+  const rows = expanded ? list.slice(p * PAGE_SIZE, (p + 1) * PAGE_SIZE) : list.slice(0, PREVIEW)
+  const form = sorted.filter((m) => { const r = results.get(m.id); return r === 'win' || r === 'loss' }).slice(0, 10)
+  const go = (n: number) => { setPage(n); top.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }
+  const pick = (f: HistFilter) => { setFilter(f); setPage(0); setExpanded(false) }
+  const TABS: { id: HistFilter; label: string }[] = [{ id: 'all', label: 'All' }, { id: 'win', label: 'Won' }, { id: 'loss', label: 'Lost' }, { id: 'cancel', label: 'Cancelled' }]
+  return (
+    <section className="mh" ref={top}>
+      <div className="mh-head">
+        <h2 className="section-title">Match history</h2>
+        {form.length > 0 && (
+          <div className="mh-form" aria-label={`Last ${form.length} results`}>
+            <small className="muted">Form</small>
+            {[...form].reverse().map((m) => { const w = results.get(m.id) === 'win'; return <i key={m.id} className={w ? 'w' : 'l'} title={w ? 'Win' : 'Loss'}>{w ? 'W' : 'L'}</i> })}
+          </div>
+        )}
+      </div>
+      {sorted.length === 0 ? (
+        <div className="card mh-empty"><b>No matches yet</b><span className="muted small">{username}'s matches will show up here.</span></div>
+      ) : (
+        <>
+          <div className="seg mh-tabs" role="radiogroup" aria-label="Show">
+            {TABS.map((t) => (
+              <button key={t.id} role="radio" aria-checked={filter === t.id} className={filter === t.id ? 'on' : ''} onClick={() => pick(t.id)}>
+                {t.label} <span className="mh-count">{count(t.id)}</span>
+              </button>
+            ))}
+          </div>
+          {list.length === 0 ? <p className="muted small mh-none">Nothing here.</p> : (
+            <ul className="mh-list">{rows.map((m) => <li key={m.id}><MatchRow m={m} userId={userId} /></li>)}</ul>
+          )}
+          {(list.length > PREVIEW || expanded) && (
+            <div className="tx-foot">
+              {expanded && pages > 1 ? (
+                <>
+                  <small className="muted">{p * PAGE_SIZE + 1}–{Math.min(list.length, (p + 1) * PAGE_SIZE)} of {list.length}</small>
+                  <Pager page={p} pages={pages} onPage={go} />
+                </>
+              ) : <small className="muted">{expanded ? `All ${list.length}` : `Last ${Math.min(PREVIEW, list.length)} of ${list.length}`}</small>}
+              <button className="btn btn-ghost btn-sm" onClick={() => { setExpanded(!expanded); setPage(0); if (expanded) top.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}>
+                {expanded ? 'Show less' : 'View all'}
+              </button>
+            </div>
+          )}
+        </>
+      )}
+    </section>
   )
 }
 
@@ -203,8 +266,7 @@ export function Profile() {
         <div><small className="muted">Win rate</small><b>{total ? Math.round((p.wins / total) * 100) : 0}%</b></div>
         <div><small className="muted">Net earnings</small><b className={p.earnings >= 0 ? 'cash' : 'neg'}><Tok v={p.earnings} /></b></div>
       </div>
-      <h2 className="section-title">Match history</h2>
-      {matches.length ? <div className="grid-cards">{matches.map((m) => <MatchCard key={m.id} m={m} />)}</div> : <p className="muted">No matches yet.</p>}
+      <MatchHistory matches={matches} userId={p.id} username={p.username} />
     </>
   )
 }
