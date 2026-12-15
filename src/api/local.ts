@@ -48,7 +48,7 @@ interface DB {
   referral_rewards?: Record<string, number[]>
   free_spins?: Record<string, Record<string, number>>
   twitch_live?: Record<string, LiveStream>
-  vip_subs?: Record<string, VipStatus>
+  vip_subs?: Record<string, VipStatus & { granted_tier?: VipTier }>
 }
 type PPRow = { txn_id: string; amount: number; currency: string; ff: boolean; memo: string | null; email: string; paid_at: string
   state: 'unclaimed' | 'counted' | 'held'; rule: 'paid' | 'part' | 'extra' | null; order_id: string | null }
@@ -291,18 +291,36 @@ export class LocalBackend implements Backend {
   private vipAdd(userId: string, tier: VipTier, days: number) {
     const subs = (this.db.vip_subs ??= {}), cur = subs[userId], day = 86400_000, nowMs = Date.now()
     const left = cur && Date.parse(cur.expires_at) > nowMs ? Date.parse(cur.expires_at) - nowMs : 0
-    let until: number, newTier: VipTier = tier
-    if (!left) until = nowMs + days * day
-    else if (cur!.tier === tier) until = Date.parse(cur!.expires_at) + days * day
-    else if (tier === 'vip_plus') until = nowMs + days * day + left * (3 / 8) // upgrade keeps the value of the VIP days left
-    else { until = Date.parse(cur!.expires_at) + days * day * (3 / 8); newTier = 'vip_plus' } // VIP given during VIP+
-    subs[userId] = { tier: newTier, expires_at: new Date(until).toISOString() }
-    const p = this.perks(userId) // that month's perks, by the plan bought
-    p.snipes += tier === 'vip_plus' ? 10 : 5
-    if (tier === 'vip_plus') p.shields += 5
+    const p = this.perks(userId)
+    if (!left) { // a plan that starts now gives its first month of perks; then every 30 days (vipMonthly)
+      subs[userId] = { tier, expires_at: new Date(nowMs + days * day).toISOString(), next_grant_at: new Date(nowMs + 30 * day).toISOString(), granted_tier: tier }
+      p.snipes += tier === 'vip_plus' ? 10 : 5
+      if (tier === 'vip_plus') p.shields += 5
+    } else if (cur!.tier === tier) cur!.expires_at = new Date(Date.parse(cur!.expires_at) + days * day).toISOString()
+    else if (tier === 'vip_plus') { // upgrade keeps the value of the VIP days left and tops up this month to VIP+ perks
+      if ((cur!.granted_tier ?? 'vip') === 'vip') { p.snipes += 5; p.shields += 5 }
+      Object.assign(cur!, { tier: 'vip_plus', granted_tier: 'vip_plus', expires_at: new Date(nowMs + days * day + left * (3 / 8)).toISOString() })
+    } else cur!.expires_at = new Date(Date.parse(cur!.expires_at) + days * day * (3 / 8)).toISOString() // VIP given during VIP+
     return subs[userId]
   }
+  /** mirrors vip_monthly(): perks every 30 days while the plan is active */
+  private vipMonthly(): boolean {
+    const nowMs = Date.now()
+    let changed = false
+    for (const [userId, s] of Object.entries(this.db.vip_subs ?? {})) {
+      while (Date.parse(s.expires_at) > nowMs && s.next_grant_at && Date.parse(s.next_grant_at) <= nowMs) {
+        const p = this.perks(userId)
+        p.snipes += s.tier === 'vip_plus' ? 10 : 5
+        if (s.tier === 'vip_plus') p.shields += 5
+        s.next_grant_at = new Date(Date.parse(s.next_grant_at) + 30 * 86400_000).toISOString(); s.granted_tier = s.tier
+        this.notify(userId, s.tier === 'vip_plus' ? '👑 Your monthly VIP+ perks: +10 Snipes, +5 Streak Shields.' : '👑 Your monthly VIP perks: +5 Snipes.', '/shop?tab=upgrades')
+        changed = true
+      }
+    }
+    return changed
+  }
   async vipList() {
+    if (this.vipMonthly()) this.save() // save only when perks were given: saving reloads every live list
     return structuredClone(Object.fromEntries(Object.entries(this.db.vip_subs ?? {}).filter(([, s]) => Date.parse(s.expires_at) > Date.now())))
   }
   async buyVip(tier: VipTier) {
@@ -316,7 +334,7 @@ export class LocalBackend implements Backend {
     const name = tier === 'vip_plus' ? 'VIP+' : 'VIP'
     this.tx(me.id, -price, 'shop', null, `VIP: ${name}${cur === 'vip' && tier === 'vip_plus' ? ' upgrade' : cur === tier ? ' extended' : ''} (30 days)`)
     const out = this.vipAdd(me.id, tier, 30)
-    this.notify(me.id, `👑 ${name} is active until ${new Date(out.expires_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}. Your monthly perks were added.`, '/shop?vip=1')
+    this.notify(me.id, `👑 ${name} is active until ${new Date(out.expires_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}.${cur ? '' : ' Your first monthly perks were added.'}`, '/shop?vip=1')
     this.save()
     return structuredClone(out)
   }
@@ -331,7 +349,7 @@ export class LocalBackend implements Backend {
     const name = tier === 'vip_plus' ? 'VIP+' : 'VIP'
     this.tx(me.id, -price, 'shop', null, `VIP: Gift ${name} to ${to.username} (30 days)`)
     const out = this.vipAdd(to.id, tier, 30)
-    this.notify(to.id, `👑 ${me.username} gifted you ${name}! Active until ${new Date(out.expires_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}, monthly perks added.`, '/shop?vip=1')
+    this.notify(to.id, `👑 ${me.username} gifted you ${name}! Active until ${new Date(out.expires_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}.`, '/shop?vip=1')
     this.save()
   }
   async linkEpic(): Promise<string> { return fail('Epic Games linking works only on the live site (not in demo mode).') }

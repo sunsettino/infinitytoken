@@ -113,7 +113,7 @@ export function VipModal({ onClose }: { onClose: () => void }) {
   }, [onClose])
   const buy = useCallback((p: Plan) => {
     if (!agree) { setNudge(true); return }
-    run(async () => { const r = await api.buyVip(p.tier); reload(); refresh(); return r }, `👑 ${vipLabel(p.tier)} is active. Your monthly perks were added.`)
+    run(async () => { const r = await api.buyVip(p.tier); reload(); refresh(); return r }, mine ? `👑 ${vipLabel(p.tier)}: 30 more days added` : `👑 ${vipLabel(p.tier)} is active. Your first monthly perks were added.`)
   }, [agree, run, reload, refresh])
   const gift = useCallback((tier: VipTier, to: GiftTarget) => {
     if (!agree) { setNudge(true); return }
@@ -133,10 +133,10 @@ export function VipModal({ onClose }: { onClose: () => void }) {
         <button className="icon-btn vip-close" onClick={onClose} aria-label="Close">✕</button>
         <header className="vip-head">
           <h2>VIP <span>Membership</span></h2>
-          <p className="muted">Monthly Snipes, lower tip fees and a tag next to your name. Each purchase lasts 30 days and doesn't renew by itself.</p>
+          <p className="muted">Monthly Snipes, lower tip fees and a tag next to your name. Each purchase adds 30 days and doesn't renew by itself. Perks arrive when your plan starts, then every 30 days while it's active.</p>
           {mine && (
             <p className={`vip-status ${mine.tier === 'vip_plus' ? 'plus' : ''}`}>
-              <img src={crownUrl(mine.tier)} alt="" aria-hidden="true" /> {vipLabel(mine.tier)} active · {daysLeft(mine.expires_at)} days left (ends {endDate(mine.expires_at)})
+              <img src={crownUrl(mine.tier)} alt="" aria-hidden="true" /> {vipLabel(mine.tier)} active · {daysLeft(mine.expires_at)} days left (ends {endDate(mine.expires_at)}){mine.next_grant_at && Date.parse(mine.next_grant_at) < Date.parse(mine.expires_at) ? ` · next perks in ${daysLeft(mine.next_grant_at)} days` : ''}
             </p>
           )}
         </header>

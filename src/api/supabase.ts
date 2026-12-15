@@ -155,9 +155,9 @@ export class SupabaseBackend implements Backend {
     return Object.fromEntries((data as Row[]).map((r) => [String(r.user_id), { login: String(r.login), title: (r.title as string) ?? null, viewers: r.viewers == null ? null : Number(r.viewers), started_at: (r.started_at as string) ?? null }])) as Record<string, LiveStream>
   }
   async vipList() {
-    const { data, error } = await this.sb.from('vip_subs').select('user_id, tier, expires_at').gt('expires_at', new Date().toISOString())
+    const { data, error } = await this.sb.from('vip_subs').select('user_id, tier, expires_at, next_grant_at').gt('expires_at', new Date().toISOString())
     if (error || !data) return {}
-    return Object.fromEntries((data as Row[]).map((r) => [String(r.user_id), { tier: r.tier as VipTier, expires_at: String(r.expires_at) }])) as Record<string, VipStatus>
+    return Object.fromEntries((data as Row[]).map((r) => [String(r.user_id), { tier: r.tier as VipTier, expires_at: String(r.expires_at), next_grant_at: (r.next_grant_at as string) ?? null }])) as Record<string, VipStatus>
   }
   async buyVip(tier: VipTier) { return (await this.rpc<VipStatus>('buy_vip', { p_tier: tier })) }
   async giftVip(tier: VipTier, toUserId: string) { await this.rpc('gift_vip', { p_tier: tier, p_to: toUserId }) }
