@@ -250,6 +250,9 @@ export interface WheelSlotRow { item: string; weight: number }
 export interface WheelsToday { day: string; slots: Record<string, WheelSlotRow[]> }
 export interface SpinResult { item: string; result: 'won' | 'lost' | 'refund'; refund: number; /** a free spin was used */ free?: boolean }
 /** someone streaming on Twitch right now (shown as a red LIVE tag) */
+export interface RecentWin { user_id: string; username: string; avatar: string | null; decoration: string | null; amount: number; mode: string; team_size: number; created_at: string }
+export interface TopPlayer { user_id: string; username: string; avatar: string | null; decoration: string | null; wins: number }
+export interface HomeStats { paid_out: number; players: number; matches: number; live: number; open: number; top_by_mode: Record<string, TopPlayer> }
 export type VipTier = 'vip' | 'vip_plus'
 export interface VipStatus { tier: VipTier; expires_at: string; /** when the next monthly perks arrive */ next_grant_at?: string | null }
 export interface LiveStream { login: string; title: string | null; viewers: number | null; started_at: string | null }

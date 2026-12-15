@@ -1,6 +1,6 @@
 import type {
   GiftTarget, LeaderBoard, LeaderPeriod, LeaderRow, PlayerStats, SpinResult, WheelsToday, CreateMatchInput, Match, MatchFilter, MatchMessage, Me, Notification, Profile,
-  RegisterInput, Report, Team, TeamInvite, Transaction, CustomTitle, CryptoOrder, CryptoQuote, ReferralInfo, LiveStream, VipStatus, VipTier, PaypalClaim, PaypalOrder, AdminPaypalOrder, Withdrawal, AdminOverview, AdminUserDetail, AdminCryptoOrder, AdminLogRow,
+  RegisterInput, Report, Team, TeamInvite, Transaction, CustomTitle, CryptoOrder, CryptoQuote, ReferralInfo, LiveStream, VipStatus, HomeStats, RecentWin, VipTier, PaypalClaim, PaypalOrder, AdminPaypalOrder, Withdrawal, AdminOverview, AdminUserDetail, AdminCryptoOrder, AdminLogRow,
   Perks, SnipeResult,
 } from '../types'
 import type { PerkId, ResetKind } from '../shop/perks'
@@ -29,6 +29,10 @@ export interface Backend {
   unlinkTwitch(): Promise<void>
   /** who is live on Twitch right now, by ClutchVS user id (refreshed every minute by the server) */
   liveStreamers(): Promise<Record<string, LiveStream>>
+  /** home page: totals and the #1 player of each mode (public) */
+  homeStats(): Promise<HomeStats>
+  /** latest prizes paid, newest first (public; the scrolling winners bar) */
+  recentWins(limit?: number): Promise<RecentWin[]>
   /** players with an active VIP / VIP+ plan (public, for the tags) */
   vipList(): Promise<Record<string, VipStatus>>
   /** buys 30 days of a plan (extends, or upgrades VIP -> VIP+) and adds that month's perks */

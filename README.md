@@ -111,6 +111,10 @@ Setup: esegui `supabase/migrations/049_tips.sql` nel SQL Editor.
 - Referral: 10 amici = 30 giorni di VIP.
 - Setup: esegui `supabase/migrations/050_vip.sql` (dopo 049_tips.sql). Corone in `public/vip/`.
 
+## Home page
+Hero con totale pagato ai vincitori, giocatori e partite; barra che scorre con le ultime vincite; finestra stile Mac con un match di esempio (tag VIP, VIP+, LIVE, MOD, OWNER); carte delle modalità con il #1 per vittorie; link Discord (`SOCIALS.discord` in `src/config.ts`).
+Setup: esegui `supabase/migrations/051_home.sql` (funzioni pubbliche in sola lettura `home_stats` e `recent_wins`).
+
 ## Pannello staff (`/admin`)
 
 - **Admin**: panoramica, match (dispute e live, risoluzione con conferma), giocatori (scheda con transazioni).

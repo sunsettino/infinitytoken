@@ -163,7 +163,9 @@ export function CreateMatch() {
   const { me } = useAuth()
   const nav = useNavigate()
   const game = gameById('fortnite')
-  const [f, setF] = useState({ mode: game.modes[0], team_size: 1, region: me?.region || 'EU', platform: 'Any', first_to: 5, entry: '5', notes: '' })
+  const [params] = useSearchParams()
+  const wanted = params.get('mode') // from the mode cards on the home page
+  const [f, setF] = useState({ mode: wanted && mapCode(wanted, 1) ? wanted : game.modes[0], team_size: 1, region: me?.region || 'EU', platform: 'Any', first_to: 5, entry: '5', notes: '' })
   const [teamId, setTeamId] = useState<string | null>(null)
   const [roster, setRoster] = useState<string[]>([])
   const [cover, setCover] = useState<CoverMap>({})

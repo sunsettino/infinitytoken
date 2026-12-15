@@ -5,7 +5,7 @@ import { useId } from 'react'
  * Unknown modes get a generic trophy tile.
  */
 type Palette = { a: string; b: string; glow: string }
-const PAL: Record<string, Palette> = {
+export const MODE_PALETTE: Record<string, Palette> = {
   'Box Fight': { a: '#ffb547', b: '#ff7a3d', glow: '#ffb54755' },
   'Build Fight': { a: '#5fb4ff', b: '#3a6dff', glow: '#5fb4ff55' },
   'Zone Wars': { a: '#c08bff', b: '#7c5cff', glow: '#b06bff55' },
@@ -16,7 +16,7 @@ const DEFAULT: Palette = { a: '#c6ff3d', b: '#7ccf1f', glow: '#c6ff3d44' }
 
 export function ModeArt({ mode, size = 72 }: { mode: string; size?: number }) {
   const uid = useId().replace(/:/g, '')
-  const p = PAL[mode] ?? DEFAULT
+  const p = MODE_PALETTE[mode] ?? DEFAULT
   const g = `ma${uid}`
   // isometric helpers: top face / left face / right face of a block at (x, y) with width w and height h
   const top = (x: number, y: number, w: number) => `M${x} ${y} l${w} ${-w / 2} l${w} ${w / 2} l${-w} ${w / 2}z`

@@ -2,7 +2,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from '../config'
 import type {
   GiftTarget, LeaderBoard, LeaderPeriod, LeaderRow, PlayerStats, SpinResult, WheelsToday, CreateMatchInput, Match, MatchFilter, MatchMessage, Me, Notification, Profile,
-  RegisterInput, Report, Team, TeamInvite, Transaction, CustomTitle, CryptoOrder, CryptoQuote, ReferralInfo, LiveStream, VipStatus, VipTier, PaypalClaim, PaypalOrder, AdminPaypalOrder, Withdrawal, AdminOverview, AdminUserDetail, AdminCryptoOrder, AdminLogRow,
+  RegisterInput, Report, Team, TeamInvite, Transaction, CustomTitle, CryptoOrder, CryptoQuote, ReferralInfo, LiveStream, VipStatus, HomeStats, RecentWin, VipTier, PaypalClaim, PaypalOrder, AdminPaypalOrder, Withdrawal, AdminOverview, AdminUserDetail, AdminCryptoOrder, AdminLogRow,
   Perks, SnipeResult,
 } from '../types'
 import type { Backend } from './backend'
@@ -153,6 +153,19 @@ export class SupabaseBackend implements Backend {
     const { data, error } = await this.sb.from('twitch_live').select('user_id, login, title, viewers, started_at')
     if (error || !data) return {}
     return Object.fromEntries((data as Row[]).map((r) => [String(r.user_id), { login: String(r.login), title: (r.title as string) ?? null, viewers: r.viewers == null ? null : Number(r.viewers), started_at: (r.started_at as string) ?? null }])) as Record<string, LiveStream>
+  }
+  async homeStats() {
+    const s = await this.rpcRead<Row>('home_stats')
+    const top = (s.top_by_mode ?? {}) as Record<string, Row>
+    return {
+      paid_out: Number(s.paid_out ?? 0), players: Number(s.players ?? 0), matches: Number(s.matches ?? 0), live: Number(s.live ?? 0), open: Number(s.open ?? 0),
+      top_by_mode: Object.fromEntries(Object.entries(top).map(([k, v]) => [k, { user_id: String(v.user_id), username: String(v.username), avatar: (v.avatar as string) ?? null, decoration: (v.decoration as string) ?? null, wins: Number(v.wins) }])),
+    } as HomeStats
+  }
+  async recentWins(limit = 20) {
+    const rows = await this.rpcRead<Row[]>('recent_wins', { p_limit: limit })
+    return (rows ?? []).map((r) => ({ user_id: String(r.user_id), username: String(r.username), avatar: (r.avatar as string) ?? null, decoration: (r.decoration as string) ?? null,
+      amount: Number(r.amount), mode: String(r.mode), team_size: Number(r.team_size), created_at: String(r.created_at) })) as RecentWin[]
   }
   async vipList() {
     const { data, error } = await this.sb.from('vip_subs').select('user_id, tier, expires_at, next_grant_at').gt('expires_at', new Date().toISOString())

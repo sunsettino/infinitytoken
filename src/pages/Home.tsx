@@ -1,90 +1,202 @@
+import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
-import { MatchCard } from '../components'
-import { BRAND, GAMES, PLATFORM_FEE } from '../config'
-import { useAuth, useLive } from '../lib'
+import { Avatar, MatchCard } from '../components'
+import { BRAND, MIN_ENTRY, PLATFORM_FEE, SOCIALS, gameById, mapCode, sizeLabel } from '../config'
+import { ago, useAuth, useLive } from '../lib'
 import { LoginButton } from '../loginModal'
-import { Tok } from '../token'
+import { MODE_PALETTE, ModeArt } from '../modeArt'
+import { Tok, TokenIcon, tok } from '../token'
+import type { HomeStats, RecentWin } from '../types'
+import { VipName, crownUrl } from '../vip'
+
+const EMPTY: HomeStats = { paid_out: 0, players: 0, matches: 0, live: 0, open: 0, top_by_mode: {} }
+const n = (v: number) => v.toLocaleString('en-US')
+const Arrow = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
 
 export default function Home() {
   const { me } = useAuth()
+  const { data: stats } = useLive(() => api.homeStats(), [], EMPTY)
+  const { data: wins } = useLive(() => api.recentWins(20), [], [] as RecentWin[])
   const { data: open } = useLive(() => api.listMatches({ status: 'open' }), [], [])
-  const { data: top } = useLive(() => api.leaderboard('earnings'), [], [])
+  const modes = gameById('fortnite').modes
+  const winnersShare = Math.round((1 - PLATFORM_FEE) * 100)
+  const play = (label: string, next = '/matches', cls = 'btn btn-primary btn-lg home-cta') =>
+    me ? <Link to={next} className={cls}>{label} <Arrow /></Link> : <LoginButton next={next} className={cls}>{label} <Arrow /></LoginButton>
+
   return (
-    <>
-      <section className="hero">
-        <div className="hero-text">
+    <div className="home">
+      {/* ---------- hero ---------- */}
+      <section className="home-hero">
+        <div className="home-hero-text">
           <p className="eyebrow">Fortnite wagers · 1v1 to 4v4</p>
-          <h1>Your skill.<br /><span className="cash">Your payout.</span></h1>
-          <p className="lead">
-            Challenge players and squads in Box Fights, Zone Wars and Realistics. Entry fees are held in escrow,
-            the winner takes the pot. No luck, just clutch.
-          </p>
-          <div className="row gap">
-            <Link to="/matches" className="btn btn-primary btn-lg">Find a match</Link>
-            {!me && <LoginButton next="/matches" className="btn btn-ghost btn-lg">Create account</LoginButton>}
-            {me && <Link to="/create" className="btn btn-ghost btn-lg">Create match</Link>}
+          <h1>Your skill.<br /><span>Your payout.</span></h1>
+          <p className="lead">Box Fights, Zone Wars, Realistics and Build Fights for real tokens. Entries are held in escrow and the winner is paid the moment the match ends.</p>
+          <div className="home-hero-cta">
+            {play('Find a match')}
+            {me ? <Link to="/create" className="btn btn-ghost btn-lg">Create match</Link> : <a href={SOCIALS.discord} target="_blank" rel="noreferrer" className="btn btn-ghost btn-lg">Join the Discord</a>}
           </div>
+          <p className="home-fine">Entry from <b>{tok(MIN_ENTRY)} tokens</b> · <b>{winnersShare}%</b> of the pot to winners · Paid instantly</p>
         </div>
-        <div className="hero-stats">
-          <div className="stat"><b>{open.length}</b><span>open matches</span></div>
-          <div className="stat"><b>{Math.round((1 - PLATFORM_FEE) * 100)}%</b><span>of the pot to winners</span></div>
-          <div className="stat"><b>1v1–4v4</b><span>solo or with your team</span></div>
+
+        <div className="home-prize">
+          <div className="home-prize-art" aria-hidden="true">
+            <span className="hp-glow" />
+            <TokenIcon size={118} className="hp-coin" />
+            <i className="hp-spark s1" /><i className="hp-spark s2" /><i className="hp-spark s3" />
+          </div>
+          <small className="home-prize-label">Paid to winners</small>
+          <b className="home-prize-amount"><TokenIcon size={40} /> {n(Math.floor(stats.paid_out / 100))}</b>
+          <div className="home-prize-stats">
+            <div><b>{n(stats.players)}</b><small>Players</small></div>
+            <div><b>{n(stats.matches)}</b><small>Matches played</small></div>
+          </div>
+          <p className="home-prize-live"><i aria-hidden="true" /> <b>{stats.live}</b> live {stats.live === 1 ? 'match' : 'matches'} · <b>{stats.open}</b> open</p>
         </div>
       </section>
 
-      <section className="section">
-        <h2 className="section-title">How it works</h2>
-        <ol className="steps">
-          <li><b>1. Create or join</b><span>Pick mode, region, first-to and entry fee — or accept an open challenge.</span></li>
-          <li><b>2. Funds go to escrow</b><span>Every player's entry is locked the moment the match is created or accepted.</span></li>
-          <li><b>3. Play in Fortnite</b><span>The host shares a private lobby / map code in the match chat. Play the first-to.</span></li>
-          <li><b>4. Report & get paid</b><span>Both teams report. Winner gets the pot instantly. Disputes go to staff with proof.</span></li>
-        </ol>
+      {/* ---------- latest winners (scrolling) ---------- */}
+      {wins.length > 0 && <WinnersBar wins={wins} />}
+
+      {/* ---------- the match room, as a mock window ---------- */}
+      <section className="home-block">
+        <h2 className="home-h2">Queue. Play. Win.</h2>
+        <p className="home-sub">Every match has its own room: both rosters, the map code, a live chat with staff, and the payout the moment it ends.</p>
+        <MatchWindow />
       </section>
 
-      <section className="section">
-        <div className="section-head">
-          <h2 className="section-title">Open matches</h2>
-          <Link to="/matches" className="link">View all →</Link>
+      {/* ---------- modes ---------- */}
+      <section className="home-block">
+        <h2 className="home-h2">Choose your mode.</h2>
+        <div className="home-modes">
+          {modes.map((m) => {
+            const pal = MODE_PALETTE[m] ?? { a: '#c6ff3d', b: '#7ccf1f', glow: '#c6ff3d44' }
+            const top = stats.top_by_mode[m]
+            return (
+              <Link key={m} to={`/create?mode=${encodeURIComponent(m)}`} className="home-mode" style={{ ['--ma' as string]: pal.a, ['--mb' as string]: pal.b }}>
+                <div className="home-mode-head"><b>{m}</b><small>Map {mapCode(m, 1) || mapCode(m, 2)}</small></div>
+                <div className="home-mode-art"><ModeArt mode={m} size={150} /></div>
+                <div className="home-mode-foot">
+                  {top ? (
+                    <>
+                      <Avatar name={top.username} size={30} avatar={top.avatar} decoration={top.decoration} />
+                      <div className="grow"><b>#1 <VipName userId={top.user_id}>{top.username}</VipName></b><small>{top.wins} {top.wins === 1 ? 'win' : 'wins'}</small></div>
+                    </>
+                  ) : <b className="grow">Play now</b>}
+                  <Arrow />
+                </div>
+              </Link>
+            )
+          })}
         </div>
-        <div className="grid-cards">
-          {open.slice(0, 6).map((m) => <MatchCard key={m.id} m={m} />)}
-        </div>
-        {open.length === 0 && <p className="muted">No open matches right now. <Link to="/create" className="link">Create the first one.</Link></p>}
       </section>
 
-      <section className="section two-col">
-        <div>
-          <h2 className="section-title">Games</h2>
-          <div className="games">
-            {GAMES.map((g) => (
-              <div key={g.id} className={`game-tile ${g.available ? '' : 'soon'}`} style={{ ['--game' as string]: g.accent }}>
-                <span className="game-short">{g.short}</span>
-                <span>{g.name}</span>
-                <small>{g.available ? 'Live' : 'Coming soon'}</small>
+      {/* ---------- open matches ---------- */}
+      {open.length > 0 && (
+        <section className="home-block">
+          <div className="section-head">
+            <h2 className="section-title">Open right now</h2>
+            <Link to="/matches" className="link">View all →</Link>
+          </div>
+          <div className="grid-cards">{open.slice(0, 3).map((m) => <MatchCard key={m.id} m={m} />)}</div>
+        </section>
+      )}
+
+      {/* ---------- final call ---------- */}
+      <section className="home-final">
+        <h2>Your first win<br />is waiting.</h2>
+        <p className="home-steps"><span>Sign up</span><Arrow /><span>Link Epic Games</span><Arrow /><span>Find a match</span></p>
+        {play('Find a match')}
+        <a href={SOCIALS.discord} target="_blank" rel="noreferrer" className="home-discord">Need a team? Join the {BRAND.name} Discord <Arrow /></a>
+      </section>
+    </div>
+  )
+}
+
+/** latest prizes, scrolling sideways forever (pauses on hover) */
+function WinnersBar({ wins }: { wins: RecentWin[] }) {
+  const items = wins.length < 8 ? [...wins, ...wins, ...wins] : wins // short lists: repeat so the bar is always full
+  const row = (key: string, hidden = false) => (
+    <div className="wb-row" aria-hidden={hidden || undefined} key={key}>
+      {items.map((w, i) => (
+        <Link key={`${key}${i}`} to={`/u/${w.username}`} className="wb-item" tabIndex={hidden ? -1 : undefined}>
+          <Avatar name={w.username} size={26} avatar={w.avatar} decoration={w.decoration} />
+          <b><VipName userId={w.user_id}>{w.username}</VipName></b>
+          <span className="muted">won {w.mode} {sizeLabel(w.team_size)}</span>
+          <b className="cash"><Tok v={w.amount} signed size={13} /></b>
+          <small className="muted">{ago(w.created_at)}</small>
+        </Link>
+      ))}
+    </div>
+  )
+  return (
+    <section className="winners-bar" aria-label="Latest winners" style={{ ['--wb-dur' as string]: `${Math.max(30, items.length * 4)}s` }}>
+      <div className="wb-track">{row('a')}{row('b', true)}</div>
+    </section>
+  )
+}
+
+/* ---------- mock match room (static example, not real players) ---------- */
+type MockPlayer = { name: string; epic: string; avatar: string; tag?: ReactNode; gold?: boolean }
+const TAG = {
+  vip: <span className="vip-tag sm"><img src={crownUrl('vip')} alt="" />VIP</span>,
+  vipPlus: <span className="vip-tag plus sm"><img src={crownUrl('vip_plus')} alt="" />VIP+</span>,
+  live: <span className="live-tag sm"><i />LIVE</span>,
+}
+const TEAMS: { name: string; side: string; score: string; won: boolean; host?: boolean; players: MockPlayer[] }[] = [
+  { name: 'night owls', side: 'Side 2', score: '3-1', won: true, players: [
+    { name: 'zenpiece', epic: 'zen piece ttv', avatar: 'av_lorelei_10', tag: TAG.vipPlus, gold: true },
+    { name: 'kyroedits', epic: 'Kyro 1x', avatar: 'av_thumbs_7', tag: TAG.vip },
+  ] },
+  { name: 'storm kings', side: 'Side 1', score: '1-3', won: false, host: true, players: [
+    { name: 'lowground', epic: 'LowGround', avatar: 'av_lorelei_4', tag: TAG.live },
+    { name: 'mintyboxer', epic: 'minty', avatar: 'av_thumbs_2' },
+  ] },
+]
+const ChartIcon = () => <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>
+const CopyIcon = () => <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15V5a2 2 0 0 1 2-2h10" /></svg>
+
+function MatchWindow() {
+  return (
+    <div className="mw" role="img" aria-label="Example of a ClutchVS match room: match complete, two teams, and the match chat with VIP, VIP+, MOD and OWNER tags">
+      <div className="mw-bar"><i /><i /><i /><span>{BRAND.domain}/match</span></div>
+      <div className="mw-body">
+        <div className="mw-main">
+          <div className="mw-done"><span>✓</span>Match complete</div>
+          <div className="mw-teams">
+            {TEAMS.map((t) => (
+              <div key={t.name} className="mw-team">
+                <div className="mw-team-head">
+                  <b>{t.name}</b><small>({t.side})</small><span className="mw-score">{t.score}</span>
+                  {t.host && <span className="host-badge">Host</span>}
+                  <span className={`mw-res ${t.won ? 'w' : 'l'}`}>{t.won ? '✓' : '✕'}</span>
+                </div>
+                {t.players.map((p) => (
+                  <div key={p.name} className="mw-player">
+                    <Avatar name={p.name} size={40} avatar={p.avatar} />
+                    <div>
+                      <div className="mw-pname"><b className={p.gold ? 'vip-name' : ''}>{p.name}</b>{p.tag}<span className="mw-ico"><ChartIcon /></span></div>
+                      <small className="muted">{p.epic} <CopyIcon /></small>
+                    </div>
+                  </div>
+                ))}
               </div>
             ))}
           </div>
         </div>
-        <div>
-          <div className="section-head">
-            <h2 className="section-title">Top earners</h2>
-            <Link to="/leaderboard" className="link">Leaderboard →</Link>
-          </div>
-          <ol className="mini-board">
-            {top.slice(0, 5).map((p, i) => (
-              <li key={p.id}><span className="rank">#{i + 1}</span><Link to={`/u/${p.username}`}>{p.username}</Link><b className="cash"><Tok v={p.earnings} /></b></li>
-            ))}
-          </ol>
+        <div className="mw-chat">
+          <p className="mw-help"><b>Join our Discord</b> if you need support.</p>
+          <p className="mw-date"><span>Today</span></p>
+          <p className="mw-sys"><time>21:16</time> All players are ready, the match has started. Good luck!</p>
+          <p className="mw-sys"><time>21:28</time> night owls reported a win.</p>
+          <div className="mw-msg"><Avatar name="zenpiece" size={28} avatar="av_lorelei_10" /><div><div><b className="vip-name">zenpiece</b>{TAG.vipPlus}<time>21:28</time></div><span>gg 🔥</span></div></div>
+          <div className="mw-msg"><Avatar name="kyroedits" size={28} avatar="av_thumbs_7" /><div><div><b>kyroedits</b>{TAG.vip}<time>21:28</time></div><span>clean 3-1</span></div></div>
+          <p className="mw-sys"><time>21:29</time> storm kings reported a loss.</p>
+          <div className="mw-msg"><Avatar name="ref" size={28} avatar="av_lorelei_7" /><div><div><span className="chip-tag tag-mod">MOD</span><b>refwatch</b><time>21:29</time></div><span>Score confirmed, GG both teams</span></div></div>
+          <p className="mw-sys win"><time>21:29</time> night owls won the match! <Tok v={1800} signed size={12} /> paid out</p>
+          <div className="mw-msg"><Avatar name="clutchvs" size={28} avatar="av_lorelei_1" /><div><div><span className="chip-tag tag-owner">OWNER</span><b>clutchvs</b><time>21:30</time></div><span>Congrats night owls 🏆</span></div></div>
         </div>
-      </section>
-
-      <section className="section cta">
-        <h2>Ready to prove it?</h2>
-        <p className="muted">Join {BRAND.name}, link your Epic name, and queue your first match in under a minute.</p>
-        {me ? <Link to="/matches" className="btn btn-primary btn-lg">Go to matches</Link> : <LoginButton next="/matches" className="btn btn-primary btn-lg">Sign up free</LoginButton>}
-      </section>
-    </>
+      </div>
+    </div>
   )
 }

@@ -6,7 +6,7 @@
 import { EPIC_UNLINK_PRICE, MAX_ENTRY, MIN_ENTRY, MIN_WITHDRAW, PLATFORM_FEE, tipFee, XP_PLAY, XP_WIN, gameById, mapCode } from '../config'
 import type {
   CreateMatchInput, Match, MatchFilter, MatchMessage, MatchPlayer, Me, Notification, Profile,
-  RegisterInput, Report, Team, TeamInvite, Transaction, TxType, CustomTitle, CryptoOrder, CryptoPayment, CryptoQuote, ReferralInfo, LiveStream, VipStatus, VipTier, PaypalClaim, PaypalOrder, AdminPaypalOrder, Withdrawal, AdminOverview, AdminUserDetail, AdminCryptoOrder, AdminLogRow,
+  RegisterInput, Report, Team, TeamInvite, Transaction, TxType, CustomTitle, CryptoOrder, CryptoPayment, CryptoQuote, ReferralInfo, LiveStream, VipStatus, VipTier, HomeStats, RecentWin, TopPlayer, PaypalClaim, PaypalOrder, AdminPaypalOrder, Withdrawal, AdminOverview, AdminUserDetail, AdminCryptoOrder, AdminLogRow,
   Perks, SnipeResult,
 } from '../types'
 import { PERKS, RESETS, type PerkId, type ResetKind } from '../shop/perks'
@@ -318,6 +318,43 @@ export class LocalBackend implements Backend {
       }
     }
     return changed
+  }
+  // ---------- home page (mirrors supabase/home.sql) ----------
+  async homeStats(): Promise<HomeStats> {
+    const done = this.db.matches.filter((m) => m.status === 'completed')
+    const wins = new Map<string, Map<string, number>>() // mode -> user -> wins
+    for (const m of done) for (const p of this.db.match_players.filter((x) => x.match_id === m.id && x.side === m.winner_side)) {
+      const byUser = wins.get(m.mode) ?? new Map(); byUser.set(p.user_id, (byUser.get(p.user_id) ?? 0) + 1); wins.set(m.mode, byUser)
+    }
+    const top: Record<string, TopPlayer> = {}
+    for (const [mode, byUser] of wins) {
+      const [uid, n] = [...byUser].sort((a, b) => b[1] - a[1])[0]
+      const u = this.user(uid)
+      top[mode] = { user_id: u.id, username: u.username, avatar: u.avatar ?? null, decoration: u.decoration ?? null, wins: n }
+    }
+    if (!Object.keys(top).length) { // demo with no finished matches yet: show the bots' records instead
+      const modes = gameById('fortnite').modes
+      ;[...this.db.users].sort((a, b) => b.wins - a.wins).slice(0, modes.length).forEach((u, i) => { top[modes[i]] = { user_id: u.id, username: u.username, avatar: u.avatar ?? null, decoration: u.decoration ?? null, wins: u.wins } })
+    }
+    const real = this.db.transactions.filter((t) => t.type === 'payout').reduce((a, t) => a + t.amount, 0)
+    return {
+      paid_out: real || 1_284_350, players: this.db.users.length, matches: done.length || this.db.users.reduce((a, u) => a + u.wins, 0),
+      live: this.db.matches.filter((m) => m.status === 'in_progress' || m.status === 'disputed').length, open: this.db.matches.filter((m) => m.status === 'open').length, top_by_mode: top,
+    }
+  }
+  async recentWins(limit = 20): Promise<RecentWin[]> {
+    const real = this.db.transactions.filter((t) => t.type === 'payout' && this.finished(t.match_id)).sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, limit).map((t) => {
+      const m = this.db.matches.find((x) => x.id === t.match_id)!, u = this.user(t.user_id)
+      return { user_id: u.id, username: u.username, avatar: u.avatar ?? null, decoration: u.decoration ?? null, amount: t.amount, mode: m.mode, team_size: m.team_size, created_at: t.created_at }
+    })
+    if (real.length) return real
+    // demo with no finished matches yet: sample wins from the bots so the bar isn't empty
+    const modes = gameById('fortnite').modes, bots = this.db.users.slice(0, 12)
+    return bots.map((u, i) => {
+      const size = [1, 1, 2, 1, 3, 1, 2, 4][i % 8], fee = [100, 200, 500, 100, 300, 1000, 200, 500][i % 8]
+      return { user_id: u.id, username: u.username, avatar: u.avatar ?? null, decoration: u.decoration ?? null, amount: Math.round(fee * 2 * (1 - PLATFORM_FEE)), mode: modes[i % modes.length], team_size: size,
+        created_at: new Date(Date.now() - (i * 7 + 1) * 60_000).toISOString() }
+    })
   }
   async vipList() {
     if (this.vipMonthly()) this.save() // save only when perks were given: saving reloads every live list
