@@ -5,10 +5,12 @@ import { LiveTag } from './live'
 import { VipName, VipTag } from './vip'
 import { Avatar } from './components'
 import { EpicLogo } from './epic'
-import { level, useLive, useToast } from './lib'
+import { level, prizeFor, useLive, useToast } from './lib'
+import { PLATFORM_FEE, sizeLabel } from './config'
+import { ModeArt } from './modeArt'
 import { DiscordIcon } from './loginModal'
 import { TitleText, resolveTitle } from './shop/title'
-import type { LeaderPeriod, PlayerStats } from './types'
+import type { LeaderPeriod, Match, PlayerStats } from './types'
 import { Select } from './ui/Select'
 import { Tok } from './token'
 import { TipButton } from './tip'
@@ -24,6 +26,7 @@ export function PlayerCard({ userId, rank, rankLabel, rankValue, onClose }: {
   userId: string; rank?: number; rankLabel?: string; rankValue?: ReactNode; onClose: () => void
 }) {
   const [period, setPeriod] = useState<LeaderPeriod>('all')
+  const [showMatches, setShowMatches] = useState(false)
   const toast = useToast()
   const { data: s, loading, error } = useLive(() => api.playerStats(userId, period), [userId, period], null as PlayerStats | null)
   useEffect(() => {
@@ -90,6 +93,8 @@ export function PlayerCard({ userId, rank, rankLabel, rankValue, onClose }: {
               </div>
             </section>
 
+            {showMatches ? <RecentMatches userId={s.id} username={s.username} onHide={() => setShowMatches(false)} onOpen={onClose} /> : (
+            <>
             <div className="pcard-grid">
               <section className="pbox">
                 <header><span>📊 Performance</span><small>Joined {new Date(s.joined).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</small></header>
@@ -139,10 +144,66 @@ export function PlayerCard({ userId, rank, rankLabel, rankValue, onClose }: {
               </section>
             </div>
 
-            <Link to={`/u/${s.username}`} className="pcard-foot" onClick={onClose}>🕘 View matches <span aria-hidden="true">›</span></Link>
+            <button type="button" className="pcard-foot" onClick={() => setShowMatches(true)}>🕘 View matches <span aria-hidden="true">›</span></button>
+            </>
+            )}
           </>
         )}
       </div>
     </div>
+  )
+}
+
+/* ---------- last 5 finished matches, inside the card ---------- */
+const HistoryIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5M12 7v5l3 2" /></svg>
+)
+const WinIcon = () => (
+  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z" /><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3" /></svg>
+)
+const LossIcon = () => (
+  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="m15 9-6 6M9 9l6 6" /></svg>
+)
+
+function RecentMatches({ userId, username, onHide, onOpen }: { userId: string; username: string; onHide: () => void; onOpen: () => void }) {
+  const { data, loading, error } = useLive(() => api.listMatches({ user_id: userId }), [userId], [] as Match[])
+  const done = data
+    .filter((m) => m.status === 'completed' && m.winner_side && m.players.some((p) => p.user_id === userId))
+    .sort((a, b) => (b.completed_at ?? b.created_at).localeCompare(a.completed_at ?? a.created_at))
+    .slice(0, 5)
+  return (
+    <section className="pcard-recent">
+      <header>
+        <h3><HistoryIcon /> Recent matches</h3>
+        <button type="button" className="pcard-hide" onClick={onHide}>← Hide</button>
+      </header>
+      {loading && !data.length ? <p className="muted small pcard-recent-note">Loading…</p>
+        : error ? <p className="form-error">{error}</p>
+        : !done.length ? <p className="muted small pcard-recent-note">{username} hasn't finished a match yet.</p> : (
+          <ul>
+            {done.map((m) => {
+              const me = m.players.find((p) => p.user_id === userId)!
+              const won = me.side === m.winner_side
+              const profit = m.entry_fee ? (won ? prizeFor(m.entry_fee, m.team_size, PLATFORM_FEE) - m.entry_fee : -m.entry_fee) : 0
+              const when = new Date(m.completed_at ?? m.created_at)
+              return (
+                <li key={m.id}>
+                  <Link to={`/match/${m.id}`} className={`pr-row ${won ? 'win' : 'loss'}`} onClick={onOpen}>
+                    <span className="pr-res" aria-label={won ? 'Win' : 'Loss'}>{won ? <WinIcon /> : <LossIcon />}</span>
+                    <span className="pr-art" aria-hidden="true"><ModeArt mode={m.mode} size={42} /></span>
+                    <span className="pr-text">
+                      <b>{sizeLabel(m.team_size)} {m.mode}</b>
+                      <small>{when.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })} · First to {m.first_to}</small>
+                    </span>
+                    <span className={`pr-amount ${profit > 0 ? 'pos' : profit < 0 ? 'neg' : ''}`}>{m.entry_fee ? <Tok v={profit} signed /> : 'XP'}</span>
+                    <span className="pr-chev" aria-hidden="true">›</span>
+                  </Link>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      <Link to={`/u/${username}`} className="pcard-recent-all" onClick={onOpen}>Open full profile →</Link>
+    </section>
   )
 }
