@@ -1,6 +1,6 @@
 /**
  * Rules shown in the match room (left column).
- * PLACEHOLDER TEXT — replace with the official ClutchVS rules for each mode.
+ * Box Fight and Realistic are the official rules; the other modes are still PLACEHOLDER TEXT.
  * {map} is replaced with the match's map code, {ft} with "first to N".
  */
 export const GENERAL_RULES: string[] = [
@@ -16,8 +16,9 @@ export const GENERAL_RULES: string[] = [
 export const MODE_RULES: Record<string, string[]> = {
   'Box Fight': [
     'Use the default map {map}. {ft} rounds.',
-    'Start each round inside your box. Leaving the box area before the round starts is not allowed.',
-    'Default loot only, no extra items.',
+    'You must not exploit bugs to keep extra loot from round to round.',
+    'If a player leaves once the barrier falls, the round must continue. Do not exit the match.',
+    'Respawning during an active round will result in forfeiting the round.',
   ],
   'Build Fight': [
     'Use the default map {map}. {ft} rounds.',
@@ -31,8 +32,11 @@ export const MODE_RULES: Record<string, string[]> = {
   ],
   'Realistic': [
     'Use the default map {map}. {ft} rounds.',
-    'Default loot (Striker AR and shotgun) only.',
-    'No camping in the spawn area.',
+    'Opening chests, ammo crates, collecting floor loot, or using slurp barrels during a round will lead to forfeiture of that round.',
+    'If a player leaves once loot has been distributed, the round must continue. Do not exit the match.',
+    'Respawning during an active round will result in forfeiting the round.',
+    "'Zone Wars' and 'Comp Mode' options must be enabled.",
+    'Performance mode must be disabled unless otherwise agreed in match chat.',
   ],
   'Zero Build Box Fight': [
     'Use the default map {map}. {ft} rounds.',
