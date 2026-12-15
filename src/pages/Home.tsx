@@ -1,12 +1,12 @@
-import type { ReactNode } from 'react'
+import { useRef, type PointerEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
 import { Avatar, MatchCard } from '../components'
-import { BRAND, MIN_ENTRY, PLATFORM_FEE, SOCIALS, gameById, mapCode, sizeLabel } from '../config'
+import { BRAND, SOCIALS, gameById, mapCode, sizeLabel } from '../config'
 import { ago, useAuth, useLive } from '../lib'
 import { LoginButton } from '../loginModal'
 import { MODE_PALETTE, ModeArt } from '../modeArt'
-import { Tok, TokenIcon, tok } from '../token'
+import { Tok, TokenIcon } from '../token'
 import type { HomeStats, RecentWin } from '../types'
 import { VipName, crownUrl } from '../vip'
 
@@ -20,7 +20,6 @@ export default function Home() {
   const { data: wins } = useLive(() => api.recentWins(20), [], [] as RecentWin[])
   const { data: open } = useLive(() => api.listMatches({ status: 'open' }), [], [])
   const modes = gameById('fortnite').modes
-  const winnersShare = Math.round((1 - PLATFORM_FEE) * 100)
   const play = (label: string, next = '/matches', cls = 'btn btn-primary btn-lg home-cta') =>
     me ? <Link to={next} className={cls}>{label} <Arrow /></Link> : <LoginButton next={next} className={cls}>{label} <Arrow /></LoginButton>
 
@@ -36,7 +35,6 @@ export default function Home() {
             {play('Find a match')}
             {me ? <Link to="/create" className="btn btn-ghost btn-lg">Create match</Link> : <a href={SOCIALS.discord} target="_blank" rel="noreferrer" className="btn btn-ghost btn-lg">Join the Discord</a>}
           </div>
-          <p className="home-fine">Entry from <b>{tok(MIN_ENTRY)} tokens</b> · <b>{winnersShare}%</b> of the pot to winners · Paid instantly</p>
         </div>
 
         <div className="home-prize">
@@ -156,9 +154,34 @@ const TEAMS: { name: string; side: string; score: string; won: boolean; host?: b
 const ChartIcon = () => <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>
 const CopyIcon = () => <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15V5a2 2 0 0 1 2-2h10" /></svg>
 
+/** tilts towards the mouse (3D), with a soft light where the pointer is; flat again when the mouse leaves */
 function MatchWindow() {
+  const ref = useRef<HTMLDivElement>(null)
+  const frame = useRef(0)
+  const move = (e: PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== 'mouse' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const el = ref.current, r = el?.getBoundingClientRect()
+    if (!el || !r) return
+    const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height
+    cancelAnimationFrame(frame.current)
+    frame.current = requestAnimationFrame(() => {
+      el.style.setProperty('--rx', `${((0.5 - y) * 10).toFixed(2)}deg`)
+      el.style.setProperty('--ry', `${((x - 0.5) * 14).toFixed(2)}deg`)
+      el.style.setProperty('--gx', `${(x * 100).toFixed(1)}%`)
+      el.style.setProperty('--gy', `${(y * 100).toFixed(1)}%`)
+      el.classList.add('tilting')
+    })
+  }
+  const leave = () => {
+    cancelAnimationFrame(frame.current)
+    const el = ref.current
+    if (!el) return
+    el.classList.remove('tilting')
+    el.style.setProperty('--rx', '0deg'); el.style.setProperty('--ry', '0deg')
+  }
   return (
-    <div className="mw" role="img" aria-label="Example of a ClutchVS match room: match complete, two teams, and the match chat with VIP, VIP+, MOD and OWNER tags">
+    <div className="mw-stage" onPointerMove={move} onPointerLeave={leave}>
+    <div ref={ref} className="mw" role="img" aria-label="Example of a ClutchVS match room: match complete, two teams, and the match chat with VIP and VIP+ tags">
       <div className="mw-bar"><i /><i /><i /><span>{BRAND.domain}/match</span></div>
       <div className="mw-body">
         <div className="mw-main">
@@ -192,11 +215,11 @@ function MatchWindow() {
           <div className="mw-msg"><Avatar name="zenpiece" size={28} avatar="av_lorelei_10" /><div><div><b className="vip-name">zenpiece</b>{TAG.vipPlus}<time>21:28</time></div><span>gg 🔥</span></div></div>
           <div className="mw-msg"><Avatar name="kyroedits" size={28} avatar="av_thumbs_7" /><div><div><b>kyroedits</b>{TAG.vip}<time>21:28</time></div><span>clean 3-1</span></div></div>
           <p className="mw-sys"><time>21:29</time> storm kings reported a loss.</p>
-          <div className="mw-msg"><Avatar name="ref" size={28} avatar="av_lorelei_7" /><div><div><span className="chip-tag tag-mod">MOD</span><b>refwatch</b><time>21:29</time></div><span>Score confirmed, GG both teams</span></div></div>
           <p className="mw-sys win"><time>21:29</time> night owls won the match! <Tok v={1800} signed size={12} /> paid out</p>
-          <div className="mw-msg"><Avatar name="clutchvs" size={28} avatar="av_lorelei_1" /><div><div><span className="chip-tag tag-owner">OWNER</span><b>clutchvs</b><time>21:30</time></div><span>Congrats night owls 🏆</span></div></div>
         </div>
       </div>
+      <span className="mw-glare" aria-hidden="true" />
+    </div>
     </div>
   )
 }

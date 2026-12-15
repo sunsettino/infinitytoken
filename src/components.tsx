@@ -302,17 +302,36 @@ export function Layout({ children }: { children: ReactNode }) {
         <main className="main">{children}</main>
         <footer className="footer">
           <div className="footer-inner">
-            <div>
+            <div className="footer-brand">
               <Logo />
-              <p className="muted small">{BRAND.tagline} Skill-based matches between players. 18+ only. Play responsibly.</p>
+              <p className="muted small">© {new Date().getFullYear()} {BRAND.name}. All rights reserved.<br />Skill-based matches between players. 18+ only. Play responsibly.</p>
+              <div className="footer-socials">
+                <a href={`mailto:${BRAND.supportEmail}`} aria-label="Email support" title="Email support">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></svg>
+                </a>
+                {socials.map(([k, url]) => (
+                  <a key={k} href={url} target="_blank" rel="noreferrer" aria-label={k[0].toUpperCase() + k.slice(1)} title={k[0].toUpperCase() + k.slice(1)}>
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">{SOCIAL_ICONS[k]}</svg>
+                  </a>
+                ))}
+              </div>
             </div>
-            <div className="footer-links">
+            <nav className="footer-col" aria-label="Compete">
+              <b>Compete</b>
+              <Link to="/matches">Matches</Link>
+              <Link to="/leaderboard">Leaderboard</Link>
+              <Link to="/dashboard?tab=teams">Teams</Link>
+              <Link to="/shop">Shop</Link>
+              <Link to="/referrals">Referrals</Link>
+            </nav>
+            <nav className="footer-col" aria-label="Resources">
+              <b>Resources</b>
               <Link to="/rules">Rules & FAQ</Link>
-              <Link to="/terms">Terms</Link>
-              <Link to="/privacy">Privacy</Link>
-              <a href={`mailto:${BRAND.supportEmail}`}>Support</a>
-            </div>
-            <p className="muted small footer-note">
+              <Link to="/terms">Terms of Service</Link>
+              <Link to="/privacy">Privacy Policy</Link>
+              <a href={`mailto:${BRAND.supportEmail}`}>Contact</a>
+            </nav>
+            <p className="footer-note">
               {BRAND.name} is not affiliated with, endorsed or sponsored by Epic Games, Inc. or Discord Inc. Fortnite is a trademark of Epic Games, Inc.
               Avatar art: DiceBear styles (CC0) and Bottts by Pablo Stanley.
             </p>
