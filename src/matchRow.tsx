@@ -7,10 +7,11 @@ import type { Match } from './types'
 
 /* One compact line per match (player card "Recent matches" and the profile history). */
 
-export type RowResult = 'win' | 'loss' | 'cancel' | 'live' | 'open'
+export type RowResult = 'win' | 'loss' | 'dispute' | 'cancel' | 'live' | 'open'
 export function rowResult(m: Match, userId: string): RowResult {
   if (m.status === 'cancelled') return 'cancel'
   if (m.status === 'open') return 'open'
+  if (m.status === 'disputed') return 'dispute'
   if (m.status !== 'completed' || !m.winner_side) return 'live'
   return m.players.find((p) => p.user_id === userId)?.side === m.winner_side ? 'win' : 'loss'
 }
@@ -26,11 +27,12 @@ const I = (d: React.ReactNode) => <svg width="17" height="17" viewBox="0 0 24 24
 const ICON: Record<RowResult, React.ReactNode> = {
   win: I(<><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z" /><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3" /></>),
   loss: I(<><circle cx="12" cy="12" r="8.5" /><path d="m15 9-6 6M9 9l6 6" /></>),
+  dispute: I(<><path d="M5 21V4M5 4h12l-2 4 2 4H5" /></>),
   cancel: I(<><circle cx="12" cy="12" r="8.5" /><path d="M8 12h8" /></>),
   live: I(<><path d="M5 12a7 7 0 0 1 14 0M8.5 12a3.5 3.5 0 0 1 7 0" /><circle cx="12" cy="12" r="1.4" fill="currentColor" /></>),
   open: I(<><circle cx="12" cy="12" r="8.5" /><path d="M12 7v5l3 2" /></>),
 }
-const LABEL: Record<RowResult, string> = { win: 'Win', loss: 'Loss', cancel: 'Cancelled', live: 'Live', open: 'Open' }
+const LABEL: Record<RowResult, string> = { win: 'Win', loss: 'Loss', dispute: 'Disputed', cancel: 'Cancelled', live: 'Live', open: 'Open' }
 
 export function MatchRow({ m, userId, onOpen, showOpponent = true }: { m: Match; userId: string; onOpen?: () => void; showOpponent?: boolean }) {
   const r = rowResult(m, userId)
@@ -49,7 +51,7 @@ export function MatchRow({ m, userId, onOpen, showOpponent = true }: { m: Match;
         <small>{when.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })} · First to {m.first_to}{r !== 'win' && r !== 'loss' && <> · <span className={`pr-status ${r}`}>{LABEL[r]}</span></>}</small>
       </span>
       <span className={`pr-amount ${profit > 0 ? 'pos' : profit < 0 ? 'neg' : ''}`}>
-        {!m.entry_fee ? 'XP' : r === 'win' || r === 'loss' ? <Tok v={profit} signed /> : <span className="pr-entry"><Tok v={m.entry_fee} size={13} /><small>{r === 'cancel' ? 'refunded' : 'entry'}</small></span>}
+        {!m.entry_fee ? 'XP' : r === 'win' || r === 'loss' ? <Tok v={profit} signed /> : <span className="pr-entry"><Tok v={m.entry_fee} size={13} /><small>{r === 'cancel' ? 'refunded' : r === 'dispute' ? 'on hold' : 'entry'}</small></span>}
       </span>
       <span className="pr-chev" aria-hidden="true">›</span>
     </Link>

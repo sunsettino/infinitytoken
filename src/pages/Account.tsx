@@ -89,13 +89,14 @@ function Pager({ page, pages, onPage }: { page: number; pages: number; onPage: (
 }
 
 /** Profile match history: compact rows, filters, last 10 then pages of 25 (like the wallet history). */
-type HistFilter = 'all' | 'win' | 'loss' | 'cancel'
+type HistFilter = 'all' | 'win' | 'loss' | 'dispute'
 function MatchHistory({ matches, userId, username }: { matches: Match[]; userId: string; username: string }) {
   const [filter, setFilter] = useState<HistFilter>('all')
   const [expanded, setExpanded] = useState(false)
   const [page, setPage] = useState(0)
   const top = useRef<HTMLDivElement>(null)
-  const sorted = [...matches].sort((a, b) => (b.completed_at ?? b.created_at).localeCompare(a.completed_at ?? a.created_at))
+  // only results: won, lost, or disputed (waiting for staff). Open, live and cancelled matches are left out.
+  const sorted = matches.filter((m) => (m.status === 'completed' && m.winner_side) || m.status === 'disputed').sort((a, b) => (b.completed_at ?? b.created_at).localeCompare(a.completed_at ?? a.created_at))
   const results = new Map<string, RowResult>(sorted.map((m) => [m.id, rowResult(m, userId)]))
   const count = (f: HistFilter) => (f === 'all' ? sorted.length : sorted.filter((m) => results.get(m.id) === f).length)
   const list = filter === 'all' ? sorted : sorted.filter((m) => results.get(m.id) === filter)
@@ -105,7 +106,7 @@ function MatchHistory({ matches, userId, username }: { matches: Match[]; userId:
   const form = sorted.filter((m) => { const r = results.get(m.id); return r === 'win' || r === 'loss' }).slice(0, 10)
   const go = (n: number) => { setPage(n); top.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }
   const pick = (f: HistFilter) => { setFilter(f); setPage(0); setExpanded(false) }
-  const TABS: { id: HistFilter; label: string }[] = [{ id: 'all', label: 'All' }, { id: 'win', label: 'Won' }, { id: 'loss', label: 'Lost' }, { id: 'cancel', label: 'Cancelled' }]
+  const TABS: { id: HistFilter; label: string }[] = [{ id: 'all', label: 'All' }, { id: 'win', label: 'Won' }, { id: 'loss', label: 'Lost' }, { id: 'dispute', label: 'Disputed' }]
   return (
     <section className="mh" ref={top}>
       <div className="mh-head">
