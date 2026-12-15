@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from './api'
 import { LiveTag } from './live'
+import { VipName, VipTag } from './vip'
 import { Avatar } from './components'
 import { EpicLogo } from './epic'
 import { level, useLive, useToast } from './lib'
@@ -54,9 +55,10 @@ export function PlayerCard({ userId, rank, rankLabel, rankValue, onClose }: {
               <Avatar name={s.username} size={68} avatar={s.avatar} decoration={s.decoration} />
               <div className="pcard-id">
                 <div className="row gap-sm wrap-row">
-                  <b className="pcard-name">{s.username}</b>
+                  <b className="pcard-name"><VipName userId={s.id}>{s.username}</VipName></b>
                   {s.role === 'owner' && <span className="chip chip-owner">Owner</span>}
                   {s.role === 'admin' && <span className="chip">Staff</span>}
+                  <VipTag userId={s.id} />
                   <LiveTag userId={s.id} />
                 </div>
                 <TitleText look={resolveTitle(s)} size={14} className="pcard-title" />

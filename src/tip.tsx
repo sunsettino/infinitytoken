@@ -2,7 +2,8 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { api } from './api'
 import { Avatar } from './components'
-import { TIP_FEE } from './config'
+import { tipFee } from './config'
+import { useVip, vipLabel } from './vip'
 import { useAction, useAuth } from './lib'
 import { LoginButton } from './loginModal'
 import { Tok, TokenIcon } from './token'
@@ -31,6 +32,8 @@ export function TipButton({ to, className = 'btn btn-tip', label = 'Tip' }: { to
 /** the tip window */
 export function TipModal({ to, onClose }: { to: TipTarget; onClose: () => void }) {
   const { me, refresh } = useAuth()
+  const vip = useVip(me?.id)
+  const rate = tipFee(vip?.tier)
   const [amount, setAmount] = useState('1')
   const [message, setMessage] = useState('')
   const { busy, run } = useAction()
@@ -44,7 +47,7 @@ export function TipModal({ to, onClose }: { to: TipTarget; onClose: () => void }
   const cents = Math.round(Number(amount.replace(',', '.')) * 100)
   const valid = Number.isFinite(cents) && cents >= MIN && cents <= MAX
   const enough = !!me && me.balance >= cents
-  const fee = valid ? Math.round(cents * TIP_FEE) : 0
+  const fee = valid ? Math.round(cents * rate) : 0
   const net = valid ? cents - fee : 0
   const send = (e: FormEvent) => {
     e.preventDefault()
@@ -79,7 +82,7 @@ export function TipModal({ to, onClose }: { to: TipTarget; onClose: () => void }
               </label>
               <div className="tip-sum">
                 <span className="muted">{to.username} receives</span><b className="cash"><Tok v={net} /></b>
-                <span className="muted">Fee ({Math.round(TIP_FEE * 100)}%)</span><Tok v={fee} />
+                <span className="muted">Fee ({Math.round(rate * 100)}%{vip ? ` with ${vipLabel(vip.tier)}` : ''})</span><Tok v={fee} />
                 <span className="muted">Your balance after</span><Tok v={enough ? me.balance - cents : me.balance} />
               </div>
               {!valid && amount !== '' && <p className="form-error">Tips go from <Tok v={MIN} /> to <Tok v={MAX} />.</p>}
@@ -87,7 +90,7 @@ export function TipModal({ to, onClose }: { to: TipTarget; onClose: () => void }
               <button className="btn btn-tip btn-block" disabled={busy || !valid || !enough}>
                 {busy ? 'Sending…' : <>Send tip · <Tok v={valid ? cents : 0} /></>}
               </button>
-              <small className="muted center">A {Math.round(TIP_FEE * 100)}% fee applies. Tips go straight to {to.username}'s balance and can't be undone.</small>
+              <small className="muted center">A {Math.round(rate * 100)}% fee applies{vip ? '' : ' (5% with VIP, 1% with VIP+)'}. Tips go straight to {to.username}'s balance and can't be undone.</small>
             </form>
           )}
       </div>

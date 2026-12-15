@@ -8,6 +8,7 @@ import { LoginButton } from '../loginModal'
 import { TokenIcon } from '../token'
 import type { ReferralInfo } from '../types'
 import { PerkIcon } from './Upgrades'
+import { crownUrl } from '../vip'
 
 /* Referrals: one permanent invite link, friends who link Discord + Epic Games count, milestone rewards (given automatically). */
 
@@ -27,7 +28,7 @@ const MILESTONES: Milestone[] = [
   { at: 1, name: '5 Snipes', icon: <PerkIcon id="snipes" size={54} />, color: '#ff4d6a' },
   { at: 3, name: '0.50 Tokens', icon: <span className="ref-tile"><TokenIcon size={34} /></span>, color: '#ffc439' },
   { at: 5, name: 'Legend Wheel spin', icon: <span className="ref-tile wheel"><WheelGlyph /></span>, color: '#ffb547' },
-  { at: 10, name: 'Coming soon', icon: <span className="ref-tile soon">?</span>, color: '#8c93a8', soon: true },
+  { at: 10, name: 'VIP · 30 days', icon: <span className="ref-tile vip"><img src={crownUrl('vip')} alt="" /></span>, color: '#a855f7' },
 ]
 /** fill of the track, lined up with the centres of the milestone tiles below it */
 function trackFill(q: number) {
@@ -97,7 +98,7 @@ export default function Referrals() {
       <section className="ref-stats" aria-label="Your friends">
         <div><b>{data.waiting}</b><small>Waiting for Discord + Epic</small></div>
         <div><b className="gold">{q}</b><small>Qualified friends</small></div>
-        <div><b>{data.rewards.length}<span className="muted">/3</span></b><small>Rewards unlocked</small></div>
+        <div><b>{data.rewards.length}<span className="muted">/4</span></b><small>Rewards unlocked</small></div>
       </section>
 
       <section className="rp">
@@ -106,7 +107,7 @@ export default function Referrals() {
             <h2>Your progress</h2>
             <small className="muted">{next
               ? <>Next reward: <b style={{ color: next.color }}>{next.name}</b> · {next.at - q} more {next.at - q === 1 ? 'friend' : 'friends'}</>
-              : 'All rewards unlocked, more coming soon'}</small>
+              : 'All rewards unlocked!'}</small>
           </div>
           <div className="rp-count" aria-label={`${q} qualified friends`}><b>{Math.min(q, 10)}</b><span>/10</span></div>
         </div>

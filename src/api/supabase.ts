@@ -2,7 +2,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from '../config'
 import type {
   GiftTarget, LeaderBoard, LeaderPeriod, LeaderRow, PlayerStats, SpinResult, WheelsToday, CreateMatchInput, Match, MatchFilter, MatchMessage, Me, Notification, Profile,
-  RegisterInput, Report, Team, TeamInvite, Transaction, CustomTitle, CryptoOrder, CryptoQuote, ReferralInfo, LiveStream, PaypalClaim, PaypalOrder, AdminPaypalOrder, Withdrawal, AdminOverview, AdminUserDetail, AdminCryptoOrder, AdminLogRow,
+  RegisterInput, Report, Team, TeamInvite, Transaction, CustomTitle, CryptoOrder, CryptoQuote, ReferralInfo, LiveStream, VipStatus, VipTier, PaypalClaim, PaypalOrder, AdminPaypalOrder, Withdrawal, AdminOverview, AdminUserDetail, AdminCryptoOrder, AdminLogRow,
   Perks, SnipeResult,
 } from '../types'
 import type { Backend } from './backend'
@@ -154,6 +154,12 @@ export class SupabaseBackend implements Backend {
     if (error || !data) return {}
     return Object.fromEntries((data as Row[]).map((r) => [String(r.user_id), { login: String(r.login), title: (r.title as string) ?? null, viewers: r.viewers == null ? null : Number(r.viewers), started_at: (r.started_at as string) ?? null }])) as Record<string, LiveStream>
   }
+  async vipList() {
+    const { data, error } = await this.sb.from('vip_subs').select('user_id, tier, expires_at').gt('expires_at', new Date().toISOString())
+    if (error || !data) return {}
+    return Object.fromEntries((data as Row[]).map((r) => [String(r.user_id), { tier: r.tier as VipTier, expires_at: String(r.expires_at) }])) as Record<string, VipStatus>
+  }
+  async buyVip(tier: VipTier) { return (await this.rpc<VipStatus>('buy_vip', { p_tier: tier })) }
   private async epicFn(body: Row): Promise<Row> {
     const { data, error } = await this.sb.functions.invoke('epic', { body })
     if (error) {

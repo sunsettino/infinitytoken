@@ -3,10 +3,10 @@
  * It mirrors the rules implemented in supabase/schema.sql so the UI behaves the same.
  * NOT secure — for trying the product only.
  */
-import { EPIC_UNLINK_PRICE, MAX_ENTRY, MIN_ENTRY, MIN_WITHDRAW, PLATFORM_FEE, TIP_FEE, XP_PLAY, XP_WIN, gameById, mapCode } from '../config'
+import { EPIC_UNLINK_PRICE, MAX_ENTRY, MIN_ENTRY, MIN_WITHDRAW, PLATFORM_FEE, tipFee, XP_PLAY, XP_WIN, gameById, mapCode } from '../config'
 import type {
   CreateMatchInput, Match, MatchFilter, MatchMessage, MatchPlayer, Me, Notification, Profile,
-  RegisterInput, Report, Team, TeamInvite, Transaction, TxType, CustomTitle, CryptoOrder, CryptoPayment, CryptoQuote, ReferralInfo, LiveStream, PaypalClaim, PaypalOrder, AdminPaypalOrder, Withdrawal, AdminOverview, AdminUserDetail, AdminCryptoOrder, AdminLogRow,
+  RegisterInput, Report, Team, TeamInvite, Transaction, TxType, CustomTitle, CryptoOrder, CryptoPayment, CryptoQuote, ReferralInfo, LiveStream, VipStatus, VipTier, PaypalClaim, PaypalOrder, AdminPaypalOrder, Withdrawal, AdminOverview, AdminUserDetail, AdminCryptoOrder, AdminLogRow,
   Perks, SnipeResult,
 } from '../types'
 import { PERKS, RESETS, type PerkId, type ResetKind } from '../shop/perks'
@@ -48,6 +48,7 @@ interface DB {
   referral_rewards?: Record<string, number[]>
   free_spins?: Record<string, Record<string, number>>
   twitch_live?: Record<string, LiveStream>
+  vip_subs?: Record<string, VipStatus>
 }
 type PPRow = { txn_id: string; amount: number; currency: string; ff: boolean; memo: string | null; email: string; paid_at: string
   state: 'unclaimed' | 'counted' | 'held'; rule: 'paid' | 'part' | 'extra' | null; order_id: string | null }
@@ -280,6 +281,44 @@ export class LocalBackend implements Backend {
     if (on) live[me.id] = { login: me.username.toLowerCase(), title: 'Demo stream: ClutchVS wagers', viewers: 42, started_at: now() }
     else delete live[me.id]
     this.save()
+  }
+  // ---------- VIP (mirrors supabase/vip.sql) ----------
+  private vipTier(userId: string): VipTier | null {
+    const s = this.db.vip_subs?.[userId]
+    return s && Date.parse(s.expires_at) > Date.now() ? s.tier : null
+  }
+  /** adds days of a plan and that month's perks */
+  private vipAdd(userId: string, tier: VipTier, days: number) {
+    const subs = (this.db.vip_subs ??= {}), cur = subs[userId], day = 86400_000, nowMs = Date.now()
+    const left = cur && Date.parse(cur.expires_at) > nowMs ? Date.parse(cur.expires_at) - nowMs : 0
+    let until: number, newTier: VipTier = tier
+    if (!left) until = nowMs + days * day
+    else if (cur!.tier === tier) until = Date.parse(cur!.expires_at) + days * day
+    else if (tier === 'vip_plus') until = nowMs + days * day + left * (3 / 8) // upgrade keeps the value of the VIP days left
+    else { until = Date.parse(cur!.expires_at) + days * day * (3 / 8); newTier = 'vip_plus' } // VIP given during VIP+
+    subs[userId] = { tier: newTier, expires_at: new Date(until).toISOString() }
+    const p = this.perks(userId) // that month's perks, by the plan bought
+    p.snipes += tier === 'vip_plus' ? 10 : 5
+    if (tier === 'vip_plus') p.shields += 5
+    return subs[userId]
+  }
+  async vipList() {
+    return structuredClone(Object.fromEntries(Object.entries(this.db.vip_subs ?? {}).filter(([, s]) => Date.parse(s.expires_at) > Date.now())))
+  }
+  async buyVip(tier: VipTier) {
+    const me = this.requireUser()
+    const price = tier === 'vip' ? 300 : tier === 'vip_plus' ? 800 : fail('Unknown VIP plan.')
+    const cur = this.vipTier(me.id)
+    if (cur === 'vip_plus' && tier === 'vip') fail('You already have VIP+, which includes everything in VIP.')
+    const s = this.db.vip_subs?.[me.id]
+    if (s && Date.parse(s.expires_at) > Date.now() + 150 * 86400_000) fail('You can buy at most 180 days ahead.')
+    if (me.balance < price) fail("You don't have enough tokens for this plan.")
+    const name = tier === 'vip_plus' ? 'VIP+' : 'VIP'
+    this.tx(me.id, -price, 'shop', null, `VIP: ${name}${cur === 'vip' && tier === 'vip_plus' ? ' upgrade' : cur === tier ? ' extended' : ''} (30 days)`)
+    const out = this.vipAdd(me.id, tier, 30)
+    this.notify(me.id, `👑 ${name} is active until ${new Date(out.expires_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}. Your monthly perks were added.`, '/shop?vip=1')
+    this.save()
+    return structuredClone(out)
   }
   async linkEpic(): Promise<string> { return fail('Epic Games linking works only on the live site (not in demo mode).') }
   async syncEpic() { return { relink: false } }
@@ -1024,6 +1063,10 @@ export class LocalBackend implements Backend {
       got.push(5); const f = ((this.db.free_spins ??= {})[userId] ??= {}); f.wheel_legend = (f.wheel_legend ?? 0) + 1
       this.notify(userId, 'Referral reward: 5 friends qualified, 1 free Legend Wheel spin!', '/shop')
     }
+    if (n >= 10 && !got.includes(10)) {
+      got.push(10); this.vipAdd(userId, 'vip', 30)
+      this.notify(userId, 'Referral reward: 10 friends qualified, 30 days of VIP!', '/shop?vip=1')
+    }
   }
   async myReferrals(): Promise<ReferralInfo> {
     const me = this.requireUser()
@@ -1088,8 +1131,8 @@ export class LocalBackend implements Backend {
     if (this.db.transactions.filter((t) => t.user_id === me.id && t.type === 'tip' && t.amount < 0 && Date.parse(t.created_at) > hourAgo).length >= 20) fail('You sent 20 tips in the last hour. Try again later.')
     if (me.balance < amount) fail("You don't have enough tokens for this tip.")
     const msg = (message ?? '').replace(/\s+/g, ' ').trim().slice(0, 80)
-    const fee = Math.round(amount * TIP_FEE), net = amount - fee
-    this.tx(me.id, -amount, 'tip', null, `Tip to ${to.username} (10% fee ${(fee / 100).toFixed(2)})${msg ? `: ${msg}` : ''}`)
+    const rate = tipFee(this.vipTier(me.id)), fee = Math.round(amount * rate), net = amount - fee
+    this.tx(me.id, -amount, 'tip', null, `Tip to ${to.username} (${Math.round(rate * 100)}% fee ${(fee / 100).toFixed(2)})${msg ? `: ${msg}` : ''}`)
     this.tx(to.id, net, 'tip', null, `Tip from ${me.username}${msg ? `: ${msg}` : ''}`)
     this.notify(to.id, `💸 ${me.username} tipped you ${(net / 100).toFixed(2)} tokens${msg ? `: "${msg}"` : '!'}`, '/dashboard?tab=wallet')
     this.save()

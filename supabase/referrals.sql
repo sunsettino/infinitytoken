@@ -5,7 +5,7 @@
 --   * a new account opened from that link (within 72 hours of signing up) becomes that player's friend;
 --   * a friend is QUALIFIED once they have linked both Discord and Epic Games (each can be linked to one account only);
 --   * rewards per qualified friends, given once and automatically:
---       1 → 5 Snipes · 3 → 0.50 tokens · 5 → 1 free Legend Wheel spin · 10 → coming soon (nothing yet).
+--       1 → 5 Snipes · 3 → 0.50 tokens · 5 → 1 free Legend Wheel spin · 10 → 30 days of VIP (vip.sql).
 -- Checked when Epic is linked, when the player opens Referrals, and every 5 minutes (pg_cron).
 
 alter table public.transactions drop constraint if exists transactions_type_check;
@@ -70,6 +70,14 @@ begin
     insert into referral_rewards (user_id, milestone) values (p_user, 5);
     insert into free_spins (user_id, wheel_id, n) values (p_user, 'wheel_legend', 1) on conflict (user_id, wheel_id) do update set n = free_spins.n + 1;
     perform _notify(p_user, 'Referral reward: 5 friends qualified, 1 free Legend Wheel spin!', '/shop');
+  end if;
+  if v_n >= 10 and not exists (select 1 from referral_rewards where user_id = p_user and milestone = 10) then
+    begin
+      perform _vip_add(p_user, 'vip', 30);
+      insert into referral_rewards (user_id, milestone) values (p_user, 10);
+      perform _notify(p_user, 'Referral reward: 10 friends qualified, 30 days of VIP!', '/shop?vip=1');
+    exception when undefined_function then null;  -- vip.sql not installed yet: given once it is
+    end;
   end if;
 end $$;
 

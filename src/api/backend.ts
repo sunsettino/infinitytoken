@@ -1,6 +1,6 @@
 import type {
   GiftTarget, LeaderBoard, LeaderPeriod, LeaderRow, PlayerStats, SpinResult, WheelsToday, CreateMatchInput, Match, MatchFilter, MatchMessage, Me, Notification, Profile,
-  RegisterInput, Report, Team, TeamInvite, Transaction, CustomTitle, CryptoOrder, CryptoQuote, ReferralInfo, LiveStream, PaypalClaim, PaypalOrder, AdminPaypalOrder, Withdrawal, AdminOverview, AdminUserDetail, AdminCryptoOrder, AdminLogRow,
+  RegisterInput, Report, Team, TeamInvite, Transaction, CustomTitle, CryptoOrder, CryptoQuote, ReferralInfo, LiveStream, VipStatus, VipTier, PaypalClaim, PaypalOrder, AdminPaypalOrder, Withdrawal, AdminOverview, AdminUserDetail, AdminCryptoOrder, AdminLogRow,
   Perks, SnipeResult,
 } from '../types'
 import type { PerkId, ResetKind } from '../shop/perks'
@@ -29,6 +29,10 @@ export interface Backend {
   unlinkTwitch(): Promise<void>
   /** who is live on Twitch right now, by ClutchVS user id (refreshed every minute by the server) */
   liveStreamers(): Promise<Record<string, LiveStream>>
+  /** players with an active VIP / VIP+ plan (public, for the tags) */
+  vipList(): Promise<Record<string, VipStatus>>
+  /** buys 30 days of a plan (extends, or upgrades VIP -> VIP+) and adds that month's perks */
+  buyVip(tier: VipTier): Promise<VipStatus>
   /** demo only: pretend you are (not) live */
   demoSetLive?(on: boolean): Promise<void>
   /** finish the Epic OAuth flow: the server exchanges the code and stores the Epic id + name */

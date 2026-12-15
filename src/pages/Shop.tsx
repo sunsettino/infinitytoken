@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useState } from 'react'
+import { VipBanner, VipModal } from '../vip'
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
 import { Avatar } from '../components'
@@ -572,6 +573,8 @@ export default function Shop() {
     [featuredMode, style, rarity],
   )
   const [customOpen, setCustomOpen] = useState(false)
+  const vipOpen = sp.get('vip') === '1'
+  const setVipOpen = (on: boolean) => { const n = new URLSearchParams(sp); if (on) n.set('vip', '1'); else n.delete('vip'); setSp(n, { replace: true }) }
   const isOwned = (i: ShopItem) => owned.includes(i.id)
   const isEquipped = (i: ShopItem) => equippedId(me, i.kind) === i.id
   const giftAvatar = (i: ShopItem) => setGift({ items: AVATARS, initial: i })
@@ -606,8 +609,10 @@ export default function Shop() {
         </button>
       </div>
 
+      {vipOpen && <VipModal onClose={() => setVipOpen(false)} />}
       {tab === 'upgrades' ? <UpgradesShop /> : tab === 'tokens' ? <TokenShop /> : tab === 'stickers' ? <StickerShop owned={owned} onGift={(items, initial) => setGift({ items, initial })} /> : (
       <>
+          <VipBanner onOpen={() => setVipOpen(true)} />
           <div className="section-head wheels-head">
             <h2 className="section-title">Wheels of Fortune</h2>
             <ResetTimer onReset={reloadWheels} />

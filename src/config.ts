@@ -33,8 +33,9 @@ export const bannerUrl = (file: string) => `${import.meta.env.BASE_URL}banners/$
 
 /** Platform fee taken from every cash match pot (0.10 = 10%). Must match supabase/schema.sql */
 export const PLATFORM_FEE = 0.1
-/** fee on tips: the sender pays the amount, the receiver gets 90% (same as supabase/tips.sql) */
+/** fee on tips: the sender pays the amount, the receiver gets the rest. 10%, 5% with VIP, 1% with VIP+ (supabase/tips.sql) */
 export const TIP_FEE = 0.1
+export const tipFee = (tier?: 'vip' | 'vip_plus' | null) => (tier === 'vip_plus' ? 0.01 : tier === 'vip' ? 0.05 : TIP_FEE)
 /** XP given per match played / won */
 export const XP_PLAY = 10
 export const XP_WIN = 25

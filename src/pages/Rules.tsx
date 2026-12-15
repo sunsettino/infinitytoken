@@ -80,10 +80,17 @@ export default function Rules() {
       <p>Details in the <Link to="/terms" className="link">Terms of Service</Link>.</p>
       <h3>How do referrals work?</h3>
       <p>In <b>Referrals</b> generate your link and share it. A friend counts once they've created a new account from it and linked <b>Discord</b> and <b>Epic Games</b>.
-        Rewards arrive automatically: 1 friend = 5 Snipes, 3 friends = 0.50 tokens, 5 friends = 1 free Legend Wheel spin.</p>
+        Rewards arrive automatically: 1 friend = 5 Snipes, 3 friends = 0.50 tokens, 5 friends = 1 free Legend Wheel spin, 10 friends = 30 days of VIP.</p>
+      <h3>What are VIP and VIP+?</h3>
+      <p>Monthly plans in <b>Shop → Explore VIP</b>, paid in tokens. Each purchase lasts 30 days and doesn't renew by itself: buy again to extend.</p>
+      <ul>
+        <li><b>VIP</b> (<Tok v={300} /> / 30 days): purple VIP tag next to your name, 5 Snipes, 5% fee on tips you send, priority support.</li>
+        <li><b>VIP+</b> (<Tok v={800} /> / 30 days): gold shining name and gold VIP+ tag, 10 Snipes, 5 Streak Shields, 1% fee on tips you send, priority support.</li>
+      </ul>
+      <p>Snipes and Shields are added as soon as you buy. Upgrading from VIP to VIP+ keeps the value of the VIP days you had left.</p>
       <h3>Can I tip other players?</h3>
       <p>Yes: press <b>Tip</b> on a player's card or profile. From <Tok v={10} /> to <Tok v={50000} /> per tip, with an optional message.
-        A 10% fee applies: tip <Tok v={1000} /> and the player receives <Tok v={900} />. Tips arrive instantly and can't be undone. They don't count in wins, earnings or leaderboards.</p>
+        A 10% fee applies (5% with VIP, 1% with VIP+): tip <Tok v={1000} /> and the player receives <Tok v={900} />. Tips arrive instantly and can't be undone. They don't count in wins, earnings or leaderboards.</p>
       <h3>Is there a minimum entry or withdrawal?</h3>
       <p>Every match has an entry fee of at least <Tok v={MIN_ENTRY} />. Withdrawals start from <Tok v={MIN_WITHDRAW} />.</p>
       <h3>Which games are supported?</h3>

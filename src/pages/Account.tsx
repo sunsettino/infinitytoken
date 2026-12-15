@@ -8,6 +8,7 @@ import type { Profile as P, Transaction, Withdrawal } from '../types'
 import { KindIcon, TX_META, txKind, txNote } from '../notify'
 import { TitleText, resolveTitle } from '../shop/title'
 import { LiveTag } from '../live'
+import { VipName, VipTag } from '../vip'
 import { Tok, TokenIcon } from '../token'
 import { TipButton } from '../tip'
 
@@ -187,7 +188,7 @@ export function Profile() {
       <div className="profile-head card">
         <Avatar name={p.username} size={84} avatar={p.avatar} decoration={p.decoration} />
         <div className="grow">
-          <h1>{p.username} {p.role === 'owner' ? <span className="chip chip-owner">Owner</span> : p.role === 'admin' && <span className="chip">Staff</span>} <LiveTag userId={p.id} /></h1>
+          <h1><VipName userId={p.id}>{p.username}</VipName> {p.role === 'owner' ? <span className="chip chip-owner">Owner</span> : p.role === 'admin' && <span className="chip">Staff</span>} <VipTag userId={p.id} /> <LiveTag userId={p.id} /></h1>
           <TitleText look={resolveTitle(p)} size={15} className="profile-title" />
           <p className="muted">Epic: {p.epic_name || '—'} · {p.region} · joined {ago(p.created_at)}</p>
         </div>
