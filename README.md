@@ -107,6 +107,7 @@ Setup: esegui `supabase/migrations/049_tips.sql` nel SQL Editor.
 - **VIP** 3 token / 30 giorni: tag viola, 5 Snipes, 5% di commissione sulle tip, supporto prioritario.
 - **VIP+** 8 token / 30 giorni: nome dorato che luccica + tag VIP+ giallo, 10 Snipes, 5 Shields, 1% sulle tip, supporto prioritario.
 - Ogni acquisto = 30 giorni + i perk del mese subito. Nessun rinnovo automatico (promemoria 1 giorno prima). Upgrade VIP → VIP+ tiene il valore dei giorni rimasti. Max 180 giorni.
+- Regalo: "Gift VIP / VIP+ to a player" sotto i pulsanti di acquisto: paghi tu, l'altro riceve 30 giorni + perk.
 - Referral: 10 amici = 30 giorni di VIP.
 - Setup: esegui `supabase/migrations/050_vip.sql` (dopo 049_tips.sql). Corone in `public/vip/`.
 

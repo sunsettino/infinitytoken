@@ -33,6 +33,8 @@ export interface Backend {
   vipList(): Promise<Record<string, VipStatus>>
   /** buys 30 days of a plan (extends, or upgrades VIP -> VIP+) and adds that month's perks */
   buyVip(tier: VipTier): Promise<VipStatus>
+  /** you pay, another player gets 30 days of the plan and its perks */
+  giftVip(tier: VipTier, toUserId: string): Promise<void>
   /** demo only: pretend you are (not) live */
   demoSetLive?(on: boolean): Promise<void>
   /** finish the Epic OAuth flow: the server exchanges the code and stores the Epic id + name */

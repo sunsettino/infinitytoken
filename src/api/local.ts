@@ -320,6 +320,20 @@ export class LocalBackend implements Backend {
     this.save()
     return structuredClone(out)
   }
+  async giftVip(tier: VipTier, toUserId: string) {
+    const me = this.requireUser()
+    const price = tier === 'vip' ? 300 : tier === 'vip_plus' ? 800 : fail('Unknown VIP plan.')
+    if (toUserId === me.id) fail('To get VIP for yourself, use the buy button.')
+    const to = this.db.users.find((u) => u.id === toUserId) ?? fail('Player not found.')
+    const s = this.db.vip_subs?.[to.id]
+    if (s && Date.parse(s.expires_at) > Date.now() + 150 * 86400_000) fail(`${to.username} already has VIP for months ahead.`)
+    if (me.balance < price) fail("You don't have enough tokens for this plan.")
+    const name = tier === 'vip_plus' ? 'VIP+' : 'VIP'
+    this.tx(me.id, -price, 'shop', null, `VIP: Gift ${name} to ${to.username} (30 days)`)
+    const out = this.vipAdd(to.id, tier, 30)
+    this.notify(to.id, `👑 ${me.username} gifted you ${name}! Active until ${new Date(out.expires_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}, monthly perks added.`, '/shop?vip=1')
+    this.save()
+  }
   async linkEpic(): Promise<string> { return fail('Epic Games linking works only on the live site (not in demo mode).') }
   async syncEpic() { return { relink: false } }
   async changePassword(password: string) {

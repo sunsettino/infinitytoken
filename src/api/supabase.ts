@@ -160,6 +160,7 @@ export class SupabaseBackend implements Backend {
     return Object.fromEntries((data as Row[]).map((r) => [String(r.user_id), { tier: r.tier as VipTier, expires_at: String(r.expires_at) }])) as Record<string, VipStatus>
   }
   async buyVip(tier: VipTier) { return (await this.rpc<VipStatus>('buy_vip', { p_tier: tier })) }
+  async giftVip(tier: VipTier, toUserId: string) { await this.rpc('gift_vip', { p_tier: tier, p_to: toUserId }) }
   private async epicFn(body: Row): Promise<Row> {
     const { data, error } = await this.sb.functions.invoke('epic', { body })
     if (error) {

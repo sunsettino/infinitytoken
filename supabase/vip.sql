@@ -9,6 +9,7 @@
 --   * upgrading VIP -> VIP+ keeps the value of the VIP days you had left (converted at the price ratio 3:8);
 --   * VIP+ can't be "downgraded" to VIP while it is active (VIP+ already includes VIP);
 --   * at most 180 days ahead;
+--   * gifts: you pay, another player gets 30 days of the plan and its perks (gift_vip);
 --   * referrals: 10 qualified friends = 30 days of VIP (see _referral_grant below).
 
 create table if not exists public.vip_subs (
@@ -85,6 +86,28 @@ begin
   return jsonb_build_object('tier', p_tier, 'expires_at', v_until);
 end $$;
 
+-- gift 30 days of a plan to another player (you pay, they get the plan and its perks)
+create or replace function public.gift_vip(p_tier text, p_to uuid) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _uid(); v_price bigint := _vip_price(p_tier); v_until timestamptz; v_name text; v_to text; v_me text;
+begin
+  if v_price is null then raise exception 'Unknown VIP plan.'; end if;
+  if p_to = me then raise exception 'To get VIP for yourself, use the buy button.'; end if;
+  select username into v_to from profiles where id = p_to;
+  if v_to is null then raise exception 'Player not found.'; end if;
+  perform pg_advisory_xact_lock(hashtext('vip:' || p_to::text));
+  if (select expires_at from vip_subs where user_id = p_to) > now() + interval '150 days' then
+    raise exception '% already has VIP for months ahead.', v_to;
+  end if;
+  if coalesce((select balance from wallets where user_id = me), 0) < v_price then raise exception 'You don''t have enough tokens for this plan.'; end if;
+  v_name := case p_tier when 'vip_plus' then 'VIP+' else 'VIP' end;
+  select username into v_me from profiles where id = me;
+  perform _tx(me, -v_price, 'shop', null, 'VIP: Gift ' || v_name || ' to ' || v_to || ' (30 days)');
+  v_until := _vip_add(p_to, p_tier, 30);
+  perform _notify(p_to, '👑 ' || v_me || ' gifted you ' || v_name || '! Active until ' || to_char(v_until at time zone 'UTC', 'DD Mon YYYY') || ', monthly perks added.', '/shop?vip=1');
+  return jsonb_build_object('tier', p_tier, 'expires_at', v_until);
+end $$;
+
 -- hourly: a reminder the day before a plan ends
 create or replace function public.vip_remind() returns int
 language plpgsql security definer set search_path = public as $$
@@ -100,8 +123,8 @@ begin
 end $$;
 
 revoke all on function public._vip_tier(uuid), public._vip_price(text), public._vip_add(uuid, text, int), public.vip_remind() from public, anon, authenticated;
-revoke all on function public.buy_vip(text) from public, anon;
-grant execute on function public.buy_vip(text) to authenticated;
+revoke all on function public.buy_vip(text), public.gift_vip(text, uuid) from public, anon;
+grant execute on function public.buy_vip(text), public.gift_vip(text, uuid) to authenticated;
 
 create extension if not exists pg_cron;
 select cron.unschedule(jobid) from cron.job where jobname = 'vip-remind';

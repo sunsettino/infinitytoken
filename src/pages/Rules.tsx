@@ -87,7 +87,7 @@ export default function Rules() {
         <li><b>VIP</b> (<Tok v={300} /> / 30 days): purple VIP tag next to your name, 5 Snipes, 5% fee on tips you send, priority support.</li>
         <li><b>VIP+</b> (<Tok v={800} /> / 30 days): gold shining name and gold VIP+ tag, 10 Snipes, 5 Streak Shields, 1% fee on tips you send, priority support.</li>
       </ul>
-      <p>Snipes and Shields are added as soon as you buy. Upgrading from VIP to VIP+ keeps the value of the VIP days you had left.</p>
+      <p>Snipes and Shields are added as soon as you buy. Upgrading from VIP to VIP+ keeps the value of the VIP days you had left. You can also gift VIP or VIP+ to another player: they get 30 days and that month's perks.</p>
       <h3>Can I tip other players?</h3>
       <p>Yes: press <b>Tip</b> on a player's card or profile. From <Tok v={10} /> to <Tok v={50000} /> per tip, with an optional message.
         A 10% fee applies (5% with VIP, 1% with VIP+): tip <Tok v={1000} /> and the player receives <Tok v={900} />. Tips arrive instantly and can't be undone. They don't count in wins, earnings or leaderboards.</p>

@@ -2,10 +2,11 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { api } from './api'
-import { useAction, useAuth, useLive } from './lib'
+import { Avatar } from './components'
+import { errMsg, useAction, useAuth, useLive } from './lib'
 import { LoginButton } from './loginModal'
 import { Tok } from './token'
-import type { VipStatus, VipTier } from './types'
+import type { GiftTarget, VipStatus, VipTier } from './types'
 
 /* VIP / VIP+: monthly plans bought with tokens (supabase/vip.sql). Tags and the gold name are public. */
 
@@ -103,6 +104,7 @@ export function VipModal({ onClose }: { onClose: () => void }) {
   const mine = useVip(me?.id)
   const [agree, setAgree] = useState(false)
   const [nudge, setNudge] = useState(false)
+  const [giftFor, setGiftFor] = useState<VipTier | null>(null)
   const { busy, run } = useAction()
   useEffect(() => {
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopImmediatePropagation(); onClose() } }
@@ -112,6 +114,10 @@ export function VipModal({ onClose }: { onClose: () => void }) {
   const buy = useCallback((p: Plan) => {
     if (!agree) { setNudge(true); return }
     run(async () => { const r = await api.buyVip(p.tier); reload(); refresh(); return r }, `👑 ${vipLabel(p.tier)} is active. Your monthly perks were added.`)
+  }, [agree, run, reload, refresh])
+  const gift = useCallback((tier: VipTier, to: GiftTarget) => {
+    if (!agree) { setNudge(true); return }
+    run(async () => { await api.giftVip(tier, to.id); reload(); refresh() }, `🎁 You gifted ${vipLabel(tier)} to ${to.username}`).then((ok) => { if (ok) setGiftFor(null) })
   }, [agree, run, reload, refresh])
 
   const action = (p: Plan): { label: ReactNode; disabled?: boolean } => {
@@ -135,6 +141,7 @@ export function VipModal({ onClose }: { onClose: () => void }) {
           )}
         </header>
 
+        {giftFor ? <VipGiftPanel tier={giftFor} busy={busy} onGift={gift} onBack={() => setGiftFor(null)} /> : (
         <div className="vip-plans">
           {VIP_PLANS.map((p) => {
             const a = action(p)
@@ -157,10 +164,12 @@ export function VipModal({ onClose }: { onClose: () => void }) {
                 {!me ? <LoginButton next="/shop?vip=1" className="btn vip-buy">Log in to get {vipLabel(p.tier)}</LoginButton> : (
                   <button className="btn vip-buy" disabled={busy || a.disabled} onClick={() => buy(p)}>{busy ? 'Activating…' : a.label}</button>
                 )}
+                {me && <button type="button" className="vip-gift-link" onClick={() => setGiftFor(p.tier)}>{GIFT} Gift {vipLabel(p.tier)} to a player</button>}
               </article>
             )
           })}
         </div>
+        )}
 
         {me && (
           <label className={`vip-agree ${nudge && !agree ? 'nudge' : ''}`}>
@@ -169,9 +178,55 @@ export function VipModal({ onClose }: { onClose: () => void }) {
           </label>
         )}
         {nudge && !agree && <p className="form-error center">Tick the box above to continue.</p>}
-        {me && <p className="muted small center">Your balance: <Tok v={me.balance} /> · <Link to="/shop?tab=tokens" className="link" onClick={onClose}>Buy tokens</Link></p>}
       </div>
     </div>,
     document.body,
+  )
+}
+
+const GIFT = <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1" /><path d="M12 8v13M19 12v9H5v-9M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5" /></svg>
+
+/** gift view inside the plans window: search a player, pay, they get 30 days */
+function VipGiftPanel({ tier, busy, onGift, onBack }: { tier: VipTier; busy: boolean; onGift: (tier: VipTier, to: GiftTarget) => void; onBack: () => void }) {
+  const { me } = useAuth()
+  const plan = VIP_PLANS.find((p) => p.tier === tier)!
+  const [query, setQuery] = useState('')
+  const [results, setResults] = useState<GiftTarget[]>([])
+  const [searching, setSearching] = useState(false)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    if (query.trim().length < 2) { setResults([]); return }
+    setSearching(true)
+    const t = setTimeout(() => {
+      api.giftSearch('', query).then((r) => { setResults(r); setError('') }).catch((e) => setError(errMsg(e))).finally(() => setSearching(false))
+    }, 250)
+    return () => clearTimeout(t)
+  }, [query])
+  const short = query.trim().length < 2
+  const broke = !!me && me.balance < plan.price
+  return (
+    <section className={`vip-gift ${tier === 'vip_plus' ? 'plus' : ''}`} style={{ ['--vc' as string]: plan.color }}>
+      <div className="vip-gift-head">
+        <button type="button" className="btn btn-ghost btn-sm" onClick={onBack}>← Back to plans</button>
+        <img src={crownUrl(tier)} alt="" aria-hidden="true" />
+        <div><b>Gift {vipLabel(tier)}</b><small className="muted">30 days and that month's perks for another player · you pay <Tok v={plan.price} /></small></div>
+      </div>
+      <input className="gift-search" type="search" placeholder="Search for player" value={query} autoFocus onChange={(e) => setQuery(e.target.value)} aria-label="Search for player" />
+      <div className="gift-results">
+        {short && <p className="muted small">Type at least 2 letters of a username.</p>}
+        {searching && !short && results.length === 0 && <p className="muted small">Searching…</p>}
+        {!searching && !short && results.length === 0 && !error && <p className="muted small">No players found.</p>}
+        {error && <p className="form-error">{error}</p>}
+        {results.map((p) => (
+          <div key={p.id} className="gift-row">
+            <Avatar name={p.username} size={32} avatar={p.avatar} decoration={p.decoration} />
+            <b className="grow"><VipName userId={p.id}>{p.username}</VipName> <VipTag userId={p.id} size="sm" /></b>
+            <button className="btn vip-buy btn-sm" disabled={busy || broke} onClick={() => onGift(tier, p)}>
+              {broke ? 'Not enough tokens' : <>Gift · <Tok v={plan.price} /></>}
+            </button>
+          </div>
+        ))}
+      </div>
+    </section>
   )
 }
