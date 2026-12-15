@@ -1823,7 +1823,7 @@ h1 .vip-tag { font-size: 12px; vertical-align: 4px; }
 .psearch-field input:focus { outline: none; border-color: #7c5cffaa; background: #ffffff0d; box-shadow: 0 0 0 3px #7c5cff2e; }
 .psearch-field input::-webkit-search-cancel-button { filter: invert(.6); cursor: pointer; }
 .psearch-close { position: absolute; right: 8px; width: 28px; height: 28px; border: 0; border-radius: 50%; background: #ffffff12; color: var(--text); cursor: pointer; }
-.psearch-pop { position: absolute; top: calc(100% + 8px); left: 0; width: max(100%, 360px); z-index: 40; padding: 6px; border-radius: 14px; background: var(--bg-2); border: 1px solid var(--line);
+.psearch-pop { position: absolute; top: calc(100% + 8px); left: 0; right: 0; box-sizing: border-box; z-index: 40; padding: 6px; border-radius: 14px; background: var(--bg-2); border: 1px solid var(--line);
   box-shadow: 0 24px 50px -20px #000, 0 0 0 1px #000; }
 .psearch-pop ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: 420px; overflow: auto; }
 .psearch-pop li { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 10px; cursor: pointer; }
