@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /epic-callback.html
+
+Sitemap: https://clutchvs.com/sitemap.xml
