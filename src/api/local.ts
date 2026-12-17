@@ -272,6 +272,8 @@ export class LocalBackend implements Backend {
   async verifyEmailCode() { /* demo: accounts are confirmed instantly */ }
   async linkedProviders() { return ['email'] }
   async linkDiscord() { fail('Discord linking works only on the live site (not in demo mode).') }
+  async joinDiscordServer() { fail('The Discord bot works only on the live site (not in demo mode).') }
+  async discordStatus() { return null }
   async linkTwitch() { fail('Twitch linking works only on the live site (not in demo mode). Use Demo tools → Go live to try the LIVE tag.') }
   async unlinkTwitch() { }
   async liveStreamers() { return structuredClone(this.db.twitch_live ?? {}) }

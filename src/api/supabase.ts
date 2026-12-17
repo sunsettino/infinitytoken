@@ -6,6 +6,7 @@ import type {
   Perks, SnipeResult,
 } from '../types'
 import type { Backend } from './backend'
+import { DISCORD_JOIN_EVENT, DISCORD_SCOPES, setDiscordJoinFlag, takeDiscordJoinFlag, type DiscordJoinResult } from './discordJoin'
 import type { PerkId, ResetKind } from '../shop/perks'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -58,7 +59,12 @@ export class SupabaseBackend implements Backend {
   constructor() {
     // PKCE: email links come back as ?code=… (not #access_token) so they don't clash with the HashRouter
     this.sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { flowType: 'pkce', detectSessionInUrl: true, persistSession: true } })
-    this.sb.auth.onAuthStateChange(() => this.emit())
+    this.sb.auth.onAuthStateChange((_event, session) => {
+      this.emit()
+      // back from a Discord login that asked for "join servers": add the player to the ClutchVS server
+      const token = session?.provider_token
+      if (token && takeDiscordJoinFlag()) setTimeout(() => void this.joinDiscordNow(token), 0) // never await Supabase calls inside this callback
+    })
     this.sb
       .channel('db-changes')
       .on('postgres_changes', { event: '*', schema: 'public' }, () => this.emitSoon())
@@ -122,9 +128,30 @@ export class SupabaseBackend implements Backend {
     if (error) throw new Error(error.code === 'email_not_confirmed' || /not confirmed/i.test(error.message) ? 'CHECK_EMAIL' : error.message)
   }
   private redirectUrl() { return window.location.origin + window.location.pathname }
-  async loginWithDiscord() {
-    const { error } = await this.sb.auth.signInWithOAuth({ provider: 'discord', options: { redirectTo: this.redirectUrl() } })
-    if (error) throw new Error(/not enabled|unsupported provider/i.test(error.message) ? 'Discord login is not enabled yet.' : error.message)
+  async loginWithDiscord(back = '') {
+    setDiscordJoinFlag()
+    const { error } = await this.sb.auth.signInWithOAuth({ provider: 'discord', options: { redirectTo: this.redirectUrl() + back, scopes: DISCORD_SCOPES } })
+    if (error) { takeDiscordJoinFlag(); throw new Error(/not enabled|unsupported provider/i.test(error.message) ? 'Discord login is not enabled yet.' : error.message) }
+  }
+  /** players who logged in before the bot existed: log in with Discord again to give the "join servers" permission */
+  async joinDiscordServer() { await this.loginWithDiscord('#/dashboard') }
+  async discordStatus() {
+    const r = await this.rpcRead<{ in_guild: boolean; joined_at: string } | null>('discord_status').catch(() => null)
+    return r ? { in_guild: !!r.in_guild, joined_at: String(r.joined_at) } : null
+  }
+  private async joinDiscordNow(accessToken: string) {
+    let detail: DiscordJoinResult
+    try {
+      const { data, error } = await this.sb.functions.invoke('discord', { body: { action: 'join', access_token: accessToken } })
+      if (error) {
+        let msg = error.message
+        try { const j = await (error as { context?: Response }).context?.json(); if (j?.error) msg = j.error } catch { /* ignore */ }
+        if (/Failed to send a request|not found|404/i.test(msg)) return // bot not deployed yet: stay quiet
+        detail = { ok: false, error: msg }
+      } else detail = { ok: true, already: !!(data as Row)?.already }
+    } catch (e) { detail = { ok: false, error: (e as Error).message } }
+    window.dispatchEvent(new CustomEvent<DiscordJoinResult>(DISCORD_JOIN_EVENT, { detail }))
+    this.emitSoon()
   }
   async linkedProviders() {
     const { data, error } = await this.sb.auth.getUserIdentities()
@@ -132,7 +159,9 @@ export class SupabaseBackend implements Backend {
     return (data?.identities ?? []).map((i) => i.provider)
   }
   async linkDiscord() {
-    const { error } = await this.sb.auth.linkIdentity({ provider: 'discord', options: { redirectTo: this.redirectUrl() + '#/dashboard' } })
+    setDiscordJoinFlag()
+    const { error } = await this.sb.auth.linkIdentity({ provider: 'discord', options: { redirectTo: this.redirectUrl() + '#/dashboard', scopes: DISCORD_SCOPES } })
+    if (error) takeDiscordJoinFlag()
     if (error) throw new Error(/manual linking/i.test(error.message) ? 'Account linking is disabled in Supabase (enable "Manual linking").' : error.message)
   }
   async linkTwitch() {

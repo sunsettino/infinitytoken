@@ -198,6 +198,8 @@ function LinkedAccounts() {
   const { me, refresh } = useAuth()
   const toast = useToast()
   const { data: providers, loading } = useLive(() => api.linkedProviders(), [me?.id], [] as string[])
+  const { data: server } = useLive(() => (me ? api.discordStatus() : Promise.resolve(null)), [me?.id], null as { in_guild: boolean } | null)
+  const inServer = !!server?.in_guild
   const { busy, run } = useAction()
   const [unlink, setUnlink] = useState(false)
   if (!me) return null
@@ -236,8 +238,15 @@ function LinkedAccounts() {
         </div>
         <div className="dash-link-row">
           <span className="dash-brand dash-discord"><DiscordIcon /></span>
-          <div className="grow"><b>Discord</b><small className="muted">{discord ? 'Linked: you can log in with Discord' : 'Link it so you never lose access'}</small></div>
-          {loading ? null : discord ? <span className="owned-chip">Linked</span>
+          <div className="grow"><b>Discord</b><small className="muted">{!discord ? 'Link it so you never lose access, and join the ClutchVS server'
+            : inServer ? `Linked · You're in the ClutchVS server${epicLinked ? ' with your Epic name' : ''}`
+            : 'Linked: you can log in with Discord. Join the server to get your Verified role'}</small></div>
+          {loading ? null : discord
+            ? <div className="row gap-sm wrap-row end">
+                <span className="owned-chip">Linked</span>
+                {inServer ? <span className="owned-chip">In server</span>
+                  : <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => run(() => api.joinDiscordServer())}>Join server</button>}
+              </div>
             : <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => run(() => api.linkDiscord())}>Link Discord</button>}
         </div>
         <div className="dash-link-row">

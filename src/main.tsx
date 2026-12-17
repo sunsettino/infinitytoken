@@ -17,6 +17,7 @@ import Referrals from './pages/Referrals'
 import { ReferralLanding, rememberRef, useReferralAttach } from './referral'
 import { LiveProvider } from './live'
 import { VipProvider } from './vip'
+import { DiscordJoinToasts } from './discordJoin'
 import { EpicCallback, useEpicAutoSync } from './epic'
 import { LoginModalProvider, peekNext, takeNext } from './loginModal'
 import { Privacy, Terms } from './pages/Legal'
@@ -50,6 +51,7 @@ createRoot(document.getElementById('root')!).render(
           <LoginModalProvider>
           <LiveProvider><VipProvider>
           <Layout>
+            <DiscordJoinToasts />
             <OnboardingGate />
             <Routes>
               <Route path="/" element={<Home />} />

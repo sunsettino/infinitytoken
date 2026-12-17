@@ -98,6 +98,23 @@ npm run dev
   Supabase → Authentication → Providers → Twitch (Client ID + Secret); secrets `TWITCH_CLIENT_ID` e `TWITCH_CLIENT_SECRET`;
   deploy della funzione `twitch` (Verify JWT OFF); SQL `supabase/migrations/048_twitch.sql`.
 
+## Bot Discord (entra nel server + ruoli)
+
+- Il login con Discord chiede anche il permesso **"Entrare nei server per te"** (`guilds.join`). Subito dopo il login il sito chiama
+  la Edge Function `discord` (`join`): il bot aggiunge il giocatore al server ClutchVS con il ruolo **Verified** (+ VIP / VIP+ se attivo)
+  e, se Epic è collegato, il **nome Epic come nickname**. Chi si era registrato prima trova **Join server** in Dashboard → Linked accounts.
+- Collegare/scollegare Epic e comprare/regalare VIP mettono il giocatore in `discord_sync_queue`; la scadenza VIP la trova `discord_cron()`.
+  Ogni minuto pg_cron chiama la funzione (`sync`) solo se c'è lavoro. Il bot tocca solo i suoi 3 ruoli e toglie solo il nickname messo da lui.
+- **Setup**:
+  1. <https://discord.com/developers/applications> → la **stessa applicazione** del login Discord di Supabase → **Bot** → Reset Token
+     (copialo solo nei secrets di Supabase). Nessun privileged intent serve.
+  2. OAuth2 → URL Generator: scope `bot`, permessi **Create Instant Invite, Manage Nicknames, Manage Roles** → apri il link e aggiungi il bot al server.
+  3. Nel server crea i ruoli **Verified**, **VIP**, **VIP+** e trascina il ruolo del bot **sopra** di loro (Impostazioni server → Ruoli).
+  4. Modalità sviluppatore di Discord → tasto destro sul server / sui ruoli → Copia ID.
+  5. Supabase secrets: `DISCORD_BOT_TOKEN`, `DISCORD_GUILD_ID`, `DISCORD_ROLE_VERIFIED`, `DISCORD_ROLE_VIP`, `DISCORD_ROLE_VIP_PLUS`.
+  6. Deploy della funzione `discord` (Verify JWT **OFF**) e SQL `supabase/migrations/053_discord_bot.sql` (dopo la 050).
+- Il proprietario del server non può essere rinominato da nessun bot (limite di Discord): riceve solo i ruoli.
+
 ## Tip tra giocatori
 Pulsante **Tip** sulla scheda giocatore e sul profilo. Tassa del 10% (chi manda paga l'importo, chi riceve prende il 90%). Da 0.10 a 500 token per tip, max 20 tip all'ora, messaggio facoltativo (80 caratteri, parole vietate nascoste).
 Entrambi vedono una transazione "Tip" nello storico, chi riceve ha una notifica. Non conta nelle statistiche/classifiche.

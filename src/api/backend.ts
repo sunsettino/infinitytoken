@@ -24,6 +24,10 @@ export interface Backend {
   linkedProviders(): Promise<string[]>
   /** attach Discord to the current (e.g. email) account */
   linkDiscord(): Promise<void>
+  /** log in with Discord again to give the bot the "join servers" permission (adds the player to the ClutchVS server) */
+  joinDiscordServer(): Promise<void>
+  /** the player on the ClutchVS Discord server: null = the bot never added them */
+  discordStatus(): Promise<{ in_guild: boolean; joined_at: string } | null>
   /** Twitch (Supabase Auth identity): used for the LIVE tag */
   linkTwitch(): Promise<void>
   unlinkTwitch(): Promise<void>

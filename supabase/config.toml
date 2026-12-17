@@ -6,3 +6,7 @@ verify_jwt = false
 [functions.crypto]
 # called by the site (checks the session itself) and by pg_cron every minute (no session)
 verify_jwt = false
+
+[functions.discord]
+# 'join' checks the caller's session itself; 'sync' is called by pg_cron every minute (no session)
+verify_jwt = false
