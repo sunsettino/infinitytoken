@@ -73,7 +73,7 @@ $$;
 -- Returns the Storage paths that are no longer used (the function deletes those files).
 drop function if exists public.announcements_apply(jsonb, boolean);
 drop function if exists public.announcements_apply(text[], jsonb, boolean);
-create or replace function public.announcements_apply(p_ids text[], p_rows jsonb, p_complete boolean default false, p_keep int default 30) returns jsonb
+create or replace function public.announcements_apply(p_ids text[], p_rows jsonb, p_complete boolean default false, p_keep int default 10) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare v_ids text[] := coalesce(p_ids, '{}'); v_oldest numeric; v_gone text[];
 begin
@@ -104,7 +104,7 @@ begin
   -- keep only the newest posts
   with d as (
     delete from announcements a
-    where a.id not in (select id from announcements order by created_at desc, id::numeric desc limit greatest(coalesce(p_keep, 30), 1))
+    where a.id not in (select id from announcements order by created_at desc, id::numeric desc limit greatest(coalesce(p_keep, 10), 1))
     returning a.files
   )
   select v_gone || coalesce(array_agg(f), '{}') into v_gone from d, unnest(d.files) f;

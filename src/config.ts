@@ -14,7 +14,7 @@ export const PAYPAL_ME = 'ScarlettDma'
 export const paypalMeUrl = (eur?: number) => `https://paypal.me/${PAYPAL_ME}${eur ? `/${eur}EUR` : ''}`
 
 /** Social links shown in the top bar (leave empty to hide). */
-export const SOCIALS: Record<'discord' | 'youtube' | 'x' | 'tiktok', string> = { discord: 'https://discord.gg/DHNzehHw54', youtube: '', x: '', tiktok: '' }
+export const SOCIALS: Record<'discord' | 'youtube' | 'x' | 'tiktok', string> = { discord: 'https://discord.gg/9A86PUyycM', youtube: '', x: '', tiktok: '' }
 
 /** Epic Account Services (public client id; the secret lives only in the Supabase Edge Function). */
 export const EPIC_CLIENT_ID = 'xyza7891YF8YrV0MMcQgjkvG8qrwlSu3'

@@ -122,7 +122,7 @@ npm run dev
   emoji, timestamp `<t:…:R>`, spoiler…), foto/video allegati e i "riquadri" (embed). Modifiche e cancellazioni su Discord
   si vedono anche sul sito. Aggiornamento ogni minuto (pg_cron → funzione `discord`, azione `feed`).
 - Le immagini di Discord scadono dopo ~1 giorno: la funzione le copia nel bucket pubblico Storage `announcements` (max 10 MB l'una).
-- Il sito tiene solo gli ultimi **30** post (i più vecchi spariscono, con le loro immagini). Per cambiare il numero: secret `DISCORD_ADS_KEEP` (1–80).
+- Il sito tiene solo gli ultimi **10** post (i più vecchi spariscono, con le loro immagini). Per cambiare il numero: secret `DISCORD_ADS_KEEP` (1–80).
 - **Setup**:
   1. Developer Portal → la tua app → **Bot** → attiva **Message Content Intent** (serve per leggere il testo dei messaggi).
   2. Nel canale annunci di Discord: il bot deve avere **Visualizza canale** e **Leggi cronologia messaggi**.
