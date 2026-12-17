@@ -2063,3 +2063,4 @@ button.pcard-foot { width: 100%; border: 1px solid var(--line); color: inherit; 
 .dc-spoiler * { visibility: hidden; }
 .dc-spoiler.shown { background: rgba(255,255,255,.08); color: inherit; cursor: auto; }
 .dc-spoiler.shown * { visibility: visible; }
+.sb-bottom { border-top: 1px solid var(--line); }
