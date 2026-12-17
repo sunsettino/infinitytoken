@@ -115,6 +115,21 @@ npm run dev
   6. Deploy della funzione `discord` (Verify JWT **OFF**) e SQL `supabase/migrations/053_discord_bot.sql` (dopo la 050).
 - Il proprietario del server non può essere rinominato da nessun bot (limite di Discord): riceve solo i ruoli.
 
+## Casella support@clutchvs.com (Admin → Support mail)
+
+- Solo l'**owner** la vede (gli admin no). Le email a qualunque indirizzo @clutchvs.com arrivano in **Admin → Support mail**,
+  raggruppate in conversazioni; si risponde dal sito (parte da support@clutchvs.com), si archivia, si segna non letta, si elimina.
+  Nuova email → campanella all'owner. L'HTML del mittente si apre in un riquadro bloccato (niente script); se SPF/DKIM/DMARC falliscono c'è un avviso.
+- Funziona con **Resend** (gratis: 3000 email/mese, 100 al giorno; allegati tenuti 30 giorni). Edge Function `support-mail`, SQL `054_support_mail.sql`.
+- **Setup**:
+  1. Account su <https://resend.com> → **Domains → Add domain** `clutchvs.com` (regione EU) → copia i record DNS su Hostinger (DNS / Nameservers) → Verify.
+  2. Nella pagina del dominio attiva **Enable Receiving** → aggiungi su Hostinger il record **MX** che mostra Resend
+     (deve avere la priorità più bassa tra gli MX di `clutchvs.com`; togli gli MX vecchi di Hostinger se non usi la loro email).
+  3. **API Keys** → crea una chiave *Full access* → secret Supabase `RESEND_API_KEY`.
+  4. **Webhooks** → Add endpoint `https://qygguouphtbpfleyivjt.supabase.co/functions/v1/support-mail`, evento **email.received**
+     → copia il *Signing secret* (`whsec_…`) → secret Supabase `RESEND_WEBHOOK_SECRET`.
+  5. Deploy della funzione `support-mail` (Verify JWT **OFF**) ed esegui `supabase/migrations/054_support_mail.sql`.
+
 ## Tip tra giocatori
 Pulsante **Tip** sulla scheda giocatore e sul profilo. Tassa del 10% (chi manda paga l'importo, chi riceve prende il 90%). Da 0.10 a 500 token per tip, max 20 tip all'ora, messaggio facoltativo (80 caratteri, parole vietate nascoste).
 Entrambi vedono una transazione "Tip" nello storico, chi riceve ha una notifica. Non conta nelle statistiche/classifiche.

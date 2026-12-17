@@ -10,3 +10,7 @@ verify_jwt = false
 [functions.discord]
 # 'join' checks the caller's session itself; 'sync' is called by pg_cron every minute (no session)
 verify_jwt = false
+
+[functions.support-mail]
+# Resend's webhook has no login (checked with its signature); the owner's actions check the session themselves
+verify_jwt = false

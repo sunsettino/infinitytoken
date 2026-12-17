@@ -7,7 +7,7 @@ import { EPIC_UNLINK_PRICE, MAX_ENTRY, MIN_ENTRY, MIN_WITHDRAW, PLATFORM_FEE, ti
 import type {
   CreateMatchInput, Match, MatchFilter, MatchMessage, MatchPlayer, Me, Notification, Profile,
   RegisterInput, Report, Team, TeamInvite, Transaction, TxType, CustomTitle, CryptoOrder, CryptoPayment, CryptoQuote, ReferralInfo, LiveStream, VipStatus, VipTier, PlayerHit, HomeStats, RecentWin, TopPlayer, PaypalClaim, PaypalOrder, AdminPaypalOrder, Withdrawal, AdminOverview, AdminUserDetail, AdminCryptoOrder, AdminLogRow,
-  Perks, SnipeResult,
+  Perks, SnipeResult, SupportStatus, SupportThreadRow, SupportThread, SupportMessage,
 } from '../types'
 import { PERKS, RESETS, type PerkId, type ResetKind } from '../shop/perks'
 import type { Backend } from './backend'
@@ -49,6 +49,7 @@ interface DB {
   free_spins?: Record<string, Record<string, number>>
   twitch_live?: Record<string, LiveStream>
   vip_subs?: Record<string, VipStatus & { granted_tier?: VipTier }>
+  support?: (Omit<SupportThread, 'user'> & { unread: boolean; last_at: string })[]
 }
 type PPRow = { txn_id: string; amount: number; currency: string; ff: boolean; memo: string | null; email: string; paid_at: string
   state: 'unclaimed' | 'counted' | 'held'; rule: 'paid' | 'part' | 'extra' | null; order_id: string | null }
@@ -1378,6 +1379,90 @@ export class LocalBackend implements Backend {
     this.save()
   }
   async adminLog() { this.requireOwner(); return structuredClone((this.db.admin_log ?? []).slice(0, 200)) }
+
+  // ---------- support mailbox (demo: two sample emails, replies are not really sent) ----------
+  private supportBox() {
+    if (!this.db.support) {
+      const ago = (h: number) => new Date(Date.now() - h * 3600_000).toISOString()
+      const msg = (m: Partial<SupportMessage>): SupportMessage => ({ id: uid(), direction: 'in', from_email: '', from_name: '', to: ['support@clutchvs.com'], cc: [], subject: '',
+        text: '', html: null, attachments: [], auth: { spf: 'pass', dkim: 'pass', dmarc: 'pass' }, created_at: now(), sent_by: null, ...m })
+      this.db.support = [
+        { id: uid(), subject: 'Match not paid out', contact_email: 'player.one@example.com', contact_name: 'Player One', status: 'open', unread: true, created_at: ago(2), last_at: ago(2),
+          messages: [msg({ from_email: 'player.one@example.com', from_name: 'Player One', subject: 'Match not paid out', created_at: ago(2),
+            text: 'Hi, I won my 1v1 Box Fight an hour ago but the prize is not in my wallet yet.\nMatch id is in the screenshot.\n\nThanks!',
+            attachments: [{ id: 'demo-att', filename: 'screenshot.png', content_type: 'image/png', size: 182044 }] })] },
+        { id: uid(), subject: 'Partnership', contact_email: 'team@example.org', contact_name: 'Example Esports', status: 'open', unread: false, created_at: ago(30), last_at: ago(26),
+          messages: [
+            msg({ from_email: 'team@example.org', from_name: 'Example Esports', subject: 'Partnership', created_at: ago(30), text: 'Hello ClutchVS team, we would like to host a weekly cup on your site. Are you open to it?',
+              html: '<p>Hello <b>ClutchVS</b> team,</p><p>we would like to host a weekly cup on your site. Are you open to it?</p>' }),
+            msg({ direction: 'out', from_email: 'support@clutchvs.com', from_name: 'ClutchVS Support', to: ['team@example.org'], subject: 'Re: Partnership', created_at: ago(26),
+              text: 'Hi! Sure, tell us more: which modes and how many teams?', auth: null, sent_by: 'owner' }),
+          ] },
+      ]
+      this.save()
+    }
+    return this.db.support!
+  }
+  async supportThreads(status: SupportStatus | 'all', search: string, page: number) {
+    this.requireOwner()
+    const q = search.trim().toLowerCase()
+    const all = this.supportBox().filter((t) => (status === 'all' || t.status === status)
+      && (!q || [t.subject, t.contact_email, t.contact_name].some((x) => x.toLowerCase().includes(q))))
+      .sort((a, b) => b.last_at.localeCompare(a.last_at))
+    const rows: SupportThreadRow[] = all.slice(page * 25, page * 25 + 25).map((t) => {
+      const last = t.messages[t.messages.length - 1]
+      return { id: t.id, subject: t.subject, contact_email: t.contact_email, contact_name: t.contact_name, status: t.status, unread: t.unread,
+        message_count: t.messages.length, last_at: t.last_at, preview: last ? last.text.replace(/\s+/g, ' ').slice(0, 140) : null, last_dir: last?.direction ?? null }
+    })
+    return { total: all.length, rows }
+  }
+  async supportThread(id: string): Promise<SupportThread> {
+    this.requireOwner()
+    const t = this.supportBox().find((x) => x.id === id) ?? fail('Conversation not found.')
+    if (t.unread) { t.unread = false; localStorage.setItem(KEY, JSON.stringify(this.db)) } // no change event: the open thread would reload in a loop
+    const { unread: _u, last_at: _l, ...rest } = structuredClone(t)
+    return { ...rest, user: null }
+  }
+  async supportReply(threadId: string, text: string) {
+    const me = this.requireOwner()
+    const t = this.supportBox().find((x) => x.id === threadId) ?? fail('Conversation not found.')
+    if (!text.trim()) fail('Write a message first.')
+    t.messages.push({ id: uid(), direction: 'out', from_email: 'support@clutchvs.com', from_name: 'ClutchVS Support', to: [t.contact_email], cc: [],
+      subject: /^re\s*:/i.test(t.subject) ? t.subject : `Re: ${t.subject}`, text: text.trim(), html: null, attachments: [], auth: null, created_at: now(), sent_by: me.username })
+    t.last_at = now(); t.unread = false
+    this.save()
+  }
+  async supportCompose(to: string, subject: string, text: string) {
+    const me = this.requireOwner()
+    const email = to.trim().toLowerCase()
+    if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email)) fail('Enter a valid email address.')
+    if (!subject.trim()) fail('Add a subject.')
+    if (!text.trim()) fail('Write a message first.')
+    const id = uid()
+    this.supportBox().push({ id, subject: subject.trim(), contact_email: email, contact_name: '', status: 'open', unread: false, created_at: now(), last_at: now(),
+      messages: [{ id: uid(), direction: 'out', from_email: 'support@clutchvs.com', from_name: 'ClutchVS Support', to: [email], cc: [], subject: subject.trim(),
+        text: text.trim(), html: null, attachments: [], auth: null, created_at: now(), sent_by: me.username }] })
+    this.save()
+    return id
+  }
+  async supportSetThread(id: string, patch: { status?: SupportStatus; unread?: boolean }) {
+    this.requireOwner()
+    const t = this.supportBox().find((x) => x.id === id) ?? fail('Conversation not found.')
+    if (patch.status) t.status = patch.status
+    if (patch.unread !== undefined) t.unread = patch.unread
+    this.save()
+  }
+  async supportDeleteThread(id: string) {
+    this.requireOwner()
+    this.db.support = this.supportBox().filter((x) => x.id !== id)
+    this.save()
+  }
+  async supportUnread() {
+    const u = this.db.users.find((x) => x.id === localStorage.getItem(SESSION))
+    if (u?.role !== 'owner') return 0
+    return this.supportBox().filter((t) => t.unread && t.status === 'open').length
+  }
+  async supportAttachmentUrl(): Promise<string> { return fail('Attachments open only on the live site (demo).') }
 
   // ---------- demo helpers ----------
   async demoMakeOwner() { const u = this.requireUser(); u.role = 'owner'; this.save() }

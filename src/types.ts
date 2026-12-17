@@ -272,3 +272,24 @@ export interface RegisterInput {
   epic_name: string
   region: string
 }
+
+/* ---------- support mailbox (Admin → Support mail, owner only) ---------- */
+export type SupportStatus = 'open' | 'archived'
+export interface SupportThreadRow {
+  id: string; subject: string; contact_email: string; contact_name: string; status: SupportStatus; unread: boolean
+  message_count: number; last_at: string; preview: string | null; last_dir: 'in' | 'out' | null
+}
+export interface SupportAttachment { id: string; filename: string; content_type: string; size: number | null }
+export interface SupportMessage {
+  id: string; direction: 'in' | 'out'; from_email: string; from_name: string; to: string[]; cc: string[]; subject: string
+  text: string; html: string | null; attachments: SupportAttachment[]
+  /** Resend's check of the sender: 'pass' | 'fail' | … */
+  auth: { spf?: string; dkim?: string; dmarc?: string } | null
+  created_at: string; sent_by: string | null
+}
+export interface SupportThread {
+  id: string; subject: string; contact_email: string; contact_name: string; status: SupportStatus; created_at: string
+  /** the ClutchVS account using this email, if any */
+  user: { id: string; username: string } | null
+  messages: SupportMessage[]
+}

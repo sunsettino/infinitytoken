@@ -9,13 +9,14 @@ import { Select } from '../ui/Select'
 import { Tok } from '../token'
 import { Copy } from '../checkout'
 import { KindIcon, TX_META, txKind, txNote } from '../notify'
+import { SupportMail } from './AdminMail'
 
 /**
  * Admin & owner panel. Admins: overview, matches, users (read only). Owner: also roles, balances,
  * token payments, withdrawals and the log of every staff action. Every rule is enforced again on the server.
  */
-type Tab = 'overview' | 'matches' | 'users' | 'payments' | 'withdrawals' | 'log'
-const OWNER_TABS: Tab[] = ['payments', 'withdrawals', 'log']
+type Tab = 'overview' | 'matches' | 'users' | 'mail' | 'payments' | 'withdrawals' | 'log'
+const OWNER_TABS: Tab[] = ['mail', 'payments', 'withdrawals', 'log']
 
 const I = {
   home: 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
@@ -25,6 +26,7 @@ const I = {
   out: 'M12 19V5M5 12l7-7 7 7M4 21h16',
   log: 'M4 6h16M4 12h16M4 18h10',
   alert: 'M12 8v5M12 16h.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z',
+  mail: 'M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM3 6l9 7 9-7',
   live: 'M12 12m-3 0a3 3 0 1 0 6 0 3 3 0 1 0-6 0M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8',
   plus: 'M12 5v14M5 12h14',
   arrow: 'M9 6l6 6-6 6',
@@ -508,6 +510,7 @@ const HEAD: Record<Tab, [string, string]> = {
   overview: ['Overview', 'How the site is doing and what needs you.'],
   matches: ['Matches', 'Resolve disputes and keep an eye on live matches.'],
   users: ['Players', 'Look up any player. Click a row for details.'],
+  mail: ['Support mail', 'Emails to support@clutchvs.com. Only the owner can see them.'],
   payments: ['Token payments', 'PayPal and USDC orders from the Tokens shop.'],
   withdrawals: ['Withdrawals', 'Pay players in USDC on Solana, or reject and refund.'],
   log: ['Staff log', 'Every staff action, newest first.'],
@@ -521,6 +524,7 @@ export default function Admin() {
   const tab: Tab = raw && Object.keys(HEAD).includes(raw) && (owner || !OWNER_TABS.includes(raw)) ? raw : 'overview'
   const { data: ov } = useLive(() => (staff ? api.adminOverview() : Promise.resolve(null)), [staff], null as AdminOverview | null)
   const [askState, setAsk] = useState<Ask | null>(null)
+  const { data: mailUnread, reload: reloadUnread } = useLive(() => (owner ? api.supportUnread() : Promise.resolve(0)), [owner], 0)
   const go = (t: Tab, q?: string) => { const n = new URLSearchParams(); if (t !== 'overview') n.set('tab', t); if (q) n.set('q', q); setSp(n, { replace: true }); window.scrollTo({ top: 0 }) }
   if (!staff) return <Empty title="Staff only">This page is for ClutchVS staff.</Empty>
   const Nav = ({ t, icon, label, badge, tone }: { t: Tab; icon: string; label: string; badge?: number | null; tone?: string }) => (
@@ -542,6 +546,7 @@ export default function Admin() {
           <Nav t="users" icon={I.users} label="Players" />
           {owner && <>
             <span className="adm-nav-sep">Owner</span>
+            <Nav t="mail" icon={I.mail} label="Support mail" badge={mailUnread} tone="#7c5cff" />
             <Nav t="payments" icon={I.coin} label="Payments" badge={payTodo} tone="#ff4d6a" />
             <Nav t="withdrawals" icon={I.out} label="Withdrawals" badge={ov?.withdrawals_pending} tone="#35a2ff" />
             <Nav t="log" icon={I.log} label="Staff log" />
@@ -553,6 +558,10 @@ export default function Admin() {
         {tab === 'overview' && <Overview o={ov} owner={owner} go={go} />}
         {tab === 'matches' && <Matches ask={setAsk} />}
         {tab === 'users' && <Users owner={owner} ask={setAsk} />}
+        {tab === 'mail' && owner && (
+          <SupportMail threadId={sp.get('t')} ask={setAsk} onUnreadChange={reloadUnread}
+            open={(id) => { const n = new URLSearchParams({ tab: 'mail' }); if (id) n.set('t', id); setSp(n, { replace: true }) }} />
+        )}
         {tab === 'payments' && owner && <PaymentsTabs ask={setAsk} initial={sp.get('q') ?? ''} />}
         {tab === 'withdrawals' && owner && <Withdrawals ask={setAsk} />}
         {tab === 'log' && owner && <Log />}

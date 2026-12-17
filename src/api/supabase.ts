@@ -3,7 +3,7 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL } from '../config'
 import type {
   GiftTarget, LeaderBoard, LeaderPeriod, LeaderRow, PlayerStats, SpinResult, WheelsToday, CreateMatchInput, Match, MatchFilter, MatchMessage, Me, Notification, Profile,
   RegisterInput, Report, Team, TeamInvite, Transaction, CustomTitle, CryptoOrder, CryptoQuote, ReferralInfo, LiveStream, VipStatus, PlayerHit, HomeStats, RecentWin, VipTier, PaypalClaim, PaypalOrder, AdminPaypalOrder, Withdrawal, AdminOverview, AdminUserDetail, AdminCryptoOrder, AdminLogRow,
-  Perks, SnipeResult,
+  Perks, SnipeResult, SupportStatus, SupportThreadRow, SupportThread,
 } from '../types'
 import type { Backend } from './backend'
 import { DISCORD_JOIN_EVENT, DISCORD_SCOPES, setDiscordJoinFlag, takeDiscordJoinFlag, type DiscordJoinResult } from './discordJoin'
@@ -533,4 +533,32 @@ export class SupabaseBackend implements Backend {
   }
   async adminPaypalReview(orderId: string, action: 'credit' | 'close') { await this.rpc('admin_paypal_review', { p_order: orderId, p_action: action }) }
   async adminLog() { return (await this.rpcRead<Row[]>('admin_log_list')) as unknown as AdminLogRow[] }
+  private async supportFn(body: Row): Promise<Row> {
+    const { data, error } = await this.sb.functions.invoke('support-mail', { body })
+    if (error) {
+      let msg = error.message
+      try { const j = await (error as { context?: Response }).context?.json(); if (j?.error) msg = j.error } catch { /* ignore */ }
+      if (/Failed to send a request|not found|404/i.test(msg)) msg = 'The support mailbox is not deployed yet (Supabase Edge Function "support-mail").'
+      throw new Error(msg)
+    }
+    return (data ?? {}) as Row
+  }
+  async supportThreads(status: SupportStatus | 'all', search: string, page: number) {
+    const r = await this.rpcRead<{ total: number; rows: SupportThreadRow[] }>('support_threads_list', { p_status: status, p_search: search, p_page: page })
+    return { total: Number(r?.total ?? 0), rows: r?.rows ?? [] }
+  }
+  // read-only on purpose: opening a conversation marks it read, and a change event would reopen it in a loop
+  async supportThread(id: string) { return await this.rpcRead<SupportThread>('support_thread_get', { p_thread: id }) }
+  async supportReply(threadId: string, text: string) { await this.supportFn({ action: 'reply', thread_id: threadId, text }); this.emitSoon() }
+  async supportCompose(to: string, subject: string, text: string) {
+    const r = await this.supportFn({ action: 'compose', to, subject, text }); this.emitSoon(); return String(r.thread)
+  }
+  async supportSetThread(id: string, patch: { status?: SupportStatus; unread?: boolean }) {
+    await this.rpc('support_thread_set', { p_thread: id, p_status: patch.status ?? null, p_unread: patch.unread ?? null })
+  }
+  async supportDeleteThread(id: string) { await this.rpc('support_thread_delete', { p_thread: id }) }
+  async supportUnread() { return Number(await this.rpcRead<number>('support_unread').catch(() => 0)) || 0 }
+  async supportAttachmentUrl(messageId: string, attachmentId: string) {
+    return String((await this.supportFn({ action: 'attachment', message_id: messageId, attachment_id: attachmentId })).url)
+  }
 }

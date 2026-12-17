@@ -1,7 +1,7 @@
 import type {
   GiftTarget, LeaderBoard, LeaderPeriod, LeaderRow, PlayerStats, SpinResult, WheelsToday, CreateMatchInput, Match, MatchFilter, MatchMessage, Me, Notification, Profile,
   RegisterInput, Report, Team, TeamInvite, Transaction, CustomTitle, CryptoOrder, CryptoQuote, ReferralInfo, LiveStream, VipStatus, PlayerHit, HomeStats, RecentWin, VipTier, PaypalClaim, PaypalOrder, AdminPaypalOrder, Withdrawal, AdminOverview, AdminUserDetail, AdminCryptoOrder, AdminLogRow,
-  Perks, SnipeResult,
+  Perks, SnipeResult, SupportStatus, SupportThreadRow, SupportThread,
 } from '../types'
 import type { PerkId, ResetKind } from '../shop/perks'
 
@@ -183,6 +183,19 @@ export interface Backend {
   adminPaypalOrders(status: string): Promise<AdminPaypalOrder[]>
   adminPaypalReview(orderId: string, action: 'credit' | 'close'): Promise<void>
   adminLog(): Promise<AdminLogRow[]>
+  /** support mailbox (owner only): conversations, newest first, 25 per page */
+  supportThreads(status: SupportStatus | 'all', search: string, page: number): Promise<{ total: number; rows: SupportThreadRow[] }>
+  /** one conversation (marks it read) */
+  supportThread(id: string): Promise<SupportThread>
+  supportReply(threadId: string, text: string): Promise<void>
+  /** a new email; returns the new conversation id */
+  supportCompose(to: string, subject: string, text: string): Promise<string>
+  supportSetThread(id: string, patch: { status?: SupportStatus; unread?: boolean }): Promise<void>
+  supportDeleteThread(id: string): Promise<void>
+  /** open conversations with unread emails (0 for non-owners) */
+  supportUnread(): Promise<number>
+  /** a short-lived download link for an attachment of a received email */
+  supportAttachmentUrl(messageId: string, attachmentId: string): Promise<string>
 
   // demo-only helpers
   demoMakeOwner?(): Promise<void>
