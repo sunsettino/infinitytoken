@@ -69,9 +69,11 @@ $$;
 
 -- p_ids: ids of the newest messages of the channel (up to 100); p_rows: the new or changed ones among them.
 -- p_complete: the channel has no older messages. Messages in that range that are no longer on Discord were deleted there, so they go here too.
+-- p_keep: only the newest p_keep posts stay on the site (older ones are removed, so the page doesn't fill up).
 -- Returns the Storage paths that are no longer used (the function deletes those files).
 drop function if exists public.announcements_apply(jsonb, boolean);
-create or replace function public.announcements_apply(p_ids text[], p_rows jsonb, p_complete boolean default false) returns jsonb
+drop function if exists public.announcements_apply(text[], jsonb, boolean);
+create or replace function public.announcements_apply(p_ids text[], p_rows jsonb, p_complete boolean default false, p_keep int default 30) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare v_ids text[] := coalesce(p_ids, '{}'); v_oldest numeric; v_gone text[];
 begin
@@ -99,11 +101,18 @@ begin
   on conflict (id) do update set author_name = excluded.author_name, author_avatar = excluded.author_avatar, content = excluded.content,
     attachments = excluded.attachments, embeds = excluded.embeds, mentions = excluded.mentions, files = excluded.files,
     edited_at = excluded.edited_at, synced_at = now();
+  -- keep only the newest posts
+  with d as (
+    delete from announcements a
+    where a.id not in (select id from announcements order by created_at desc, id::numeric desc limit greatest(coalesce(p_keep, 30), 1))
+    returning a.files
+  )
+  select v_gone || coalesce(array_agg(f), '{}') into v_gone from d, unnest(d.files) f;
   return to_jsonb(v_gone);
 end $$;
 
-revoke all on function public.announcements_sync_due(), public.announcements_known(text[]), public.announcements_apply(text[], jsonb, boolean) from public, anon, authenticated;
-grant execute on function public.announcements_sync_due(), public.announcements_known(text[]), public.announcements_apply(text[], jsonb, boolean) to service_role;
+revoke all on function public.announcements_sync_due(), public.announcements_known(text[]), public.announcements_apply(text[], jsonb, boolean, int) from public, anon, authenticated;
+grant execute on function public.announcements_sync_due(), public.announcements_known(text[]), public.announcements_apply(text[], jsonb, boolean, int) to service_role;
 
 -- every minute
 create extension if not exists pg_cron;

@@ -8,6 +8,7 @@
 //   DISCORD_ROLE_VERIFIED, DISCORD_ROLE_VIP, DISCORD_ROLE_VIP_PLUS   role ids (optional: a missing one is skipped)
 //   DISCORD_ADS_CHANNEL_ID  the announcements channel shown on the site (Info → Announcements). The bot needs
 //                           View Channel + Read Message History there, and "Message Content Intent" ON (Bot tab).
+//   DISCORD_ADS_KEEP        optional, default 30: how many of the newest posts the site keeps (older ones disappear)
 //   SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY are provided automatically.
 // The bot needs Create Invite, Manage Nicknames and Manage Roles, and its role must sit ABOVE Verified / VIP / VIP+.
 //
@@ -186,10 +187,12 @@ async function syncFeed(admin: Admin, rpc: (fn: string, a: Row) => Promise<unkno
   if (!channel) return { skipped: 'DISCORD_ADS_CHANNEL_ID not set' }
   if (!(await rpc('announcements_sync_due', {}))) return { skipped: 'too soon' }
   const guild = env('DISCORD_GUILD_ID')
-  const r = await bot('GET', `/channels/${channel}/messages?limit=100`)
+  const keep = Math.min(Math.max(Math.round(Number(Deno.env.get('DISCORD_ADS_KEEP') ?? 30)) || 30, 1), 80)
+  const limit = Math.min(keep + 20, 100) // a few extra: system messages (pins, joins) are skipped
+  const r = await bot('GET', `/channels/${channel}/messages?limit=${limit}`)
   if (r.status !== 200 || !Array.isArray(r.data)) throw new Fail(`Can't read the announcements channel: ${errText(r)}`)
   const all = r.data as unknown as Row[]
-  const posts = all.filter((m) => m.type === 0 || m.type === 19) // normal messages and replies (no "pinned a message", joins…)
+  const posts = all.filter((m) => m.type === 0 || m.type === 19).slice(0, keep) // normal messages and replies (no "pinned a message", joins…)
   const known = (await rpc('announcements_known', { p_ids: posts.map((m) => m.id) }) ?? {}) as Record<string, Row>
 
   // names for authors (server nickname + server avatar), mentioned roles and channels
@@ -249,7 +252,7 @@ async function syncFeed(admin: Admin, rpc: (fn: string, a: Row) => Promise<unkno
       && (k.edited_at ? Date.parse(k.edited_at) : null) === (row.edited_at ? Date.parse(row.edited_at) : null)
     if (!same) changed.push(row)
   }
-  const gone = (await rpc('announcements_apply', { p_ids: posts.map((m) => m.id), p_rows: changed, p_complete: all.length < 100 }) ?? []) as string[]
+  const gone = (await rpc('announcements_apply', { p_ids: posts.map((m) => m.id), p_rows: changed, p_complete: all.length < limit, p_keep: keep }) ?? []) as string[]
   if (gone.length) await admin.storage.from(BUCKET).remove(gone)
   return { ok: true, posts: posts.length, changed: changed.length, removed_files: gone.length }
 }
