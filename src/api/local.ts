@@ -7,7 +7,7 @@ import { EPIC_UNLINK_PRICE, MAX_ENTRY, MIN_ENTRY, MIN_WITHDRAW, PLATFORM_FEE, ti
 import type {
   CreateMatchInput, Match, MatchFilter, MatchMessage, MatchPlayer, Me, Notification, Profile,
   RegisterInput, Report, Team, TeamInvite, Transaction, TxType, CustomTitle, CryptoOrder, CryptoPayment, CryptoQuote, ReferralInfo, LiveStream, VipStatus, VipTier, PlayerHit, HomeStats, RecentWin, TopPlayer, PaypalClaim, PaypalOrder, AdminPaypalOrder, Withdrawal, AdminOverview, AdminUserDetail, AdminCryptoOrder, AdminLogRow,
-  Perks, SnipeResult, SupportStatus, SupportThreadRow, SupportThread, SupportMessage,
+  Perks, SnipeResult, SupportStatus, SupportThreadRow, SupportThread, SupportMessage, Announcement,
 } from '../types'
 import { PERKS, RESETS, type PerkId, type ResetKind } from '../shop/perks'
 import type { Backend } from './backend'
@@ -321,6 +321,24 @@ export class LocalBackend implements Backend {
       }
     }
     return changed
+  }
+  async announcements(before?: string | null): Promise<Announcement[]> {
+    // demo: sample posts (the live site mirrors the Discord announcements channel)
+    const h = (n: number) => new Date(Date.now() - n * 3600_000).toISOString()
+    const unix = Math.floor(Date.now() / 1000) + 15 * 86400
+    const base = `${location.origin}${location.pathname}`.replace(/index\.html$/, '')
+    const owner = { author_name: 'ClutchVS', author_avatar: `${base}logo-128.png` }
+    const all: Announcement[] = [
+      { id: 'a3', ...owner, created_at: h(3), edited_at: null, attachments: [], mentions: { roles: { '1300000000000000001': { name: 'Verified', color: '#57f287' } } },
+        content: '', embeds: [{ type: 'rich', title: '🛡️ Fair play check', description: 'Last week\'s **win traders** were caught and banned.\n💸 **Their prizes moved up to the next players!**\nPlay every match for real.',
+          url: null, color: 0x7c5cff, timestamp: null, author: null, footer: { text: 'clutchvs.com', icon_url: null }, provider: null, fields: [] }] },
+      { id: 'a2', author_name: 'sunset', author_avatar: null, created_at: h(20), edited_at: h(19), mentions: { roles: { '1300000000000000001': { name: 'Verified', color: '#57f287' } } },
+        content: `# 🎄 Winter cup\nTop 10 on the **Box Fight** leaderboard win tokens · #1 takes **50 tokens** · ends <t:${unix}:R>\nhttps://clutchvs.com/#/leaderboard\n\nOpen to every <@&1300000000000000001> player. Read the rules first: __no teaming__, ~~no excuses~~.\n-# Prizes are paid within 24 hours`,
+        attachments: [{ id: 'img1', url: `${base}banners/matches.jpg`, filename: 'cup.jpg', content_type: 'image/jpeg', width: 1600, height: 900, size: null }], embeds: [] },
+      { id: 'a1', ...owner, created_at: h(60), edited_at: null, mentions: {}, attachments: [], embeds: [],
+        content: '**Welcome to ClutchVS!** 👋\nLink your Epic account, create a match and play for real tokens.\n> Tip: link Discord to join our server automatically.\n- Box Fights\n- Zone Wars\n- Realistics' },
+    ]
+    return all.filter((a) => !before || a.created_at < before)
   }
   async searchPlayers(query: string): Promise<PlayerHit[]> {
     const q = query.trim().toLowerCase()

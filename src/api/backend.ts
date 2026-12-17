@@ -1,7 +1,7 @@
 import type {
   GiftTarget, LeaderBoard, LeaderPeriod, LeaderRow, PlayerStats, SpinResult, WheelsToday, CreateMatchInput, Match, MatchFilter, MatchMessage, Me, Notification, Profile,
   RegisterInput, Report, Team, TeamInvite, Transaction, CustomTitle, CryptoOrder, CryptoQuote, ReferralInfo, LiveStream, VipStatus, PlayerHit, HomeStats, RecentWin, VipTier, PaypalClaim, PaypalOrder, AdminPaypalOrder, Withdrawal, AdminOverview, AdminUserDetail, AdminCryptoOrder, AdminLogRow,
-  Perks, SnipeResult, SupportStatus, SupportThreadRow, SupportThread,
+  Perks, SnipeResult, SupportStatus, SupportThreadRow, SupportThread, Announcement,
 } from '../types'
 import type { PerkId, ResetKind } from '../shop/perks'
 
@@ -33,6 +33,8 @@ export interface Backend {
   unlinkTwitch(): Promise<void>
   /** who is live on Twitch right now, by ClutchVS user id (refreshed every minute by the server) */
   liveStreamers(): Promise<Record<string, LiveStream>>
+  /** Info → Announcements: newest first, 20 at a time (before = created_at of the last one shown; public) */
+  announcements(before?: string | null): Promise<Announcement[]>
   /** top-bar search: players whose name contains the text (2+ letters, max 8; public) */
   searchPlayers(query: string): Promise<PlayerHit[]>
   /** home page: totals and the #1 player of each mode (public) */

@@ -6,6 +6,8 @@
 //                           guilds.join only works with a bot from the application the player authorised.
 //   DISCORD_GUILD_ID        the ClutchVS server id
 //   DISCORD_ROLE_VERIFIED, DISCORD_ROLE_VIP, DISCORD_ROLE_VIP_PLUS   role ids (optional: a missing one is skipped)
+//   DISCORD_ADS_CHANNEL_ID  the announcements channel shown on the site (Info → Announcements). The bot needs
+//                           View Channel + Read Message History there, and "Message Content Intent" ON (Bot tab).
 //   SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY are provided automatically.
 // The bot needs Create Invite, Manage Nicknames and Manage Roles, and its role must sit ABOVE Verified / VIP / VIP+.
 //
@@ -13,6 +15,8 @@
 //                                        server with the Verified (+ VIP) role and their Epic name as nickname.
 // POST { action: 'sync' }                works through discord_sync_queue (Epic linked/unlinked, VIP bought/expired).
 //                                        Anyone may call it: it only brings queued players in line with the database.
+// POST { action: 'feed' }                mirrors the announcements channel into public.announcements (pg_cron, every
+//                                        minute; at most once every 45 s whoever calls it). Images are copied to Storage.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
 const API = 'https://discord.com/api/v10'
@@ -117,6 +121,139 @@ function joinError(r: Res) {
   return `Could not add you to the Discord server (${errText(r)}).`
 }
 
+/* ---------- announcements feed: the Discord channel mirrored on the site ---------- */
+const CDN = 'https://cdn.discordapp.com'
+const BUCKET = 'announcements'
+const FILE_MAX = 10 * 1024 * 1024
+/** Discord file links (attachments) expire after about a day, so those files are copied to Storage */
+const isDiscordFile = (u: string) => /^https:\/\/(cdn|media)\.discordapp\.(com|net)\/(attachments|ephemeral-attachments)\//.test(u)
+type Row = Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
+/** JSON with sorted keys: Postgres (jsonb) stores keys in its own order, so compare this way */
+const canon = (v: unknown): string => Array.isArray(v) ? `[${v.map(canon).join(',')}]`
+  : v && typeof v === 'object' ? `{${Object.keys(v).filter((k) => (v as Row)[k] !== undefined).sort().map((k) => `${JSON.stringify(k)}:${canon((v as Row)[k])}`).join(',')}}`
+  : JSON.stringify(v ?? null)
+const safeName = (s: string) => s.replace(/[^\w.-]+/g, '_').slice(-80) || 'file'
+type Admin = ReturnType<typeof createClient>
+
+async function copyFile(admin: Admin, url: string, path: string, type?: string): Promise<string | null> {
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(20_000) })
+    if (!res.ok || Number(res.headers.get('content-length') ?? 0) > FILE_MAX) return null
+    const buf = new Uint8Array(await res.arrayBuffer())
+    if (buf.byteLength > FILE_MAX) return null
+    const { error } = await admin.storage.from(BUCKET).upload(path, buf, {
+      contentType: type || res.headers.get('content-type') || 'application/octet-stream', upsert: true, cacheControl: '31536000',
+    })
+    return error ? null : admin.storage.from(BUCKET).getPublicUrl(path).data.publicUrl
+  } catch { return null }
+}
+
+function avatarOf(user: Row, member: Row | null | undefined, guild: string) {
+  if (member?.avatar) return `${CDN}/guilds/${guild}/users/${user.id}/avatars/${member.avatar}.${String(member.avatar).startsWith('a_') ? 'gif' : 'png'}?size=128`
+  if (user.avatar) return `${CDN}/avatars/${user.id}/${user.avatar}.${String(user.avatar).startsWith('a_') ? 'gif' : 'png'}?size=128`
+  return `${CDN}/embed/avatars/${Number((BigInt(user.id) >> 22n) % 6n)}.png`
+}
+
+/** keep only what the page draws; Discord-hosted images are copied (and reused when already copied) */
+async function cleanEmbed(admin: Admin, e: Row, msgId: string, i: number, prev: Map<string, Row>, files: string[]) {
+  const pic = async (img: Row | undefined, kind: string) => {
+    if (!img?.url) return undefined
+    const src = String(img.url)
+    const out: Row = { url: src, width: img.width ?? null, height: img.height ?? null }
+    if (isDiscordFile(src)) {
+      const old = prev.get(src)
+      const path = old?.path ?? `${msgId}/embed${i}-${kind}-${safeName(new URL(src).pathname.split('/').pop() ?? kind)}`
+      const url = old?.url ?? await copyFile(admin, src, path)
+      if (!url) return undefined
+      Object.assign(out, { url, src, path }); files.push(path)
+    }
+    return out
+  }
+  return {
+    type: e.type ?? 'rich', title: e.title ?? null, description: e.description ?? null, url: e.url ?? null, color: e.color ?? null,
+    timestamp: e.timestamp ?? null,
+    author: e.author ? { name: e.author.name ?? '', url: e.author.url ?? null, icon_url: e.author.icon_url ?? null } : null,
+    footer: e.footer ? { text: e.footer.text ?? '', icon_url: e.footer.icon_url ?? null } : null,
+    provider: e.provider ? { name: e.provider.name ?? '', url: e.provider.url ?? null } : null,
+    fields: ((e.fields ?? []) as Row[]).slice(0, 25).map((f) => ({ name: String(f.name ?? ''), value: String(f.value ?? ''), inline: !!f.inline })),
+    image: await pic(e.image, 'image'), thumbnail: await pic(e.thumbnail, 'thumb'),
+    video: e.video?.url && !isDiscordFile(String(e.video.url)) ? { url: e.video.url, width: e.video.width ?? null, height: e.video.height ?? null } : null,
+  }
+}
+
+async function syncFeed(admin: Admin, rpc: (fn: string, a: Row) => Promise<unknown>) {
+  const channel = Deno.env.get('DISCORD_ADS_CHANNEL_ID')
+  if (!channel) return { skipped: 'DISCORD_ADS_CHANNEL_ID not set' }
+  if (!(await rpc('announcements_sync_due', {}))) return { skipped: 'too soon' }
+  const guild = env('DISCORD_GUILD_ID')
+  const r = await bot('GET', `/channels/${channel}/messages?limit=100`)
+  if (r.status !== 200 || !Array.isArray(r.data)) throw new Fail(`Can't read the announcements channel: ${errText(r)}`)
+  const all = r.data as unknown as Row[]
+  const posts = all.filter((m) => m.type === 0 || m.type === 19) // normal messages and replies (no "pinned a message", joins…)
+  const known = (await rpc('announcements_known', { p_ids: posts.map((m) => m.id) }) ?? {}) as Record<string, Row>
+
+  // names for authors (server nickname + server avatar), mentioned roles and channels
+  const members = new Map<string, Row | null>()
+  for (const m of posts) {
+    if (m.webhook_id || members.has(m.author.id)) continue
+    const mr = await bot('GET', `/guilds/${guild}/members/${m.author.id}`)
+    members.set(m.author.id, mr.status === 200 ? mr.data : null)
+  }
+  const text = posts.map((m) => `${m.content} ${JSON.stringify(m.embeds ?? [])}`).join(' ')
+  const roles = new Map<string, Row>(), channels = new Map<string, string>()
+  if (/<@&\d+>/.test(text) || posts.some((m) => (m.mention_roles ?? []).length)) {
+    const rr = await bot('GET', `/guilds/${guild}/roles`)
+    if (Array.isArray(rr.data)) for (const x of rr.data as unknown as Row[]) roles.set(x.id, { name: x.name, color: x.color ? `#${Number(x.color).toString(16).padStart(6, '0')}` : null })
+  }
+  if (/<#\d+>/.test(text)) {
+    const cr = await bot('GET', `/guilds/${guild}/channels`)
+    if (Array.isArray(cr.data)) for (const x of cr.data as unknown as Row[]) channels.set(x.id, x.name)
+  }
+
+  const changed: Row[] = []
+  for (const m of posts) {
+    const k = known[m.id]
+    const files: string[] = []
+    const prevAtt = new Map<string, Row>(((k?.attachments ?? []) as Row[]).map((a) => [String(a.id), a]))
+    const attachments: Row[] = []
+    for (const a of (m.attachments ?? []) as Row[]) {
+      const old = prevAtt.get(String(a.id))
+      const path = old?.path ?? `${m.id}/${a.id}-${safeName(String(a.filename ?? 'file'))}`
+      const url = old?.url ?? (a.size > FILE_MAX ? null : await copyFile(admin, String(a.url), path, a.content_type))
+      if (url) files.push(path)
+      attachments.push({ id: String(a.id), url, path: url ? path : null, filename: String(a.filename ?? 'file'), content_type: a.content_type ?? null,
+        width: a.width ?? null, height: a.height ?? null, size: a.size ?? null, spoiler: String(a.filename ?? '').startsWith('SPOILER_') })
+    }
+    const prevPics = new Map<string, Row>()
+    for (const e of (k?.embeds ?? []) as Row[]) for (const p of [e.image, e.thumbnail]) if (p?.src) prevPics.set(p.src, p)
+    const embeds: Row[] = []
+    for (const [i, e] of ((m.embeds ?? []) as Row[]).slice(0, 10).entries()) embeds.push(await cleanEmbed(admin, e, m.id, i, prevPics, files))
+
+    const users: Record<string, string> = {}
+    for (const u of (m.mentions ?? []) as Row[]) users[u.id] = members.get(u.id)?.nick ?? u.global_name ?? u.username
+    const ids = (re: RegExp) => [...`${m.content} ${JSON.stringify(m.embeds ?? [])}`.matchAll(re)].map((x) => x[1])
+    const mRoles: Record<string, Row> = {}, mChannels: Record<string, string> = {}
+    for (const id of new Set([...(m.mention_roles ?? []), ...ids(/<@&(\d+)>/g)])) if (roles.has(id)) mRoles[id] = roles.get(id)!
+    for (const id of new Set(ids(/<#(\d+)>/g))) if (channels.has(id)) mChannels[id] = channels.get(id)!
+
+    const member = members.get(m.author.id)
+    const row = {
+      id: m.id, author_id: m.author.id,
+      author_name: (m.webhook_id ? null : member?.nick) ?? m.author.global_name ?? m.author.username,
+      author_avatar: avatarOf(m.author, m.webhook_id ? null : member, guild),
+      content: String(m.content ?? ''), attachments, embeds, mentions: { users, roles: mRoles, channels: mChannels }, files,
+      created_at: m.timestamp, edited_at: m.edited_timestamp ?? null,
+    }
+    const same = k && k.author_name === row.author_name && k.author_avatar === row.author_avatar && k.content === row.content
+      && canon(k.attachments) === canon(attachments) && canon(k.embeds) === canon(embeds) && canon(k.mentions) === canon(row.mentions)
+      && (k.edited_at ? Date.parse(k.edited_at) : null) === (row.edited_at ? Date.parse(row.edited_at) : null)
+    if (!same) changed.push(row)
+  }
+  const gone = (await rpc('announcements_apply', { p_ids: posts.map((m) => m.id), p_rows: changed, p_complete: all.length < 100 }) ?? []) as string[]
+  if (gone.length) await admin.storage.from(BUCKET).remove(gone)
+  return { ok: true, posts: posts.length, changed: changed.length, removed_files: gone.length }
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
   try {
@@ -176,6 +313,8 @@ Deno.serve(async (req) => {
       }
       return json({ ok: true, done, failed })
     }
+
+    if (body.action === 'feed') return json(await syncFeed(admin, rpc))
 
     throw new Fail('Unknown action.')
   } catch (e) {

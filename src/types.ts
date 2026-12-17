@@ -295,3 +295,27 @@ export interface SupportThread {
   user: { id: string; username: string } | null
   messages: SupportMessage[]
 }
+
+/* ---------- Info → Announcements (mirror of the Discord announcements channel) ---------- */
+export interface AnnouncementAttachment {
+  id: string; url: string | null; filename: string; content_type: string | null
+  width: number | null; height: number | null; size: number | null; spoiler?: boolean
+}
+export interface AnnouncementImage { url: string; width: number | null; height: number | null }
+export interface AnnouncementEmbed {
+  type: string; title: string | null; description: string | null; url: string | null; color: number | null; timestamp: string | null
+  author: { name: string; url: string | null; icon_url: string | null } | null
+  footer: { text: string; icon_url: string | null } | null
+  provider: { name: string; url: string | null } | null
+  fields: { name: string; value: string; inline: boolean }[]
+  image?: AnnouncementImage | null; thumbnail?: AnnouncementImage | null; video?: AnnouncementImage | null
+}
+/** names for <@user>, <@&role> and <#channel> in the text */
+export interface DiscordMentions { users?: Record<string, string>; roles?: Record<string, { name: string; color: string | null }>; channels?: Record<string, string> }
+export interface Announcement {
+  id: string; author_name: string; author_avatar: string | null
+  /** Discord markdown */
+  content: string
+  attachments: AnnouncementAttachment[]; embeds: AnnouncementEmbed[]; mentions: DiscordMentions
+  created_at: string; edited_at: string | null
+}

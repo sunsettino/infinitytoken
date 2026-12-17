@@ -185,6 +185,7 @@ function UserMenu() {
 }
 
 const Icon = {
+  announce: <path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />,
   matches: <path d="M14.5 17.5 3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2M9.5 6.5 21 18v3h-3L6.5 9.5M5 14l-2 2 4 4 2-2" />,
   teams: <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8" />,
   leaderboard: <path d="M3 3v18h18M8 17V11M13 17V7M18 17v-4" />,
@@ -239,11 +240,9 @@ function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
         <NavLink to="/shop" className="sb-link sb-shop"><NavIcon d={Icon.shop} />Shop<span className="sb-shop-spark" aria-hidden="true" /></NavLink>
         <div className="sb-section">Referrals</div>
         <NavLink to="/referrals" className="sb-link"><NavIcon d={Icon.referrals} />Referrals</NavLink>
-        {/* pinned to the bottom of the sidebar */}
-        <div className="sb-bottom">
-          <div className="sb-section">Info</div>
-          <NavLink to="/rules" className="sb-link"><NavIcon d={Icon.rules} />Rules & FAQ</NavLink>
-        </div>
+        <div className="sb-section">Info</div>
+        <NavLink to="/announcements" className="sb-link"><NavIcon d={Icon.announce} />Announcements</NavLink>
+        <NavLink to="/rules" className="sb-link"><NavIcon d={Icon.rules} />Rules & FAQ</NavLink>
       </aside>
       {open && <button className="sb-backdrop" aria-label="Close menu" onClick={onClose} />}
     </>
@@ -328,6 +327,7 @@ export function Layout({ children }: { children: ReactNode }) {
             </nav>
             <nav className="footer-col" aria-label="Resources">
               <b>Resources</b>
+              <Link to="/announcements">Announcements</Link>
               <Link to="/rules">Rules & FAQ</Link>
               <Link to="/terms">Terms of Service</Link>
               <Link to="/privacy">Privacy Policy</Link>

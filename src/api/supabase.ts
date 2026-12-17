@@ -3,7 +3,7 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL } from '../config'
 import type {
   GiftTarget, LeaderBoard, LeaderPeriod, LeaderRow, PlayerStats, SpinResult, WheelsToday, CreateMatchInput, Match, MatchFilter, MatchMessage, Me, Notification, Profile,
   RegisterInput, Report, Team, TeamInvite, Transaction, CustomTitle, CryptoOrder, CryptoQuote, ReferralInfo, LiveStream, VipStatus, PlayerHit, HomeStats, RecentWin, VipTier, PaypalClaim, PaypalOrder, AdminPaypalOrder, Withdrawal, AdminOverview, AdminUserDetail, AdminCryptoOrder, AdminLogRow,
-  Perks, SnipeResult, SupportStatus, SupportThreadRow, SupportThread,
+  Perks, SnipeResult, SupportStatus, SupportThreadRow, SupportThread, Announcement,
 } from '../types'
 import type { Backend } from './backend'
 import { DISCORD_JOIN_EVENT, DISCORD_SCOPES, setDiscordJoinFlag, takeDiscordJoinFlag, type DiscordJoinResult } from './discordJoin'
@@ -182,6 +182,14 @@ export class SupabaseBackend implements Backend {
     const { data, error } = await this.sb.from('twitch_live').select('user_id, login, title, viewers, started_at')
     if (error || !data) return {}
     return Object.fromEntries((data as Row[]).map((r) => [String(r.user_id), { login: String(r.login), title: (r.title as string) ?? null, viewers: r.viewers == null ? null : Number(r.viewers), started_at: (r.started_at as string) ?? null }])) as Record<string, LiveStream>
+  }
+  async announcements(before?: string | null) {
+    let q = this.sb.from('announcements').select('id, author_name, author_avatar, content, attachments, embeds, mentions, created_at, edited_at')
+      .order('created_at', { ascending: false }).limit(20)
+    if (before) q = q.lt('created_at', before)
+    const { data, error } = await q
+    if (error) throw new Error(/does not exist|schema cache/i.test(error.message) ? 'Announcements are not set up yet.' : error.message)
+    return (data ?? []) as Announcement[]
   }
   async searchPlayers(query: string) {
     const q = query.trim()

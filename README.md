@@ -115,6 +115,19 @@ npm run dev
   6. Deploy della funzione `discord` (Verify JWT **OFF**) e SQL `supabase/migrations/053_discord_bot.sql` (dopo la 050).
 - Il proprietario del server non può essere rinominato da nessun bot (limite di Discord): riceve solo i ruoli.
 
+## Info → Announcements (canale annunci di Discord sul sito)
+
+- La pagina **Announcements** (menu Info, sotto Referrals) mostra i messaggi del canale annunci di Discord come post:
+  nome nel server e foto profilo di chi scrive, testo con la formattazione di Discord (grassetto, titoli, link, menzioni,
+  emoji, timestamp `<t:…:R>`, spoiler…), foto/video allegati e i "riquadri" (embed). Modifiche e cancellazioni su Discord
+  si vedono anche sul sito. Aggiornamento ogni minuto (pg_cron → funzione `discord`, azione `feed`).
+- Le immagini di Discord scadono dopo ~1 giorno: la funzione le copia nel bucket pubblico Storage `announcements` (max 10 MB l'una).
+- **Setup**:
+  1. Developer Portal → la tua app → **Bot** → attiva **Message Content Intent** (serve per leggere il testo dei messaggi).
+  2. Nel canale annunci di Discord: il bot deve avere **Visualizza canale** e **Leggi cronologia messaggi**.
+  3. Tasto destro sul canale → Copia ID → secret Supabase `DISCORD_ADS_CHANNEL_ID`.
+  4. Rideploy della funzione `discord` (stesso file, ora ha anche `feed`) ed esegui `supabase/migrations/055_announcements.sql`.
+
 ## Casella support@clutchvs.com (Admin → Support mail)
 
 - Solo l'**owner** la vede (gli admin no). Le email a qualunque indirizzo @clutchvs.com arrivano in **Admin → Support mail**,
