@@ -2,7 +2,7 @@ import { useRef, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api } from '../api'
 import { Avatar, Empty, identityHidden } from '../components'
-import { MatchRow, rowResult, type RowResult } from '../matchRow'
+import { afterStatsReset, MatchRow, resetDate, rowResult, type RowResult } from '../matchRow'
 import { MIN_WITHDRAW } from '../config'
 import { ago, level, useAction, useAuth, useLive } from '../lib'
 import type { Match, Profile as P, Transaction, Withdrawal } from '../types'
@@ -88,15 +88,20 @@ function Pager({ page, pages, onPage }: { page: number; pages: number; onPage: (
   )
 }
 
+const ResetIcon = () => (
+  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5" /></svg>
+)
+
 /** Profile match history: compact rows, filters, last 10 then pages of 25 (like the wallet history). */
 type HistFilter = 'all' | 'win' | 'loss' | 'dispute'
-function MatchHistory({ matches, userId, username }: { matches: Match[]; userId: string; username: string }) {
+function MatchHistory({ matches, userId, username, resetAt }: { matches: Match[]; userId: string; username: string; resetAt?: string | null }) {
   const [filter, setFilter] = useState<HistFilter>('all')
   const [expanded, setExpanded] = useState(false)
   const [page, setPage] = useState(0)
   const top = useRef<HTMLDivElement>(null)
   // only results: won, lost, or disputed (waiting for staff). Open, live and cancelled matches are left out.
-  const sorted = matches.filter((m) => (m.status === 'completed' && m.winner_side) || m.status === 'disputed').sort((a, b) => (b.completed_at ?? b.created_at).localeCompare(a.completed_at ?? a.created_at))
+  // and after a "Reset Stats" only matches finished since then
+  const sorted = matches.filter((m) => ((m.status === 'completed' && m.winner_side) || m.status === 'disputed') && afterStatsReset(m, resetAt)).sort((a, b) => (b.completed_at ?? b.created_at).localeCompare(a.completed_at ?? a.created_at))
   const results = new Map<string, RowResult>(sorted.map((m) => [m.id, rowResult(m, userId)]))
   const count = (f: HistFilter) => (f === 'all' ? sorted.length : sorted.filter((m) => results.get(m.id) === f).length)
   const list = filter === 'all' ? sorted : sorted.filter((m) => results.get(m.id) === filter)
@@ -118,8 +123,9 @@ function MatchHistory({ matches, userId, username }: { matches: Match[]; userId:
           </div>
         )}
       </div>
+      {resetAt && <p className="mh-reset muted small"><ResetIcon /> Stats reset on {resetDate(resetAt)} · older matches are hidden</p>}
       {sorted.length === 0 ? (
-        <div className="card mh-empty"><b>No matches yet</b><span className="muted small">{username}'s matches will show up here.</span></div>
+        <div className="card mh-empty"><b>{resetAt ? 'No matches since the reset' : 'No matches yet'}</b><span className="muted small">{username}'s matches will show up here.</span></div>
       ) : (
         <>
           <div className="seg mh-tabs" role="radiogroup" aria-label="Show">
@@ -267,7 +273,7 @@ export function Profile() {
         <div><small className="muted">Win rate</small><b>{total ? Math.round((p.wins / total) * 100) : 0}%</b></div>
         <div><small className="muted">Net earnings</small><b className={p.earnings >= 0 ? 'cash' : 'neg'}><Tok v={p.earnings} /></b></div>
       </div>
-      <MatchHistory matches={matches} userId={p.id} username={p.username} />
+      <MatchHistory matches={matches} userId={p.id} username={p.username} resetAt={p.stats_reset_at} />
     </>
   )
 }

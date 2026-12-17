@@ -25,6 +25,8 @@ export interface Profile {
   title_text?: string | null
   title_color?: string | null
   title_glow?: boolean | null
+  /** bought "Reset Stats": wins/losses and the match history count only matches finished after this */
+  stats_reset_at?: string | null
 }
 
 /** The logged-in user's own data (includes private fields). */

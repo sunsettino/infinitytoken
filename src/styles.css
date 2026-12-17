@@ -1978,3 +1978,4 @@ button.pcard-foot { width: 100%; border: 1px solid var(--line); color: inherit; 
   .mail-reply { padding: 10px 12px 12px; }
   .mail-compose > .adm-field, .mail-compose > .row { margin: 0 12px; }
 }
+.mh-reset { display: flex; align-items: center; gap: 6px; margin: -4px 0 10px; }

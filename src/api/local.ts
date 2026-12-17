@@ -161,7 +161,7 @@ export class LocalBackend implements Backend {
   private publicProfile(u: UserRow): Profile {
     const { id, username, epic_name, region, xp, wins, losses, earnings, role, created_at, avatar, decoration, title, title_text, title_color, title_glow } = u
     return { id, username, epic_name, region, xp, wins, losses, earnings, role, created_at, avatar: avatar ?? null, decoration: decoration ?? null,
-      title: title ?? null, title_text: title_text ?? null, title_color: title_color ?? null, title_glow: title_glow ?? null }
+      title: title ?? null, title_text: title_text ?? null, title_color: title_color ?? null, title_glow: title_glow ?? null, stats_reset_at: u.stats_reset_at ?? null }
   }
   private tx(userId: string, amount: number, type: TxType, matchId: string | null, note: string) {
     const u = this.user(userId)

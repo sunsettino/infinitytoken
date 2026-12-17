@@ -6,7 +6,7 @@ import { VipName, VipTag } from './vip'
 import { Avatar } from './components'
 import { EpicLogo } from './epic'
 import { level, useLive, useToast } from './lib'
-import { MatchRow } from './matchRow'
+import { MatchRow, afterStatsReset, resetDate } from './matchRow'
 import { DiscordIcon } from './loginModal'
 import { TitleText, resolveTitle } from './shop/title'
 import type { LeaderPeriod, Match, PlayerStats } from './types'
@@ -159,9 +159,12 @@ const HistoryIcon = () => (
 )
 
 function RecentMatches({ userId, username, onHide, onOpen }: { userId: string; username: string; onHide: () => void; onOpen: () => void }) {
-  const { data, loading, error } = useLive(() => api.listMatches({ user_id: userId }), [userId], [] as Match[])
-  const done = data
-    .filter((m) => m.status === 'completed' && m.winner_side && m.players.some((p) => p.user_id === userId))
+  const { data, loading, error } = useLive(async () => {
+    const [matches, prof] = await Promise.all([api.listMatches({ user_id: userId }), api.getProfile(username).catch(() => null)])
+    return { matches, resetAt: prof?.stats_reset_at ?? null }
+  }, [userId, username], { matches: [] as Match[], resetAt: null as string | null })
+  const done = data.matches
+    .filter((m) => m.status === 'completed' && m.winner_side && m.players.some((p) => p.user_id === userId) && afterStatsReset(m, data.resetAt))
     .sort((a, b) => (b.completed_at ?? b.created_at).localeCompare(a.completed_at ?? a.created_at))
     .slice(0, 5)
   return (
@@ -170,9 +173,9 @@ function RecentMatches({ userId, username, onHide, onOpen }: { userId: string; u
         <h3><HistoryIcon /> Recent matches</h3>
         <button type="button" className="pcard-hide" onClick={onHide}>← Hide</button>
       </header>
-      {loading && !data.length ? <p className="muted small pcard-recent-note">Loading…</p>
+      {loading && !data.matches.length ? <p className="muted small pcard-recent-note">Loading…</p>
         : error ? <p className="form-error">{error}</p>
-        : !done.length ? <p className="muted small pcard-recent-note">{username} hasn't finished a match yet.</p> : (
+        : !done.length ? <p className="muted small pcard-recent-note">{data.resetAt ? `No matches since ${username} reset their stats (${resetDate(data.resetAt)}).` : `${username} hasn't finished a match yet.`}</p> : (
           <ul>
             {done.map((m) => <li key={m.id}><MatchRow m={m} userId={userId} onOpen={onOpen} /></li>)}
           </ul>

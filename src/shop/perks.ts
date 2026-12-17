@@ -32,9 +32,9 @@ export const perkById = (id: PerkId) => PERKS.find((p) => p.id === id)!
 export interface ResetDef { id: ResetKind; name: string; desc: string; detail: string; price: number }
 export const RESETS: ResetDef[] = [
   { id: 'stats', name: 'Reset Stats', price: 200, desc: 'Wins, losses and streaks start again from zero.',
-    detail: 'Your wins, losses, win rate and streaks (profile, player card and Wins leaderboard) count only matches played from now on. Your match history stays.' },
+    detail: 'Your wins, losses, win rate and streaks (profile, player card and Wins leaderboard) count only matches played from now on. Older matches are hidden from your profile history and player card.' },
   { id: 'earnings', name: 'Reset Earnings', price: 300, desc: 'Earned, wagered and profit start again from zero.',
     detail: 'Your earned, wagered and profit (profile, player card and money leaderboards) count only matches played from now on. Your token balance does not change.' },
   { id: 'all', name: 'Reset All', price: 400, desc: 'Stats and earnings both start again from zero.',
-    detail: 'Wins, losses, streaks, earned, wagered and profit all count only matches played from now on. Your match history and token balance don\'t change.' },
+    detail: 'Wins, losses, streaks, earned, wagered and profit all count only matches played from now on. Older matches are hidden from your profile history and player card. Your token balance doesn\'t change.' },
 ]

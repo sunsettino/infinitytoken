@@ -15,6 +15,12 @@ export function rowResult(m: Match, userId: string): RowResult {
   if (m.status !== 'completed' || !m.winner_side) return 'live'
   return m.players.find((p) => p.user_id === userId)?.side === m.winner_side ? 'win' : 'loss'
 }
+/** after a "Reset Stats": hide matches finished before it (a dispute still open always shows) */
+export function afterStatsReset(m: Match, resetAt: string | null | undefined) {
+  if (!resetAt || m.status === 'disputed') return true
+  return (m.completed_at ?? m.created_at) >= resetAt
+}
+export const resetDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
 /** gain for this player: prize minus entry on a win, minus the entry on a loss (covers / take win not included) */
 export function rowProfit(m: Match, r: RowResult) {
   if (!m.entry_fee) return 0
