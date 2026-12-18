@@ -1,6 +1,6 @@
 -- Match room rules. Safe to run again.
 --  * A LOSS can be reported only 3 minutes after the match started (stops instant win trading).
---  * Staff resolve only DISPUTED matches, and never a match they play in (owner included).
+--  * Staff resolve only DISPUTED matches. Admins never their own match; the owner can resolve any (057).
 --  * Players can REPORT a live match (cheating, toxic, match fixing, other): it goes to dispute and staff
 --    see the reason in Admin → Matches.
 
@@ -43,7 +43,7 @@ language plpgsql security definer set search_path = public as $$
 declare m matches; v_admin text;
 begin
   if not is_admin() then raise exception 'Admins only.'; end if;
-  if exists(select 1 from match_players where match_id = p_match and user_id = auth.uid()) then
+  if not is_owner() and exists(select 1 from match_players where match_id = p_match and user_id = auth.uid()) then
     raise exception 'You can''t resolve a match you play in. Ask another staff member.';
   end if;
   select * into m from matches where id = p_match for update;
@@ -116,7 +116,7 @@ language sql stable security definer set search_path = public as $$
              'created_at', r.created_at, 'reporter', pr.username, 'handled', r.handled_at is not null) order by r.created_at)
     from match_reports r join profiles pr on pr.id = r.reporter_id
     where r.match_id = any(p_matches)
-      and not exists (select 1 from match_players mp where mp.match_id = r.match_id and mp.user_id = auth.uid())
+      and (is_owner() or not exists (select 1 from match_players mp where mp.match_id = r.match_id and mp.user_id = auth.uid()))
   ), '[]'::jsonb) end
 $$;
 

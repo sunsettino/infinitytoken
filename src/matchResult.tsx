@@ -166,14 +166,14 @@ export function StatusBanner({ m, winnerName, prize }: { m: Match; winnerName: s
 }
 
 /* ---------- staff (disputed matches they don't play in) ---------- */
-export function StaffPanel({ m }: { m: Match }) {
+export function StaffPanel({ m, ownMatch = false }: { m: Match; ownMatch?: boolean }) {
   const { data: reports } = useLive(() => api.adminMatchReports([m.id]), [m.id, m.status], [] as MatchReport[])
   const { busy, run } = useAction()
   const [sure, setSure] = useState<null | 1 | 2 | 'refund'>(null)
   const label = (w: 1 | 2 | 'refund') => (w === 'refund' ? 'Refund everyone' : `${w === 1 ? m.team1_name : m.team2_name} wins`)
   return (
     <div className="mr-staff">
-      <div className="mr-staff-head"><b>Staff review</b><small className="muted">You don't play in this match, so you can resolve it.</small></div>
+      <div className="mr-staff-head"><b>Staff review</b><small className="muted">{ownMatch ? "You play in this match: as owner you can still resolve it. Be fair." : "You don't play in this match, so you can resolve it."}</small></div>
       <ReportList reports={reports} m={m} />
       {sure ? (
         <div className="mr-staff-confirm">

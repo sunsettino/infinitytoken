@@ -233,8 +233,8 @@ export default function MatchRoom() {
   const myReport = mySide === 1 ? m.report1 : mySide === 2 ? m.report2 : null
   const myCancel = mySide === 1 ? m.cancel1 : mySide === 2 ? m.cancel2 : false
   const isAdmin = isStaff(me?.role)
-  // staff resolve only disputes, and never a match they play in (the server checks this too)
-  const canResolve = isAdmin && !mine && m.status === 'disputed'
+  // staff resolve only disputes: the owner any of them, admins all but their own (the server checks this too)
+  const canResolve = isAdmin && m.status === 'disputed' && (me?.role === 'owner' || !mine)
   const joinCov = coverArgs(cover, m.team_size > 1 ? roster : [])
   const needsEpic = !!me && !epicReady(me)
   // open match you haven't joined: the host stays hidden until you accept the wager
@@ -342,7 +342,7 @@ export default function MatchRoom() {
         )}
         {m.status === 'in_progress' && !mine && <p className="muted">This match is live.</p>}
         <StatusBanner m={m} winnerName={m.winner_side === 1 ? m.team1_name : m.team2_name} prize={prize} />
-        {canResolve && <StaffPanel m={m} />}
+        {canResolve && <StaffPanel m={m} ownMatch={!!mine} />}
         </section>
 
         <section className="mr-card mr-teams">

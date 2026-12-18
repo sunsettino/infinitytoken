@@ -1262,7 +1262,7 @@ export class LocalBackend implements Backend {
   async adminResolve(matchId: string, winner: 1 | 2 | 'refund') {
     const admin = this.requireAdmin()
     const m = this.matchRow(matchId)
-    if (this.db.match_players.some((p) => p.match_id === m.id && p.user_id === admin.id)) {
+    if (admin.role !== 'owner' && this.db.match_players.some((p) => p.match_id === m.id && p.user_id === admin.id)) {
       fail("You can't resolve a match you play in. Ask another staff member.")
     }
     if (m.status !== 'disputed') fail('Only disputed matches can be resolved by staff.')
@@ -1275,7 +1275,7 @@ export class LocalBackend implements Backend {
   async adminMatchReports(matchIds: string[]): Promise<MatchReport[]> {
     const admin = this.requireAdmin()
     return (this.db.match_reports ?? [])
-      .filter((r) => matchIds.includes(r.match_id) && !this.db.match_players.some((p) => p.match_id === r.match_id && p.user_id === admin.id))
+      .filter((r) => matchIds.includes(r.match_id) && (admin.role === 'owner' || !this.db.match_players.some((p) => p.match_id === r.match_id && p.user_id === admin.id)))
       .map(({ reporter_id, ...r }) => ({ ...r, reporter: this.user(reporter_id).username }))
   }
   async reportMatch(matchId: string, category: ReportCategory, details: string) {

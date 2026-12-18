@@ -162,7 +162,7 @@ function Matches({ ask }: { ask: (a: Ask) => void }) {
               <div className="adm-match-foot">
                 <span className="muted small">Entry <Tok v={m.entry_fee} size={12} /> per player · pot <Tok v={m.entry_fee * m.team_size * 2} size={12} /></span>
                 {m.status !== 'disputed' ? <span className="muted small">Live · nothing to do yet</span>
-                  : m.players.some((p) => p.user_id === me?.id) ? <span className="muted small">You play in this match: another staff member must resolve it</span> : (
+                  : me?.role !== 'owner' && m.players.some((p) => p.user_id === me?.id) ? <span className="muted small">You play in this match: another staff member must resolve it</span> : (
                   <div className="row gap-sm wrap-row">
                     <button className="btn btn-ghost btn-sm" onClick={() => resolve(m, 1)}>{m.team1_name} wins</button>
                     <button className="btn btn-ghost btn-sm" onClick={() => resolve(m, 2)}>{m.team2_name} wins</button>

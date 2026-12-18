@@ -122,9 +122,10 @@ npm run dev
 - **Report** (bandierina in alto a destra, solo per i giocatori, match live o in revisione): motivo (Cheat / hack,
   Toxic behaviour, Match fixing / collusion, Other) + dettagli. Un match live va subito in **dispute**; lo staff vede
   motivo e testo nel match e in **Admin → Matches**.
-- **Staff**: i bottoni "team 1 wins / team 2 wins / refund" compaiono solo sui match **in dispute** e mai sui propri
-  match (vale anche per l'owner). I match live non si possono più risolvere dallo staff.
-- SQL: `supabase/migrations/056_match_reports.sql`.
+- **Staff**: i bottoni "team 1 wins / team 2 wins / refund" compaiono solo sui match **in dispute**. L'**owner** può
+  risolvere tutte le dispute, anche le sue; gli **admin** quelle degli altri (anche di altri staff) ma mai le proprie.
+  I match live non si possono risolvere dallo staff.
+- SQL: `supabase/migrations/056_match_reports.sql` e poi `057_owner_resolve.sql`.
 
 ## Info → Announcements (canale annunci di Discord sul sito)
 
