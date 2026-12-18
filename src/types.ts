@@ -319,3 +319,19 @@ export interface Announcement {
   attachments: AnnouncementAttachment[]; embeds: AnnouncementEmbed[]; mentions: DiscordMentions
   created_at: string; edited_at: string | null
 }
+
+/* ---------- match reports (Report flag in the match room) ---------- */
+export type ReportCategory = 'cheating' | 'toxic' | 'match_fixing' | 'other'
+export const REPORT_CATEGORIES: { id: ReportCategory; label: string }[] = [
+  { id: 'cheating', label: 'Cheat / hack' },
+  { id: 'toxic', label: 'Toxic behaviour' },
+  { id: 'match_fixing', label: 'Match fixing / collusion' },
+  { id: 'other', label: 'Other' },
+]
+export interface MatchReport {
+  id: string; match_id: string; side: 1 | 2; category: ReportCategory; details: string; created_at: string
+  /** username of the player who reported */
+  reporter: string; handled: boolean
+}
+/** a loss can be reported only this long after the match starts (anti win trading) */
+export const LOSS_REPORT_DELAY_MS = 3 * 60_000

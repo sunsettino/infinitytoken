@@ -17,6 +17,7 @@ import { StickerArt } from '../shop/stickerArt'
 import { TitleText, resolveTitle } from '../shop/title'
 import { LiveTag } from '../live'
 import { VipName, VipTag } from '../vip'
+import { FinishCard, ReportFlag, StaffPanel, StatusBanner } from '../matchResult'
 
 const I = {
   globe: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18',
@@ -211,7 +212,7 @@ export default function MatchRoom() {
   const [teamId, setTeamId] = useState<string | null>(null)
   const [roster, setRoster] = useState<string[]>([])
   const [cover, setCover] = useState<CoverMap>({})
-  const [confirm, setConfirm] = useState<null | 'win' | 'loss' | 'join'>(null)
+  const [confirm, setConfirm] = useState<null | 'join'>(null)
   const [statsFor, setStatsFor] = useState<string | null>(null)
   // refresh everyone's Epic name when the room opens (live matches only; the server throttles it)
   const epicSynced = useRef('')
@@ -232,8 +233,8 @@ export default function MatchRoom() {
   const myReport = mySide === 1 ? m.report1 : mySide === 2 ? m.report2 : null
   const myCancel = mySide === 1 ? m.cancel1 : mySide === 2 ? m.cancel2 : false
   const isAdmin = isStaff(me?.role)
-  // admins can't act as staff on matches they play in; owners can
-  const canResolve = isAdmin && (me?.role === 'owner' || !mine)
+  // staff resolve only disputes, and never a match they play in (the server checks this too)
+  const canResolve = isAdmin && !mine && m.status === 'disputed'
   const joinCov = coverArgs(cover, m.team_size > 1 ? roster : [])
   const needsEpic = !!me && !epicReady(me)
   // open match you haven't joined: the host stays hidden until you accept the wager
@@ -244,8 +245,8 @@ export default function MatchRoom() {
   const firstSide: 1 | 2 = mySide === 2 ? 2 : 1
   const otherSide: 1 | 2 = firstSide === 1 ? 2 : 1
   const titleFor = (s: 1 | 2) => mySide
-    ? (s === mySide ? (solo ? 'You' : 'My team') : (solo ? 'Opponent' : 'Opponent team')) + ` · Side ${s}`
-    : (s === 1 ? 'Host' : 'Challenger') + ` · Side ${s}`
+    ? (s === mySide ? (solo ? 'You' : 'My team') : (solo ? 'Opponent' : 'Opponent team')) + ` (Side ${s})`
+    : (s === 1 ? 'Host' : 'Challenger') + ` (Side ${s})`
   const blockFor = (s: 1 | 2) => (
     <TeamBlock title={titleFor(s)} players={s === 1 ? side1 : side2} side={s} m={m}
       name={s === 1 ? m.team1_name : m.team2_name} teamId={s === 1 ? m.team1_id : m.team2_id}
@@ -313,31 +314,23 @@ export default function MatchRoom() {
         )}
         {m.status === 'in_progress' && mine && (
           <>
-            <ol className="howto">
-              <li><b>{m.team1_name}</b> (host) opens map <b>{m.map_code}</b> in a private match and shares the lobby in the chat.</li>
-              <li>Add opponents using their Epic names above. Play first to {m.first_to}: you must win by 2 rounds.</li>
-              <li>Record your games — clips are your proof if there's a dispute.</li>
-              <li>When it's over, report honestly. If you lost, report the loss: it pays out instantly.</li>
-            </ol>
-            {myReport ? (
-              <p className="notice">You reported <b>{myReport === 'win' ? 'you won' : 'you lost'}</b>. Waiting for the other team…</p>
-            ) : confirm === 'win' || confirm === 'loss' ? (
-              <div className="confirm">
-                <p>Report that you <b>{confirm === 'win' ? 'WON' : 'LOST'}</b>? This can't be changed. False reports lead to bans.</p>
-                <div className="row gap">
-                  <button className={`btn ${confirm === 'win' ? 'btn-primary' : 'btn-danger'}`} disabled={busy} onClick={async () => { await run(() => api.reportResult(m.id, confirm)); setConfirm(null) }}>Yes, you {confirm === 'win' ? 'won' : 'lost'}</button>
-                  <button className="btn btn-ghost" onClick={() => setConfirm(null)}>Back</button>
-                </div>
-              </div>
-            ) : (
-              <div className="row gap wrap-row">
-                <button className="btn btn-primary btn-lg" onClick={() => setConfirm('win')}>You won</button>
-                <button className="btn btn-danger btn-lg" onClick={() => setConfirm('loss')}>You lost</button>
-                <button className="btn btn-ghost" disabled={busy || myCancel} onClick={() => run(() => api.requestCancel(m.id), 'Cancel requested. The other team must agree.')}>
+            <FinishCard m={m} myReport={myReport} otherName={mySide === 1 ? m.team2_name || 'the other team' : m.team1_name || 'the other team'} />
+            <div className="mr-under">
+              <details className="mr-howto">
+                <summary>How to play this match</summary>
+                <ol>
+                  <li><b>{m.team1_name}</b> (host) opens map <b>{m.map_code}</b> in a private match and shares the lobby in the chat.</li>
+                  <li>Add opponents using their Epic names below. Play first to {m.first_to}: you must win by 2 rounds.</li>
+                  <li>Record your games: clips are your proof if there's a dispute.</li>
+                  <li>When it's over, press <b>Mark match as finished</b>. If you lost, confirm the loss: it pays out instantly.</li>
+                </ol>
+              </details>
+              {!myReport && (
+                <button className="link-btn mr-cancel" disabled={busy || myCancel} onClick={() => run(() => api.requestCancel(m.id), 'Cancel requested. The other team must agree.')}>
                   {myCancel ? 'Cancel requested' : 'Request cancel'}
                 </button>
-              </div>
-            )}
+              )}
+            </div>
             {api.demoSimulateReport && (
               <div className="demo-tools">
                 <small className="muted">Demo tools (opponent):</small>
@@ -348,21 +341,12 @@ export default function MatchRoom() {
           </>
         )}
         {m.status === 'in_progress' && !mine && <p className="muted">This match is live.</p>}
-        {m.status === 'disputed' && <p className="notice">Both teams claimed the win. Staff will review it. Post clips/screenshots links in the chat. Funds stay in escrow until resolved.</p>}
-        {m.status === 'completed' && <p className="win-text">🏆 {m.winner_side === 1 ? m.team1_name : m.team2_name} won{m.entry_fee ? <> · <Tok v={prize} /> per player</> : ''}.</p>}
-        {m.status === 'cancelled' && <p className="muted">This match was cancelled. All entries were refunded.</p>}
-
-        {canResolve && (m.status === 'disputed' || m.status === 'in_progress') && (
-          <div className="admin-tools">
-            <b>Staff:</b>
-            <button className="chip-btn" disabled={busy} onClick={() => run(() => api.adminResolve(m.id, 1), 'Resolved')}>{m.team1_name} wins</button>
-            <button className="chip-btn" disabled={busy} onClick={() => run(() => api.adminResolve(m.id, 2), 'Resolved')}>{m.team2_name} wins</button>
-            <button className="chip-btn" disabled={busy} onClick={() => run(() => api.adminResolve(m.id, 'refund'), 'Refunded')}>Refund all</button>
-          </div>
-        )}
+        <StatusBanner m={m} winnerName={m.winner_side === 1 ? m.team1_name : m.team2_name} prize={prize} />
+        {canResolve && <StaffPanel m={m} />}
         </section>
 
         <section className="mr-card mr-teams">
+          {mine && (m.status === 'in_progress' || m.status === 'disputed') && <div className="mr-teams-flag"><ReportFlag m={m} /></div>}
           {blockFor(firstSide)}
           <div className="mr-vs" aria-hidden="true"><span>VS</span></div>
           {blockFor(otherSide)}

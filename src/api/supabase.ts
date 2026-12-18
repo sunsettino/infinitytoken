@@ -3,7 +3,7 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL } from '../config'
 import type {
   GiftTarget, LeaderBoard, LeaderPeriod, LeaderRow, PlayerStats, SpinResult, WheelsToday, CreateMatchInput, Match, MatchFilter, MatchMessage, Me, Notification, Profile,
   RegisterInput, Report, Team, TeamInvite, Transaction, CustomTitle, CryptoOrder, CryptoQuote, ReferralInfo, LiveStream, VipStatus, PlayerHit, HomeStats, RecentWin, VipTier, PaypalClaim, PaypalOrder, AdminPaypalOrder, Withdrawal, AdminOverview, AdminUserDetail, AdminCryptoOrder, AdminLogRow,
-  Perks, SnipeResult, SupportStatus, SupportThreadRow, SupportThread, Announcement,
+  Perks, SnipeResult, SupportStatus, SupportThreadRow, SupportThread, Announcement, MatchReport, ReportCategory,
 } from '../types'
 import type { Backend } from './backend'
 import { DISCORD_JOIN_EVENT, DISCORD_SCOPES, setDiscordJoinFlag, takeDiscordJoinFlag, type DiscordJoinResult } from './discordJoin'
@@ -503,6 +503,13 @@ export class SupabaseBackend implements Backend {
   async adminDisputes() {
     const rows = this.check(await this.sb.from(MATCH_FEED).select('*').in('status', ['disputed', 'in_progress']).order('created_at', { ascending: false })) as Row[]
     return rows.map(toMatch)
+  }
+  async adminMatchReports(matchIds: string[]) {
+    if (!matchIds.length) return []
+    return ((await this.rpcRead<MatchReport[]>('admin_match_reports', { p_matches: matchIds })) ?? []) as MatchReport[]
+  }
+  async reportMatch(matchId: string, category: ReportCategory, details: string) {
+    await this.rpc('report_match', { p_match: matchId, p_category: category, p_details: details })
   }
   async adminResolve(matchId: string, winner: 1 | 2 | 'refund') { await this.rpc('admin_resolve', { p_match: matchId, p_winner: winner === 'refund' ? 0 : winner }) }
   async adminUsers(q: string) {

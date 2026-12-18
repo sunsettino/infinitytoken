@@ -1,7 +1,7 @@
 import type {
   GiftTarget, LeaderBoard, LeaderPeriod, LeaderRow, PlayerStats, SpinResult, WheelsToday, CreateMatchInput, Match, MatchFilter, MatchMessage, Me, Notification, Profile,
   RegisterInput, Report, Team, TeamInvite, Transaction, CustomTitle, CryptoOrder, CryptoQuote, ReferralInfo, LiveStream, VipStatus, PlayerHit, HomeStats, RecentWin, VipTier, PaypalClaim, PaypalOrder, AdminPaypalOrder, Withdrawal, AdminOverview, AdminUserDetail, AdminCryptoOrder, AdminLogRow,
-  Perks, SnipeResult, SupportStatus, SupportThreadRow, SupportThread, Announcement,
+  Perks, SnipeResult, SupportStatus, SupportThreadRow, SupportThread, Announcement, MatchReport, ReportCategory,
 } from '../types'
 import type { PerkId, ResetKind } from '../shop/perks'
 
@@ -169,6 +169,10 @@ export interface Backend {
 
   // admin
   adminDisputes(): Promise<Match[]>
+  /** staff: player reports of these matches (empty for matches the staff member plays in) */
+  adminMatchReports(matchIds: string[]): Promise<MatchReport[]>
+  /** a player reports the match they play in: a live match goes to dispute */
+  reportMatch(matchId: string, category: ReportCategory, details: string): Promise<void>
   adminResolve(matchId: string, winner: 1 | 2 | 'refund'): Promise<void>
   adminUsers(q: string): Promise<(Profile & { balance: number })[]>
   adminAdjustBalance(userId: string, amount: number, note: string): Promise<void>

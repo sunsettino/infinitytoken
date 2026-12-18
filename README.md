@@ -115,6 +115,17 @@ npm run dev
   6. Deploy della funzione `discord` (Verify JWT **OFF**) e SQL `supabase/migrations/053_discord_bot.sql` (dopo la 050).
 - Il proprietario del server non può essere rinominato da nessun bot (limite di Discord): riceve solo i ruoli.
 
+## Match room: risultato, report e staff (migrazione 056)
+
+- **Mark match as finished** apre la finestra "Confirm win / Confirm loss" con l'avviso sui risultati falsi.
+- **Anti win-trade**: la **sconfitta** si può confermare solo **3 minuti** dopo l'inizio del match (controllato dal server).
+- **Report** (bandierina in alto a destra, solo per i giocatori, match live o in revisione): motivo (Cheat / hack,
+  Toxic behaviour, Match fixing / collusion, Other) + dettagli. Un match live va subito in **dispute**; lo staff vede
+  motivo e testo nel match e in **Admin → Matches**.
+- **Staff**: i bottoni "team 1 wins / team 2 wins / refund" compaiono solo sui match **in dispute** e mai sui propri
+  match (vale anche per l'owner). I match live non si possono più risolvere dallo staff.
+- SQL: `supabase/migrations/056_match_reports.sql`.
+
 ## Info → Announcements (canale annunci di Discord sul sito)
 
 - La pagina **Announcements** (menu Info, sotto Referrals) mostra i messaggi del canale annunci di Discord come post:

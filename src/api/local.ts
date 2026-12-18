@@ -7,11 +7,11 @@ import { EPIC_UNLINK_PRICE, MAX_ENTRY, MIN_ENTRY, MIN_WITHDRAW, PLATFORM_FEE, ti
 import type {
   CreateMatchInput, Match, MatchFilter, MatchMessage, MatchPlayer, Me, Notification, Profile,
   RegisterInput, Report, Team, TeamInvite, Transaction, TxType, CustomTitle, CryptoOrder, CryptoPayment, CryptoQuote, ReferralInfo, LiveStream, VipStatus, VipTier, PlayerHit, HomeStats, RecentWin, TopPlayer, PaypalClaim, PaypalOrder, AdminPaypalOrder, Withdrawal, AdminOverview, AdminUserDetail, AdminCryptoOrder, AdminLogRow,
-  Perks, SnipeResult, SupportStatus, SupportThreadRow, SupportThread, SupportMessage, Announcement,
+  Perks, SnipeResult, SupportStatus, SupportThreadRow, SupportThread, SupportMessage, Announcement, MatchReport, ReportCategory,
 } from '../types'
 import { PERKS, RESETS, type PerkId, type ResetKind } from '../shop/perks'
 import type { Backend } from './backend'
-import { isStaff } from '../types'
+import { isStaff, LOSS_REPORT_DELAY_MS, REPORT_CATEGORIES } from '../types'
 import { customTitlePrice, ITEMS, WEIGHT, WHEELS, itemById, stickerById, wheelById } from '../shop/catalog'
 import { censor, isHexColor, titleProblem } from '../moderation'
 
@@ -50,6 +50,7 @@ interface DB {
   twitch_live?: Record<string, LiveStream>
   vip_subs?: Record<string, VipStatus & { granted_tier?: VipTier }>
   support?: (Omit<SupportThread, 'user'> & { unread: boolean; last_at: string })[]
+  match_reports?: (Omit<MatchReport, 'reporter'> & { reporter_id: string })[]
 }
 type PPRow = { txn_id: string; amount: number; currency: string; ff: boolean; memo: string | null; email: string; paid_at: string
   state: 'unclaimed' | 'counted' | 'held'; rule: 'paid' | 'part' | 'extra' | null; order_id: string | null }
@@ -661,6 +662,9 @@ export class LocalBackend implements Backend {
     const me = this.requireUser()
     const m = this.matchRow(id)
     if (m.status !== 'in_progress') fail('Match is not in progress.')
+    // anti win trading: no loss in the first 3 minutes
+    const wait = Math.ceil((Date.parse(m.accepted_at ?? m.created_at) + LOSS_REPORT_DELAY_MS - Date.now()) / 1000)
+    if (report === 'loss' && wait > 0) fail(`You can report a loss 3 minutes after the match starts (in ${wait} s).`)
     this.applyReport(m, this.sideOf(m, me.id), report, me.username)
     this.save()
   }
@@ -1258,13 +1262,40 @@ export class LocalBackend implements Backend {
   async adminResolve(matchId: string, winner: 1 | 2 | 'refund') {
     const admin = this.requireAdmin()
     const m = this.matchRow(matchId)
-    if (admin.role !== 'owner' && this.db.match_players.some((p) => p.match_id === m.id && p.user_id === admin.id)) {
-      fail("You can't resolve your own match. Ask another staff member.")
+    if (this.db.match_players.some((p) => p.match_id === m.id && p.user_id === admin.id)) {
+      fail("You can't resolve a match you play in. Ask another staff member.")
     }
-    if (m.status !== 'disputed' && m.status !== 'in_progress') fail('Match is not resolvable.')
+    if (m.status !== 'disputed') fail('Only disputed matches can be resolved by staff.')
+    for (const r of this.db.match_reports ?? []) if (r.match_id === m.id) r.handled = true
     if (winner === 'refund') this.refundAll(m, `Resolved by staff (${admin.username}).`)
     else { this.sysMsg(m.id, `Staff (${admin.username}) resolved the match.`); this.settle(m, winner) }
     this.log('match_resolved', null, `${m.team1_name} vs ${m.team2_name} · ${winner === 'refund' ? 'refund' : `${winner === 1 ? m.team1_name : m.team2_name} wins`}`)
+    this.save()
+  }
+  async adminMatchReports(matchIds: string[]): Promise<MatchReport[]> {
+    const admin = this.requireAdmin()
+    return (this.db.match_reports ?? [])
+      .filter((r) => matchIds.includes(r.match_id) && !this.db.match_players.some((p) => p.match_id === r.match_id && p.user_id === admin.id))
+      .map(({ reporter_id, ...r }) => ({ ...r, reporter: this.user(reporter_id).username }))
+  }
+  async reportMatch(matchId: string, category: ReportCategory, details: string) {
+    const me = this.requireUser()
+    const m = this.matchRow(matchId)
+    const text = details.trim().slice(0, 500)
+    if (!REPORT_CATEGORIES.some((c) => c.id === category)) fail('Pick a reason.')
+    if (category === 'other' && text.length < 10) fail('Tell us what happened (at least 10 characters).')
+    const mine = this.db.match_players.find((p) => p.match_id === m.id && p.user_id === me.id)
+    if (!mine) fail('Only the players of this match can report it.')
+    if (m.status !== 'in_progress' && m.status !== 'disputed') fail('You can report a match only while it is being played or reviewed.')
+    const list = (this.db.match_reports ??= [])
+    if (list.some((r) => r.match_id === m.id && r.reporter_id === me.id)) fail('You already reported this match.')
+    list.push({ id: uid(), match_id: m.id, reporter_id: me.id, side: mine!.side, category, details: text, created_at: now(), handled: false })
+    const label = REPORT_CATEGORIES.find((c) => c.id === category)!.label
+    if (m.status === 'in_progress') {
+      m.status = 'disputed'
+      this.sysMsg(m.id, `${me.username} reported the match (${label}). Match is now DISPUTED: post your proof (clips/screenshots) and wait for staff.`)
+      for (const p of this.db.match_players) if (p.match_id === m.id && p.user_id !== me.id) this.notify(p.user_id, 'Your match was reported and is now under review.', `/match/${m.id}`)
+    } else this.sysMsg(m.id, `${me.username} added a report (${label}) for the staff.`)
     this.save()
   }
   async adminUsers(q: string) {

@@ -4,12 +4,13 @@ import { api } from '../api'
 import { Avatar, Empty } from '../components'
 import { PLATFORM_FEE, sizeLabel } from '../config'
 import { ago, prizeFor, useAction, useAuth, useLive } from '../lib'
-import { isStaff, type AdminCryptoOrder, type AdminPaypalOrder, type AdminLogRow, type AdminOverview, type AdminUserDetail, type Match, type Profile, type Withdrawal } from '../types'
+import { isStaff, type MatchReport, type AdminCryptoOrder, type AdminPaypalOrder, type AdminLogRow, type AdminOverview, type AdminUserDetail, type Match, type Profile, type Withdrawal } from '../types'
 import { Select } from '../ui/Select'
 import { Tok } from '../token'
 import { Copy } from '../checkout'
 import { KindIcon, TX_META, txKind, txNote } from '../notify'
 import { SupportMail } from './AdminMail'
+import { ReportList } from '../matchResult'
 
 /**
  * Admin & owner panel. Admins: overview, matches, users (read only). Owner: also roles, balances,
@@ -119,7 +120,10 @@ function Overview({ o, owner, go }: { o: AdminOverview | null; owner: boolean; g
 
 /* ---------------- matches ---------------- */
 function Matches({ ask }: { ask: (a: Ask) => void }) {
+  const { me } = useAuth()
   const { data: list, loading } = useLive(() => api.adminDisputes(), [], [] as Match[])
+  const disputedIds = list.filter((m) => m.status === 'disputed').map((m) => m.id)
+  const { data: reports } = useLive(() => api.adminMatchReports(disputedIds), [disputedIds.join(',')], [] as MatchReport[])
   const [show, setShow] = useState<'disputed' | 'in_progress'>('disputed')
   const disputed = list.filter((m) => m.status === 'disputed')
   const live = list.filter((m) => m.status === 'in_progress')
@@ -139,7 +143,7 @@ function Matches({ ask }: { ask: (a: Ask) => void }) {
         <button role="radio" aria-checked={show === 'in_progress'} className={show === 'in_progress' ? 'on' : ''} onClick={() => setShow('in_progress')}>Live <span className="adm-count">{live.length}</span></button>
       </div>
       {loading && !list.length ? <div className="loading">Loading…</div> : rows.length === 0 ? (
-        <div className="dash-card adm-clear"><span className="adm-clear-ico">✓</span><b>{show === 'disputed' ? 'No disputes' : 'No live matches'}</b><span className="muted small">{show === 'disputed' ? 'When both teams claim the win, the match lands here.' : 'Matches being played right now show up here.'}</span></div>
+        <div className="dash-card adm-clear"><span className="adm-clear-ico">✓</span><b>{show === 'disputed' ? 'No disputes' : 'No live matches'}</b><span className="muted small">{show === 'disputed' ? 'When both teams claim the win, or a player reports the match, it lands here.' : 'Matches being played right now show up here. Staff can act only once a match is disputed.'}</span></div>
       ) : (
         <div className="adm-matches">
           {rows.map((m) => (
@@ -154,13 +158,17 @@ function Matches({ ask }: { ask: (a: Ask) => void }) {
                 <span className="adm-vs-mid">VS</span>
                 <div className="adm-team right"><small>Team 2</small><b>{m.team2_name}</b><span className={`adm-report ${m.report2 ?? 'none'}`}>{m.report2 ? (m.report2 === 'win' ? 'says: we won' : 'says: we lost') : 'no report'}</span></div>
               </div>
+              {m.status === 'disputed' && <div className="adm-reports"><ReportList reports={reports.filter((r) => r.match_id === m.id)} m={m} /></div>}
               <div className="adm-match-foot">
                 <span className="muted small">Entry <Tok v={m.entry_fee} size={12} /> per player · pot <Tok v={m.entry_fee * m.team_size * 2} size={12} /></span>
-                <div className="row gap-sm wrap-row">
-                  <button className="btn btn-ghost btn-sm" onClick={() => resolve(m, 1)}>{m.team1_name} wins</button>
-                  <button className="btn btn-ghost btn-sm" onClick={() => resolve(m, 2)}>{m.team2_name} wins</button>
-                  <button className="btn btn-danger btn-sm" onClick={() => resolve(m, 'refund')}>Refund all</button>
-                </div>
+                {m.status !== 'disputed' ? <span className="muted small">Live · nothing to do yet</span>
+                  : m.players.some((p) => p.user_id === me?.id) ? <span className="muted small">You play in this match: another staff member must resolve it</span> : (
+                  <div className="row gap-sm wrap-row">
+                    <button className="btn btn-ghost btn-sm" onClick={() => resolve(m, 1)}>{m.team1_name} wins</button>
+                    <button className="btn btn-ghost btn-sm" onClick={() => resolve(m, 2)}>{m.team2_name} wins</button>
+                    <button className="btn btn-danger btn-sm" onClick={() => resolve(m, 'refund')}>Refund all</button>
+                  </div>
+                )}
               </div>
             </article>
           ))}
