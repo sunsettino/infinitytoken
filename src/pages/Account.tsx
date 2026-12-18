@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api } from '../api'
 import { Avatar, Empty, identityHidden } from '../components'
+import { Pager } from '../paging'
 import { afterStatsReset, MatchRow, resetDate, rowResult, type RowResult } from '../matchRow'
 import { MIN_WITHDRAW } from '../config'
 import { ago, level, useAction, useAuth, useLive } from '../lib'
@@ -71,23 +72,6 @@ function TxHistory({ txs }: { txs: Transaction[] }) {
 }
 
 /** 1 … 4 5 [6] 7 8 … 20 */
-function Pager({ page, pages, onPage }: { page: number; pages: number; onPage: (n: number) => void }) {
-  const nums: (number | '…')[] = []
-  for (let i = 0; i < pages; i++) {
-    if (i === 0 || i === pages - 1 || Math.abs(i - page) <= 1) nums.push(i)
-    else if (nums[nums.length - 1] !== '…') nums.push('…')
-  }
-  return (
-    <nav className="pager" aria-label="History pages">
-      <button className="pg" disabled={page === 0} onClick={() => onPage(page - 1)} aria-label="Previous page">‹</button>
-      {nums.map((n, i) => n === '…'
-        ? <span key={`e${i}`} className="pg-gap">…</span>
-        : <button key={n} className={`pg ${n === page ? 'on' : ''}`} aria-current={n === page ? 'page' : undefined} onClick={() => onPage(n)}>{n + 1}</button>)}
-      <button className="pg" disabled={page === pages - 1} onClick={() => onPage(page + 1)} aria-label="Next page">›</button>
-    </nav>
-  )
-}
-
 const ResetIcon = () => (
   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5" /></svg>
 )

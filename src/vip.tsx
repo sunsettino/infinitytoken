@@ -27,6 +27,11 @@ export function useVip(userId?: string | null): VipStatus | undefined {
   const s = userId ? list[userId] : undefined
   return s && Date.parse(s.expires_at) > Date.now() ? s : undefined
 }
+/** every active plan, by user id (for sorting lists) */
+export function useVipList(): Record<string, VipStatus> {
+  const { list } = useContext(VipCtx)
+  return Object.fromEntries(Object.entries(list).filter(([, s]) => Date.parse(s.expires_at) > Date.now()))
+}
 /** class for a player's name: VIP+ names shine in gold */
 export const useVipName = (userId?: string | null) => (useVip(userId)?.tier === 'vip_plus' ? 'vip-name' : '')
 /** a player's name; shines in gold while they have VIP+ */

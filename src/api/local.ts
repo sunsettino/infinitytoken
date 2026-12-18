@@ -677,7 +677,7 @@ export class LocalBackend implements Backend {
     if (report === 'loss') return this.settle(m, side === 1 ? 2 : 1)
     if (other === 'loss') return this.settle(m, side)
     if (other === 'win') {
-      m.status = 'disputed'
+      m.status = 'disputed'; m.disputed_at = now()
       this.sysMsg(m.id, 'Both teams claimed the win. Match is now DISPUTED: upload proof (clips/screenshots) and wait for staff.')
       for (const p of this.db.match_players.filter((x) => x.match_id === m.id)) this.notify(p.user_id, 'Your match is disputed. Staff will review it.', `/match/${m.id}`)
     }
@@ -1292,7 +1292,7 @@ export class LocalBackend implements Backend {
     list.push({ id: uid(), match_id: m.id, reporter_id: me.id, side: mine!.side, category, details: text, created_at: now(), handled: false })
     const label = REPORT_CATEGORIES.find((c) => c.id === category)!.label
     if (m.status === 'in_progress') {
-      m.status = 'disputed'
+      m.status = 'disputed'; m.disputed_at = now()
       this.sysMsg(m.id, `${me.username} reported the match (${label}). Match is now DISPUTED: post your proof (clips/screenshots) and wait for staff.`)
       for (const p of this.db.match_players) if (p.match_id === m.id && p.user_id !== me.id) this.notify(p.user_id, 'Your match was reported and is now under review.', `/match/${m.id}`)
     } else this.sysMsg(m.id, `${me.username} added a report (${label}) for the staff.`)

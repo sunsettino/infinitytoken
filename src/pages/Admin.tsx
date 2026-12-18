@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
 import { Avatar, Empty } from '../components'
@@ -11,6 +11,8 @@ import { Copy } from '../checkout'
 import { KindIcon, TX_META, txKind, txNote } from '../notify'
 import { SupportMail } from './AdminMail'
 import { ReportList } from '../matchResult'
+import { PagedFoot, usePaged } from '../paging'
+import { useVipList } from '../vip'
 
 /**
  * Admin & owner panel. Admins: overview, matches, users (read only). Owner: also roles, balances,
@@ -125,9 +127,17 @@ function Matches({ ask }: { ask: (a: Ask) => void }) {
   const disputedIds = list.filter((m) => m.status === 'disputed').map((m) => m.id)
   const { data: reports } = useLive(() => api.adminMatchReports(disputedIds), [disputedIds.join(',')], [] as MatchReport[])
   const [show, setShow] = useState<'disputed' | 'in_progress'>('disputed')
+  const vips = useVipList()
+  const vipPlus = (m: Match) => m.players.some((p) => vips[p.user_id]?.tier === 'vip_plus')
+  const since = (m: Match) => m.disputed_at ?? m.accepted_at ?? m.created_at
+  // disputes: VIP+ players first, then newest first (each group by when it went into dispute)
   const disputed = list.filter((m) => m.status === 'disputed')
-  const live = list.filter((m) => m.status === 'in_progress')
-  const rows = show === 'disputed' ? disputed : live
+    .sort((a, b) => Number(vipPlus(b)) - Number(vipPlus(a)) || since(b).localeCompare(since(a)))
+  const live = list.filter((m) => m.status === 'in_progress').sort((a, b) => (b.accepted_at ?? b.created_at).localeCompare(a.accepted_at ?? a.created_at))
+  const all = show === 'disputed' ? disputed : live
+  const pg = usePaged(all, 5, 10)
+  const rows = pg.rows
+  const top = useRef<HTMLDivElement>(null)
   const resolve = (m: Match, w: 1 | 2 | 'refund') => ask({
     title: w === 'refund' ? 'Refund everyone?' : `${w === 1 ? m.team1_name : m.team2_name} wins?`,
     body: w === 'refund'
@@ -138,9 +148,9 @@ function Matches({ ask }: { ask: (a: Ask) => void }) {
   })
   return (
     <>
-      <div className="seg adm-seg" role="radiogroup" aria-label="Matches">
-        <button role="radio" aria-checked={show === 'disputed'} className={show === 'disputed' ? 'on' : ''} onClick={() => setShow('disputed')}>Disputed <span className="adm-count">{disputed.length}</span></button>
-        <button role="radio" aria-checked={show === 'in_progress'} className={show === 'in_progress' ? 'on' : ''} onClick={() => setShow('in_progress')}>Live <span className="adm-count">{live.length}</span></button>
+      <div className="seg adm-seg" role="radiogroup" aria-label="Matches" ref={top}>
+        <button role="radio" aria-checked={show === 'disputed'} className={show === 'disputed' ? 'on' : ''} onClick={() => { setShow('disputed'); pg.reset() }}>Disputed <span className="adm-count">{disputed.length}</span></button>
+        <button role="radio" aria-checked={show === 'in_progress'} className={show === 'in_progress' ? 'on' : ''} onClick={() => { setShow('in_progress'); pg.reset() }}>Live <span className="adm-count">{live.length}</span></button>
       </div>
       {loading && !list.length ? <div className="loading">Loading…</div> : rows.length === 0 ? (
         <div className="dash-card adm-clear"><span className="adm-clear-ico">✓</span><b>{show === 'disputed' ? 'No disputes' : 'No live matches'}</b><span className="muted small">{show === 'disputed' ? 'When both teams claim the win, or a player reports the match, it lands here.' : 'Matches being played right now show up here. Staff can act only once a match is disputed.'}</span></div>
@@ -150,7 +160,8 @@ function Matches({ ask }: { ask: (a: Ask) => void }) {
             <article key={m.id} className={`adm-match ${m.status}`}>
               <header>
                 <span className={`status status-${m.status}`}>{m.status === 'disputed' ? 'Disputed' : 'Live'}</span>
-                <span className="muted small">{sizeLabel(m.team_size)} · {m.mode} · started {ago(m.accepted_at ?? m.created_at)}</span>
+                {m.status === 'disputed' && vipPlus(m) && <span className="adm-vipplus" title="A VIP+ player is in this match: priority support">VIP+ priority</span>}
+                <span className="muted small">{sizeLabel(m.team_size)} · {m.mode} · {m.status === 'disputed' ? `disputed ${ago(since(m))}` : `started ${ago(m.accepted_at ?? m.created_at)}`}</span>
                 <Link to={`/match/${m.id}`} className="adm-open">Open room <Ico d={I.arrow} size={14} /></Link>
               </header>
               <div className="adm-vs">
@@ -174,6 +185,7 @@ function Matches({ ask }: { ask: (a: Ask) => void }) {
           ))}
         </div>
       )}
+      {rows.length > 0 && <PagedFoot pg={pg} top={top} label="Match pages" />}
     </>
   )
 }
@@ -487,11 +499,15 @@ const LOG_LABEL: Record<string, { label: string; color: string }> = {
   payment_closed: { label: 'Payment closed', color: '#8c93a8' },
 }
 function Log() {
-  const { data: rows, loading } = useLive(() => api.adminLog(), [], [] as AdminLogRow[])
-  if (loading && !rows.length) return <div className="loading">Loading…</div>
-  if (!rows.length) return <p className="muted">No staff actions yet. Resolutions, balance changes, roles, withdrawals and payment decisions are recorded here.</p>
+  const { data: all, loading } = useLive(() => api.adminLog(), [], [] as AdminLogRow[])
+  const pg = usePaged(all, 10, 25)
+  const rows = pg.rows
+  const top = useRef<HTMLDivElement>(null)
+  if (loading && !all.length) return <div className="loading">Loading…</div>
+  if (!all.length) return <p className="muted">No staff actions yet. Resolutions, balance changes, roles, withdrawals and payment decisions are recorded here.</p>
   return (
-    <div className="table-wrap">
+    <>
+    <div className="table-wrap" ref={top}>
       <table className="table">
         <thead><tr><th>When</th><th>Staff</th><th>Action</th><th>Player</th><th>Details</th></tr></thead>
         <tbody>
@@ -510,6 +526,8 @@ function Log() {
         </tbody>
       </table>
     </div>
+    <PagedFoot pg={pg} top={top} label="Staff log pages" />
+    </>
   )
 }
 

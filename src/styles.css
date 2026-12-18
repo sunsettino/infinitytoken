@@ -2141,3 +2141,5 @@ button.pcard-foot { width: 100%; border: 1px solid var(--line); color: inherit; 
 @media (max-width: 480px) { .mrd-actions.two { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .mr-finish, .mr-howto summary::before { transition: none; } }
 .adm-reports { margin: 4px 0 10px; }
+.adm-vipplus { font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; padding: 3px 8px; border-radius: 99px;
+  color: #1a1300; background: linear-gradient(90deg, #ffd54a, #ffb300); box-shadow: 0 0 12px #ffc83d55; }

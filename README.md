@@ -125,7 +125,9 @@ npm run dev
 - **Staff**: i bottoni "team 1 wins / team 2 wins / refund" compaiono solo sui match **in dispute**. L'**owner** può
   risolvere tutte le dispute, anche le sue; gli **admin** quelle degli altri (anche di altri staff) ma mai le proprie.
   I match live non si possono risolvere dallo staff.
-- SQL: `supabase/migrations/056_match_reports.sql` e poi `057_owner_resolve.sql`.
+- **Admin → Matches**: 5 match, poi "View all" a pagine da 10. Dispute dalla più recente; quelle con un giocatore **VIP+**
+  stanno in cima (badge "VIP+ priority"), anche loro dalla più recente. **Staff log**: 10 righe, poi pagine da 25 (fino a 1000).
+- SQL: `supabase/migrations/056_match_reports.sql`, poi `057_owner_resolve.sql`, poi `058_dispute_order.sql`.
 
 ## Info → Announcements (canale annunci di Discord sul sito)
 

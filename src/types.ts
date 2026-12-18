@@ -112,6 +112,8 @@ export interface Match {
   winner_side: 1 | 2 | null
   created_at: string
   accepted_at: string | null
+  /** when the match went into dispute (staff only) */
+  disputed_at?: string | null
   completed_at: string | null
   /** false = open match you haven't joined: host and players are hidden by the server */
   revealed?: boolean

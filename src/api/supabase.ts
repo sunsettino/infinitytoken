@@ -502,7 +502,14 @@ export class SupabaseBackend implements Backend {
   // admin
   async adminDisputes() {
     const rows = this.check(await this.sb.from(MATCH_FEED).select('*').in('status', ['disputed', 'in_progress']).order('created_at', { ascending: false })) as Row[]
-    return rows.map(toMatch)
+    const list = rows.map(toMatch)
+    const ids = list.filter((m) => m.status === 'disputed').map((m) => m.id)
+    if (ids.length) {
+      // when each one went into dispute (migration 058; without it the list falls back to the start time)
+      const times = await this.rpcRead<Record<string, string>>('admin_dispute_times', { p_ids: ids }).catch(() => ({} as Record<string, string>))
+      for (const m of list) if (times?.[m.id]) m.disputed_at = times[m.id]
+    }
+    return list
   }
   async adminMatchReports(matchIds: string[]) {
     if (!matchIds.length) return []
